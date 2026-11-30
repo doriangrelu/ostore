@@ -1,0 +1,120 @@
+/*
+ * Copyright 2026 the OStore contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.doriangrelu.ostore.driver.s3;
+
+import static io.github.doriangrelu.ostore.driver.spi.testing.SyntheticContent.sha256;
+import static io.github.doriangrelu.ostore.driver.spi.testing.SyntheticContent.stream;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.doriangrelu.ostore.driver.s3.factory.S3StorageDriverFactory;
+import io.github.doriangrelu.ostore.driver.spi.exception.StorageException;
+import io.github.doriangrelu.ostore.driver.spi.model.BlobPath;
+import java.net.URI;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+
+/**
+ * Envoi en plusieurs parties du driver {@code s3} (ADR-0018 §2), sur Adobe S3Mock, avec un seuil et des parties
+ * de 5 Mio (minimum de S3).
+ */
+@Testcontainers
+class S3StorageDriverIT {
+
+    private static final String BUCKET = "ostore-parts";
+    private static final int S3MOCK_PORT = 9090;
+    private static final long MIB = 1024L * 1024;
+
+    @Container
+    private static final GenericContainer<?> S3 =
+            new GenericContainer<>("adobe/s3mock:5.2.3").withExposedPorts(S3MOCK_PORT);
+
+    private static S3Client admin;
+    private static S3StorageDriver driver;
+
+    @BeforeAll
+    static void createBucketAndDriver() {
+        var endpoint = "http://%s:%d".formatted(S3.getHost(), S3.getMappedPort(S3MOCK_PORT));
+        admin = S3Client.builder()
+                .endpointOverride(URI.create(endpoint))
+                .forcePathStyle(true)
+                .region(Region.US_EAST_1)
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("test", "test")))
+                .build();
+        admin.createBucket(request -> request.bucket(BUCKET));
+        driver = (S3StorageDriver) new S3StorageDriverFactory()
+                .create(
+                        "test",
+                        Map.of(
+                                "bucket", BUCKET,
+                                "endpoint", endpoint,
+                                "path-style", "true",
+                                "access-key", "test",
+                                "secret-key", "test",
+                                "multipart-threshold-mb", "5",
+                                "part-size-mb", "5",
+                                // S3Mock assemble les 600 Mio à la confirmation : un disque de CI lent y passe du
+                                // temps.
+                                "socket-timeout", "PT2M"));
+    }
+
+    @AfterAll
+    static void close() {
+        driver.close();
+        admin.close();
+    }
+
+    @Test
+    void should_upload_a_blob_larger_than_the_heap_in_parts() {
+        // Given : 600 Mio, plus que le tas des tests (-Xmx512m) : rien ne peut être tenu en mémoire
+        var size = 600 * MIB;
+        var key = new BlobPath("parts/" + UUID.randomUUID());
+
+        // When : le blob est envoyé au-delà du seuil
+        driver.write(key, stream(size, 5), size);
+
+        // Then : il est relu à l'identique, et S3 l'a reçu en 120 parties (ETag « md5-120 »)
+        assertThat(sha256(driver.read(key, Optional.empty()))).isEqualTo(sha256(size, 5));
+        var head = admin.headObject(request -> request.bucket(BUCKET).key(key.value()));
+        assertThat(head.contentLength()).isEqualTo(size);
+        assertThat(head.eTag()).endsWith("-120\"");
+    }
+
+    @Test
+    void should_abort_the_upload_when_the_content_falls_short() {
+        var key = new BlobPath("parts/" + UUID.randomUUID());
+
+        // When : le contenu s'arrête avant la taille annoncée, au milieu de la deuxième partie
+        assertThatThrownBy(() -> driver.write(key, stream(7 * MIB, 6), 12 * MIB))
+                .isInstanceOf(StorageException.class);
+
+        // Then : aucun envoi en plusieurs parties ne reste ouvert, aucun blob n'est créé
+        assertThat(admin.listMultipartUploads(request -> request.bucket(BUCKET)).uploads())
+                .isEmpty();
+        assertThat(driver.exists(key)).isFalse();
+    }
+}

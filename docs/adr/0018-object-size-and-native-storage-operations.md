@@ -27,12 +27,20 @@ La revue du 2026-11-27 a relevé trois limites liées à la taille des objets :
 - Les quotas par bucket ou par appelant et la limitation de débit relèvent du jalon M5 (sécurité).
 
 ### 2. Multipart S3 natif, interne au driver
-- Le driver S3 envoie en **un seul `PutObject`** un contenu jusqu'à `multipart-threshold` (64 Mio par défaut),
-  et au-delà en **multipart S3 natif** : parties de `part-size` (64 Mio par défaut), lues une à une dans le
+- Le driver S3 envoie en **un seul `PutObject`** un contenu jusqu'à `multipart-threshold-mb` (64 Mio par défaut),
+  et au-delà en **multipart S3 natif** : parties de `part-size-mb` (64 Mio par défaut, de 5 à 5120), lues une à une dans le
   flux d'entrée (`InputStream` borné à la taille de la partie), donc à **mémoire bornée**.
-- En cas d'échec, l'upload S3 est abandonné (`AbortMultipartUpload`) : aucun fragment ne reste facturé.
+- Chaque partie est **copiée dans un fichier temporaire** (`staging-directory`, `java.io.tmpdir` par défaut) puis
+  envoyée depuis ce fichier (décision du 2026-11-30) : le SDK peut la relire pour réessayer après un incident
+  passager (503, coupure), ce qu'un flux lu une seule fois interdit ; la mémoire reste bornée, au prix d'une
+  écriture disque par partie. Le fichier est supprimé dès la partie envoyée. Un envoi unique, sous le seuil, reste
+  en flux et n'est pas réessayé.
+- En cas d'échec, l'upload S3 est abandonné (`AbortMultipartUpload`), y compris depuis un thread interrompu.
+  **Prérequis d'exploitation** : une règle de cycle de vie `AbortIncompleteMultipartUpload` sur le bucket, pour
+  les envois que le driver n'a pas pu abandonner (S3 injoignable) et qui resteraient facturés.
 - C'est un détail d'implémentation du driver : ni la SPI ni le contrat ne changent, et l'objet reste
-  mono-blob au sens d'ADR-0010. Les deux seuils se règlent sous `ostore.storage.drivers.<id>.properties`.
+  mono-blob au sens d'ADR-0010. Les deux seuils se règlent sous `ostore.storage.drivers.<id>.properties` ; la
+  taille des parties est agrandie si nécessaire pour tenir dans les 10 000 parties de S3.
 
 ### 3. Copie native optionnelle dans la SPI
 - `StorageDriver` gagne une méthode **par défaut** `boolean copy(BlobPath source, BlobPath target)`, qui
@@ -48,7 +56,8 @@ La revue du 2026-11-27 a relevé trois limites liées à la taille des objets :
 ### 4. Ressources du driver S3
 - Le téléchargement renvoie un flux qui **abandonne** la connexion (`abort()`) s'il est fermé avant la fin :
   un client qui coupe un téléchargement de 20 Go ne fait pas tirer le reste de l'objet.
-- La taille du pool de connexions et les délais (acquisition, socket) sont des propriétés du driver.
+- La taille du pool de connexions et les délais sont des propriétés du driver : `max-connections` (50),
+  `connection-acquisition-timeout` (`PT10S`), `connection-timeout` (`PT2S`), `socket-timeout` (`PT30S`).
 
 ## Conséquences
 - Nouveaux codes d'erreur dans le contrat : `OBJECT_TOO_LARGE` (413) et `INVALID_CONTENT_TYPE` (400), pour un

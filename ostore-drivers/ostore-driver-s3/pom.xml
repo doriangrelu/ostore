@@ -31,6 +31,12 @@
             </exclusions>
         </dependency>
 
+        <!-- Client HTTP synchrone, configuré par le driver (pool, délais) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>apache-client</artifactId>
+        </dependency>
+
         <!-- Kit de conformité de la SPI, exécuté sur Adobe S3Mock -->
         <dependency>
             <groupId>${project.groupId}</groupId>
