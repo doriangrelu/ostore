@@ -31,6 +31,8 @@ public enum ErrorCode {
     INVALID_TTL(400),
     /** {@code X-OStore-Transaction-Id} et {@code X-OStore-Pending-Ttl} envoyés ensemble. */
     CONFLICTING_TRANSACTION_HEADERS(400),
+    /** Le jeton de continuation n'a pas été émis par OStore. */
+    INVALID_CONTINUATION_TOKEN(400),
     /** Le nombre d'octets reçus diffère du {@code Content-Length} annoncé ; rien n'est enregistré. */
     CONTENT_LENGTH_MISMATCH(400),
     BUCKET_NOT_FOUND(404),

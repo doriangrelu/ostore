@@ -30,6 +30,7 @@ import io.github.doriangrelu.ostore.domain.model.vo.TransactionPolicy;
 import io.github.doriangrelu.ostore.domain.model.vo.TransactionStatus;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -109,21 +110,19 @@ public final class TransactionService implements TransactionUseCases {
     }
 
     @Override
-    public int expireDue(int batchSize) {
+    public List<UUID> findDue(int limit) {
+        return transactions.findDue(clock.instant(), limit);
+    }
+
+    @Override
+    public boolean expire(UUID id) {
         var now = clock.instant();
-        int expired = 0;
-        for (var id : transactions.findDue(now, batchSize)) {
-            // Verrou sans attente : une autre instance traite peut-être déjà cette transaction.
-            boolean done = unitOfWork.execute(() -> transactions
-                    .tryLockOpen(id)
-                    .filter(transaction -> transaction.statusAt(now) == TransactionStatus.EXPIRED)
-                    .map(transaction -> close(transaction, transaction.expire(now)))
-                    .isPresent());
-            if (done) {
-                expired++;
-            }
-        }
-        return expired;
+        // Verrou sans attente : une autre instance traite peut-être déjà cette transaction.
+        return unitOfWork.execute(() -> transactions
+                .tryLockOpen(id)
+                .filter(transaction -> transaction.statusAt(now) == TransactionStatus.EXPIRED)
+                .map(transaction -> close(transaction, transaction.expire(now)))
+                .isPresent());
     }
 
     /** Commit d'un remplacement en attente : l'objet visé, verrouillé, prend la version en attente. */

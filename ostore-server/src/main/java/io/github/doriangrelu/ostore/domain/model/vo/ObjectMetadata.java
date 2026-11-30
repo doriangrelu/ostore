@@ -49,6 +49,13 @@ public record ObjectMetadata(SortedMap<String, String> entries) {
                 .ifPresent(name -> {
                     throw new InvalidMetadataException("invalid name '%s'".formatted(name));
                 });
+        // Oracle confond la chaîne vide avec NULL : une valeur vide est refusée, sur les deux bases.
+        entries.entrySet().stream()
+                .filter(entry -> entry.getValue().isEmpty())
+                .findFirst()
+                .ifPresent(entry -> {
+                    throw new InvalidMetadataException("empty value for '%s'".formatted(entry.getKey()));
+                });
         int total = entries.entrySet().stream()
                 .mapToInt(entry -> utf8Length(entry.getKey()) + utf8Length(entry.getValue()))
                 .sum();

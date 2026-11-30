@@ -23,6 +23,8 @@ import io.github.doriangrelu.ostore.contract.dto.ObjectListResponse;
 import io.github.doriangrelu.ostore.contract.dto.ObjectResponse;
 import io.github.doriangrelu.ostore.contract.dto.ObjectStatus;
 import io.github.doriangrelu.ostore.contract.dto.ObjectSummaryResponse;
+import io.github.doriangrelu.ostore.domain.exception.InvalidContinuationTokenException;
+import io.github.doriangrelu.ostore.domain.exception.InvalidMetadataException;
 import io.github.doriangrelu.ostore.domain.model.ObjectSummary;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import io.github.doriangrelu.ostore.domain.model.vo.ObjectMetadata;
@@ -82,9 +84,21 @@ public final class ObjectDtoMapper {
                 .orElse(null);
     }
 
-    /** Position de reprise portée par un jeton de continuation. */
+    /**
+     * Position de reprise portée par un jeton de continuation.
+     *
+     * @throws InvalidContinuationTokenException si le jeton n'a pas été émis par OStore
+     */
     public static Optional<UUID> fromContinuationToken(@Nullable String token) {
-        return Optional.ofNullable(token).filter(value -> !value.isBlank()).map(UUID::fromString);
+        return Optional.ofNullable(token).filter(value -> !value.isBlank()).map(ObjectDtoMapper::positionOf);
+    }
+
+    private static UUID positionOf(String token) {
+        try {
+            return UUID.fromString(token);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidContinuationTokenException(token);
+        }
     }
 
     /**
@@ -144,8 +158,13 @@ public final class ObjectDtoMapper {
 
     private static String decodeValue(String header) {
         int separator = header.indexOf('=');
-        return separator < 0
-                ? header
-                : header.substring(0, separator + 1) + UriUtils.decode(header.substring(separator + 1), UTF_8);
+        if (separator < 0) {
+            return header;
+        }
+        try {
+            return header.substring(0, separator + 1) + UriUtils.decode(header.substring(separator + 1), UTF_8);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidMetadataException("invalid percent-encoding in '%s'".formatted(header));
+        }
     }
 }

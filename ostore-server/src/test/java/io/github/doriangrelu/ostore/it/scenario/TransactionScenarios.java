@@ -67,6 +67,9 @@ public interface TransactionScenarios extends IntegrationScenario {
         assertThat(transactions().objects(transaction.id(), 1000, null).objects())
                 .extracting(ObjectSummaryResponse::id)
                 .containsExactly(invoice.id(), copy.id());
+        assertThat(problemOf(() -> transactions().objects(transaction.id(), 10, "not-a-token")))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(400, "INVALID_CONTINUATION_TOKEN");
 
         // When : la transaction est validée
         var committed = transactions().commit(transaction.id());

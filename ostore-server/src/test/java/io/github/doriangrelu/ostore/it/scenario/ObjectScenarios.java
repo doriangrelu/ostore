@@ -211,6 +211,15 @@ public interface ObjectScenarios extends IntegrationScenario {
         assertThat(problemOf(() -> objects().create(bucket, "bad.txt", "text/plain", REPORT, "Bad Name=1"))
                         .code())
                 .isEqualTo("INVALID_METADATA");
+        assertThat(problemOf(() -> objects().create(bucket, "empty.txt", "text/plain", REPORT, "tag="))
+                        .code())
+                .isEqualTo("INVALID_METADATA");
+        assertThat(problemOf(() -> objects().create(bucket, "odd.txt", "text/plain", REPORT, "tag=%zz"))
+                        .code())
+                .isEqualTo("INVALID_METADATA");
+        assertThat(problemOf(() -> objects().list(bucket, null, 10, "not-a-token")))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(400, "INVALID_CONTINUATION_TOKEN");
         assertThat(problemOf(() -> objects().create(uniqueBucketName(), null, "text/plain", REPORT))
                         .code())
                 .isEqualTo("BUCKET_NOT_FOUND");

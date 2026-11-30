@@ -41,7 +41,8 @@ modifiée à chaque remplacement.
   (ADR-0018). Sinon : erreur `CONTENT_LENGTH_MISMATCH`, et le
   blob partiel est purgé. Un envoi de taille inconnue ou repris passera par le multipart (ADR-0010).
 - **Métadonnées utilisateur** : en-tête répétable `X-OStore-Meta: nom=valeur` (valeur percent-encodée
-  UTF-8), 2 Kio au total. En JSON, elles apparaissent sous forme de dictionnaire.
+  UTF-8), 2 Kio au total. Une valeur vide est refusée (`400 INVALID_METADATA`, décision du 2026-11-30) : Oracle
+  la confondrait avec `NULL`, et la règle doit être la même sur les deux bases. En JSON, elles apparaissent sous forme de dictionnaire.
 - **ETag** = MD5 hexadécimal du contenu, calculé par le serveur pendant le flux, indépendamment du driver.
 
 ### 3. Lecture en flux

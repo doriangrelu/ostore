@@ -19,9 +19,29 @@ package io.github.doriangrelu.ostore.domain.exception;
  * Violation d'une règle métier.
  *
  * <p>Les adaptateurs entrants traduisent chaque sous-classe dans leur protocole (ProblemDetail pour
- * l'API REST). Le domaine n'a aucune notion de code HTTP.
+ * l'API REST). Le domaine n'a aucune notion de code HTTP. La hiérarchie est scellée : une nouvelle exception doit
+ * être ajoutée ici, et le compilateur exige alors sa traduction dans chaque adaptateur.
  */
-public abstract class DomainException extends RuntimeException {
+public abstract sealed class DomainException extends RuntimeException
+        permits BucketAlreadyExistsException,
+                BucketNotEmptyException,
+                BucketNotFoundException,
+                ConcurrentObjectUpdateException,
+                ConflictingTransactionOptionsException,
+                ContentLengthMismatchException,
+                InvalidBucketNameException,
+                InvalidContentTypeException,
+                InvalidContinuationTokenException,
+                InvalidMetadataException,
+                InvalidObjectNameException,
+                InvalidTtlException,
+                ObjectLockedException,
+                ObjectNotFoundException,
+                ObjectTooLargeException,
+                RangeNotSatisfiableException,
+                StorageDriverNotFoundException,
+                TransactionClosedException,
+                TransactionNotFoundException {
 
     protected DomainException(String message) {
         super(message);

@@ -65,6 +65,7 @@ public interface TransactionApi {
 
     /** Liste les objets d'une transaction (tous buckets), pour inspection avant validation. */
     @Operation(summary = "List the objects written in a transaction")
+    @ApiResponse(responseCode = "400", description = "INVALID_CONTINUATION_TOKEN")
     @ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND")
     @GetMapping(path = ApiPaths.TRANSACTION_OBJECTS, produces = APPLICATION_JSON_VALUE)
     ObjectListResponse objects(

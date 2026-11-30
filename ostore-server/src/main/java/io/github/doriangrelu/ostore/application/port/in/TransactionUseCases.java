@@ -22,6 +22,7 @@ import io.github.doriangrelu.ostore.domain.exception.InvalidTtlException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionClosedException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -65,10 +66,14 @@ public interface TransactionUseCases {
      */
     TransactionDetails extend(UUID id, Duration ttl);
 
+    /** Transactions ouvertes dont l'échéance est passée, les plus anciennes d'abord (job d'expiration). */
+    List<UUID> findDue(int limit);
+
     /**
-     * Expire un lot de transactions échues (job planifié) : leurs écritures en attente sont supprimées.
+     * Expire une transaction échue : ses écritures en attente sont supprimées. Sans effet si une autre instance la
+     * traite déjà ou si elle n'est plus ouverte.
      *
-     * @return nombre de transactions expirées
+     * @return {@code true} si la transaction a été expirée par cet appel
      */
-    int expireDue(int batchSize);
+    boolean expire(UUID id);
 }

@@ -26,6 +26,7 @@ import io.github.doriangrelu.ostore.domain.exception.ContentLengthMismatchExcept
 import io.github.doriangrelu.ostore.domain.exception.DomainException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidBucketNameException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidContentTypeException;
+import io.github.doriangrelu.ostore.domain.exception.InvalidContinuationTokenException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidMetadataException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidObjectNameException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidTtlException;
@@ -33,6 +34,7 @@ import io.github.doriangrelu.ostore.domain.exception.ObjectLockedException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectTooLargeException;
 import io.github.doriangrelu.ostore.domain.exception.RangeNotSatisfiableException;
+import io.github.doriangrelu.ostore.domain.exception.StorageDriverNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionClosedException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
 import io.github.doriangrelu.ostore.driver.spi.exception.StorageException;
@@ -57,12 +59,23 @@ public class RestExceptionHandler {
 
     @ExceptionHandler(DomainException.class)
     ResponseEntity<ProblemDetail> handle(DomainException exception) {
-        var response = ResponseEntity.status(codeOf(exception).httpStatus());
+        var code = codeOf(exception);
+        var response = ResponseEntity.status(code.httpStatus());
         if (exception instanceof RangeNotSatisfiableException unsatisfiable) {
             // RFC 9110 : une réponse 416 indique la taille réelle du contenu.
             response.header(HttpHeaders.CONTENT_RANGE, "bytes */" + unsatisfiable.size());
         }
-        var problem = problem(codeOf(exception), exception.getMessage());
+        for (var suppressed : exception.getSuppressed()) {
+            // Échec secondaire joint à l'erreur métier (ex. purge d'un blob orphelin non planifiée) : sans cette trace,
+            // il disparaîtrait avec la réponse 4xx.
+            LOG.warn("Secondary failure while handling {}", code, suppressed);
+        }
+        if (code == ErrorCode.INTERNAL_ERROR) {
+            // Défaut de configuration ou du serveur : tracé ici, sans détail interne dans la réponse.
+            LOG.error("Internal failure", exception);
+            return response.body(problem(code, "Internal error, retry later or contact the administrator"));
+        }
+        var problem = problem(code, exception.getMessage());
         if (exception instanceof TransactionClosedException closed) {
             // « status » est déjà le code HTTP (RFC 9457) : propriété dédiée.
             problem.setProperty("transactionStatus", closed.status().name());
@@ -102,7 +115,8 @@ public class RestExceptionHandler {
             case TransactionNotFoundException _ -> ErrorCode.TRANSACTION_NOT_FOUND;
             case TransactionClosedException _ -> ErrorCode.TRANSACTION_CLOSED;
             case ObjectLockedException _ -> ErrorCode.OBJECT_LOCKED;
-            default -> ErrorCode.INTERNAL_ERROR;
+            case InvalidContinuationTokenException _ -> ErrorCode.INVALID_CONTINUATION_TOKEN;
+            case StorageDriverNotFoundException _ -> ErrorCode.INTERNAL_ERROR;
         };
     }
 }

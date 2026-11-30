@@ -335,7 +335,7 @@ public final class ObjectService implements ObjectUseCases {
             drivers.driver(driverId).write(new BlobPath(location.path()), metered, expectedSize);
             metered.requireExactly(expectedSize);
         } catch (RuntimeException e) {
-            purgeQueue.schedule(location);
+            purgeAfterFailure(location, e);
             throw e;
         }
         return new StoredObject.Content(location, metered.count(), metered.md5Hex(), contentType);
@@ -356,7 +356,7 @@ public final class ObjectService implements ObjectUseCases {
                     return new StoredObject.Content(location, source.size(), source.etag(), source.contentType());
                 }
             } catch (RuntimeException e) {
-                purgeQueue.schedule(location);
+                purgeAfterFailure(location, e);
                 throw e;
             }
         }
@@ -364,6 +364,18 @@ public final class ObjectService implements ObjectUseCases {
             return writeContent(driverId, sourceContent, source.size(), source.contentType(), now);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Planifie la purge d'un blob après un échec. Si la planification échoue aussi (base indisponible), son erreur
+     * est jointe à l'erreur d'origine, qui reste celle remontée.
+     */
+    private void purgeAfterFailure(BlobLocation location, RuntimeException failure) {
+        try {
+            purgeQueue.schedule(location);
+        } catch (RuntimeException purgeFailure) {
+            failure.addSuppressed(purgeFailure);
         }
     }
 
@@ -379,7 +391,7 @@ public final class ObjectService implements ObjectUseCases {
         try {
             return unitOfWork.execute(persistence);
         } catch (RuntimeException e) {
-            purgeQueue.schedule(written);
+            purgeAfterFailure(written, e);
             throw e;
         }
     }
