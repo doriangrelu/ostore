@@ -16,6 +16,7 @@
 package io.github.doriangrelu.ostore.it.scenario;
 
 import static io.github.doriangrelu.ostore.it.support.IntegrationScenario.problemOf;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -88,6 +89,8 @@ public interface ObjectScenarios extends IntegrationScenario {
         var part = objects().content(stored.id(), "bytes=10-19");
         assertThat(part.getStatusCode()).isEqualTo(HttpStatus.PARTIAL_CONTENT);
         assertThat(part.getHeaders().getFirst(HttpHeaders.CONTENT_RANGE)).isEqualTo("bytes 10-19/1000");
+        assertThat(part.getHeaders().getContentDisposition().isAttachment()).isTrue();
+        assertThat(part.getHeaders().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
         try (var body = part.getBody().getInputStream()) {
             assertThat(body.readAllBytes()).isEqualTo(SyntheticContent.slice(7, 10, 19));
         }
@@ -111,6 +114,23 @@ public interface ObjectScenarios extends IntegrationScenario {
         // Then : il est introuvable, et son blob est purgé du stockage
         assertThat(problemOf(() -> objects().metadata(stored.id())).code()).isEqualTo("OBJECT_NOT_FOUND");
         await().atMost(PURGE_TIMEOUT).until(() -> !storage().exists(blob));
+    }
+
+    @Test
+    default void should_never_let_the_browser_render_a_stored_content() {
+        // Given : un objet sans nom, déposé comme une page HTML (ou un SVG) porteuse de script
+        var page = objects().create(newBucket(), null, "text/html", "<script>alert(1)</script>".getBytes(UTF_8));
+
+        // When : son contenu est lu
+        var served = objects().content(page.id(), null);
+
+        // Then : il est proposé au téléchargement sous son identifiant, sans détection de type ni exécution
+        var headers = served.getHeaders();
+        assertThat(headers.getContentDisposition().isAttachment()).isTrue();
+        assertThat(headers.getContentDisposition().getFilename())
+                .isEqualTo(page.id().toString());
+        assertThat(headers.getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(headers.getFirst("Content-Security-Policy")).isEqualTo("sandbox; default-src 'none'");
     }
 
     @Test

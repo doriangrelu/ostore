@@ -38,6 +38,11 @@ import org.springframework.web.util.UriUtils;
 /** Conversion entre objets du domaine, DTO du contrat et en-têtes HTTP. */
 public final class ObjectDtoMapper {
 
+    private static final String NO_SNIFF_HEADER = "X-Content-Type-Options";
+    private static final String NO_SNIFF = "nosniff";
+    private static final String CONTENT_SECURITY_POLICY_HEADER = "Content-Security-Policy";
+    private static final String SANDBOX_POLICY = "sandbox; default-src 'none'";
+
     private ObjectDtoMapper() {}
 
     /** Représentation publique : un remplacement en attente se présente sous l'identifiant de l'objet visé. */
@@ -93,7 +98,12 @@ public final class ObjectDtoMapper {
                 headers.stream().map(ObjectDtoMapper::decodeValue).toList());
     }
 
-    /** En-têtes de réponse décrivant un objet servi en contenu ; le nom devient le nom de fichier proposé. */
+    /**
+     * En-têtes de réponse décrivant un objet servi en contenu. Le contenu n'est jamais affiché par le navigateur
+     * (ADR-0015 §3) : son type est choisi par le client qui l'a déposé, et une page HTML ou un SVG exécuterait son
+     * script sur l'origine de l'API et de la console. Il est donc proposé au téléchargement, sous le nom de l'objet
+     * ou à défaut son identifiant, sans détection de type, dans un bac à sable sans aucune ressource.
+     */
     public static HttpHeaders contentHeaders(StoredObject object) {
         var headers = new HttpHeaders();
         headers.setETag("\"" + object.etag() + "\"");
@@ -104,11 +114,13 @@ public final class ObjectDtoMapper {
         if (object.transactionId() != null) {
             headers.set(OStoreHeaders.TRANSACTION_ID, object.transactionId().toString());
         }
-        if (object.name() != null) {
-            headers.setContentDisposition(ContentDisposition.attachment()
-                    .filename(object.name().value(), UTF_8)
-                    .build());
-        }
+        var fileName = object.name() != null
+                ? object.name().value()
+                : object.publicId().toString();
+        headers.setContentDisposition(
+                ContentDisposition.attachment().filename(fileName, UTF_8).build());
+        headers.set(NO_SNIFF_HEADER, NO_SNIFF);
+        headers.set(CONTENT_SECURITY_POLICY_HEADER, SANDBOX_POLICY);
         object.metadata()
                 .entries()
                 .forEach((name, value) -> headers.add(OStoreHeaders.META, name + "=" + UriUtils.encode(value, UTF_8)));

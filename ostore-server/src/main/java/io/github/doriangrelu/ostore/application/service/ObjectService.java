@@ -187,7 +187,7 @@ public final class ObjectService implements ObjectUseCases {
             var object = lockObject(id);
             ensureOwnedBy(object, mode);
             objects.findPendingReplacement(id).ifPresent(replacement -> {
-                throw new ObjectLockedException(id, Objects.requireNonNull(replacement.transactionId()));
+                throw new ObjectLockedException(id);
             });
             objects.delete(object);
             return object;
@@ -216,14 +216,14 @@ public final class ObjectService implements ObjectUseCases {
         var pending = objects.findPendingReplacement(current.id());
         if (transactionId == null) {
             pending.ifPresent(replacement -> {
-                throw new ObjectLockedException(current.id(), Objects.requireNonNull(replacement.transactionId()));
+                throw new ObjectLockedException(current.id());
             });
             return objects.replace(current.withContent(content, command.name(), command.metadata(), now));
         }
         if (pending.isPresent()) {
             var replacement = pending.get();
             if (!transactionId.equals(replacement.transactionId())) {
-                throw new ObjectLockedException(current.id(), Objects.requireNonNull(replacement.transactionId()));
+                throw new ObjectLockedException(current.id());
             }
             return objects.replace(replacement.withContent(content, command.name(), command.metadata(), now));
         }
@@ -240,7 +240,7 @@ public final class ObjectService implements ObjectUseCases {
     private static void ensureOwnedBy(StoredObject object, TransactionMode mode) {
         var owner = object.transactionId();
         if (object.isPending() && !Objects.equals(joinedTransaction(mode), owner)) {
-            throw new ObjectLockedException(object.publicId(), Objects.requireNonNull(owner));
+            throw new ObjectLockedException(object.publicId());
         }
     }
 

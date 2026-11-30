@@ -131,8 +131,16 @@ public interface ObjectApi {
                     @Nullable
                     UUID transactionId);
 
-    /** Lit le contenu d'un objet, entier ou partiel ({@code Range}). */
-    @Operation(summary = "Download an object content, entirely or partially (single Range)")
+    /**
+     * Lit le contenu d'un objet, entier ou partiel ({@code Range}). Le contenu est toujours proposé au téléchargement
+     * ({@code Content-Disposition: attachment}, nom de l'objet ou à défaut son identifiant), avec {@code nosniff} et
+     * une CSP {@code sandbox} : un navigateur ne l'affiche jamais (ADR-0015 §3).
+     */
+    @Operation(
+            summary = "Download an object content, entirely or partially (single Range)",
+            description = "Always served as an attachment (object name, or its id when unnamed), with "
+                    + "X-Content-Type-Options: nosniff and a sandbox Content-Security-Policy: never rendered by a "
+                    + "browser.")
     @ApiResponse(responseCode = "200", description = "Whole content")
     @ApiResponse(responseCode = "206", description = "Requested range")
     @ApiResponse(responseCode = "404", description = "OBJECT_NOT_FOUND")

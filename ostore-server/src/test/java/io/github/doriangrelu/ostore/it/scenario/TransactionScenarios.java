@@ -151,10 +151,12 @@ public interface TransactionScenarios extends IntegrationScenario {
         assertThat(objects().read(document.id())).isEqualTo(V1);
         assertThat(objects().metadata(document.id()).status()).isEqualTo(ObjectStatus.ACTIVE);
 
-        // And : l'objet est verrouillé pour toute autre écriture
-        assertThat(problemOf(() -> objects().replace(document.id(), "text/plain", V3))
-                        .code())
-                .isEqualTo("OBJECT_LOCKED");
+        // And : l'objet est verrouillé pour toute autre écriture, sans que l'erreur révèle la transaction
+        var locked = problemOf(() -> objects().replace(document.id(), "text/plain", V3));
+        assertThat(locked.code()).isEqualTo("OBJECT_LOCKED");
+        assertThat(locked.detail())
+                .contains(document.id().toString())
+                .doesNotContain(transaction.id().toString());
         assertThat(problemOf(() -> objects().delete(document.id())).code()).isEqualTo("OBJECT_LOCKED");
         var other = transactions().open(Duration.ofMinutes(5));
         assertThat(problemOf(() -> objects().replaceIn(other.id(), document.id(), V3))

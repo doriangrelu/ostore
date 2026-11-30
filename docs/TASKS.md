@@ -58,7 +58,7 @@ suite du jalon M4.
 | T3b.1 | `Range` ignoré (plusieurs plages, inversé) : contenu complet servi en un passage, sans relecture par Spring (ADR-0015 §3) | ✅ | Défaut **non reproduit** : Spring exclut `InputStreamResource` de sa gestion des plages (`isResourceType`, Spring MVC 7.0.9). Garde-fou : `ObjectScenarios` (multi-plages et inversé → `200` complet), commentaire dans `ObjectController` |
 | T3b.2 | Objets `PENDING` réservés à leur transaction : remplacement, suppression, copie ; copie en transaction = version en attente ; conflits vérifiés avant l'envoi (ADR-0016 révisé) | ✅ | TI sur PG et Oracle : remplacement, suppression et copie d'un `PENDING` sans sa transaction → `409` ; copie dans sa transaction → copie `PENDING`, annulée avec elle ; copie d'une version en attente |
 | T3b.3 | Verrou de ligne sur l'objet visé (remplacement, suppression dans une `UnitOfWork`), pris après celui de la transaction ; violation d'unicité → `409 OBJECT_LOCKED` ; bascule du remplacement au commit ramenée dans le domaine (directive 3) | ✅ | `ConcurrentWrite*IT` (PG et Oracle, driver de test `gated`) : remplacement hors transaction pendant une mise en attente non validée → attend puis `409`, et le commit applique la version préparée (rouge sans le verrou) ; mises en attente concurrentes et suppression contre mise en attente sans `500` (rouge avant correctif) |
-| T3b.4 | Contenu jamais affiché par le navigateur : `attachment` toujours (nom par défaut = id), `nosniff`, CSP `sandbox` ; id de transaction retiré du message `OBJECT_LOCKED` | ⬜ | TI : en-têtes présents sur un objet sans nom ; `ProblemDetail` de `OBJECT_LOCKED` sans id de transaction |
+| T3b.4 | Contenu jamais affiché par le navigateur : `attachment` toujours (nom par défaut = id), `nosniff`, CSP `sandbox` ; id de transaction retiré du message `OBJECT_LOCKED` | ✅ | `ObjectScenarios.should_never_let_the_browser_render_a_stored_content` (objet HTML sans nom) ; `TransactionScenarios` : `OBJECT_LOCKED` cite l'objet, pas la transaction ; rouges avant correctif |
 | T3b.5 | Taille maximale `ostore.limits.max-object-size` → `413 OBJECT_TOO_LARGE` avant écriture (dépôt, remplacement, copie) ; `Content-Type` de plus de 255 caractères → `400` (ADR-0018 §1) | ⬜ | TI : dépôt au-delà de la limite refusé sans blob écrit ; copie refusée ; `Content-Type` trop long refusé |
 | T3b.6 | Driver S3 : multipart natif au-delà du seuil, `AbortMultipartUpload` en cas d'échec, `abort()` d'un téléchargement fermé avant la fin, pool et délais configurables (ADR-0018 §2 et §4) | ⬜ | Kit de conformité vert ; envoi au-delà du seuil à mémoire bornée sur S3Mock ; téléchargement interrompu sans lecture du reste |
 | T3b.7 | SPI : copie native optionnelle (méthode par défaut), FileSystem et S3, repli en flux entre instances (ADR-0018 §3) | ⬜ | Kit de conformité étendu, vert sur les deux drivers ; TI de copie inchangés |
@@ -68,7 +68,9 @@ suite du jalon M4.
 | T3b.11 🔒 | CI et défauts réseau : `SONAR_TOKEN` limité à l'étape Sonar, `persist-credentials: false`, `distributionSha256Sum` du wrapper ; écoute locale par défaut jusqu'à M5 (à valider) | ⬜ | CI verte |
 
 Suivis hors de ce jalon : listage par préfixe en O(taille du bucket) et rétention de `OST_TRANSACTION`
-(M7, exploitation) ; autorisation et transaction rattachée à un principal (M5, voir la revue).
+(M7, exploitation) ; autorisation et transaction rattachée à un principal (M5, voir la revue) ; refuser les
+caractères de mise en forme Unicode (bidi, catégorie Cf) dans les noms d'objets, qui maquillent l'extension
+du fichier téléchargé.
 
 ## M4 — Console d'administration (ADR-0017)
 
