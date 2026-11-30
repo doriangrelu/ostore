@@ -18,7 +18,9 @@ La revue du 2026-11-27 a relevé trois limites liées à la taille des objets :
 ### 1. Taille maximale d'un objet
 - Propriété `ostore.limits.max-object-size` (`DataSize`, **10 Gio** par défaut).
 - Dépôt et remplacement : un `Content-Length` supérieur est refusé **avant d'écrire** le moindre octet, en
-  `413` avec le code `OBJECT_TOO_LARGE`.
+  `413` avec le code `OBJECT_TOO_LARGE`. Le corps n'est pas lu : au-delà de ce que Tomcat accepte d'absorber
+  (`server.tomcat.max-swallow-size`, 2 Mio par défaut), il ferme la connexion, et un client qui envoie
+  plusieurs Go peut voir une coupure plutôt que la réponse. Un client vérifie donc la taille avant d'envoyer.
 - Copie : refusée de même si la taille de la source dépasse la limite (la limite a pu baisser depuis son
   dépôt).
 - Multipart client (ADR-0010, jalon M6) : la somme des parties est soumise à la même limite.
@@ -49,7 +51,9 @@ La revue du 2026-11-27 a relevé trois limites liées à la taille des objets :
 - La taille du pool de connexions et les délais (acquisition, socket) sont des propriétés du driver.
 
 ## Conséquences
-- Nouveau code d'erreur `OBJECT_TOO_LARGE` (413) dans le contrat.
+- Nouveaux codes d'erreur dans le contrat : `OBJECT_TOO_LARGE` (413) et `INVALID_CONTENT_TYPE` (400), pour un
+  type de contenu de plus de 255 caractères (taille de sa colonne) ; un type absent ou vide vaut
+  `application/octet-stream`.
 - Évolution **compatible** de la SPI (méthode par défaut) : pas de rupture pour les drivers tiers.
 - Tests : TI de dépôt refusé au-delà de la limite ; kit de conformité étendu à la copie native ; test du
   driver S3 au-delà du seuil de multipart, à mémoire bornée, sur Adobe S3Mock.

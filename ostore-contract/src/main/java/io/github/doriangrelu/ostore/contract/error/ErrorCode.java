@@ -25,6 +25,8 @@ public enum ErrorCode {
     INVALID_BUCKET_NAME(400),
     INVALID_OBJECT_NAME(400),
     INVALID_METADATA(400),
+    /** Type de contenu trop long pour être enregistré (255 caractères au plus). */
+    INVALID_CONTENT_TYPE(400),
     /** Durée de vie de transaction nulle, négative, mal formée ou au-delà du maximum. */
     INVALID_TTL(400),
     /** {@code X-OStore-Transaction-Id} et {@code X-OStore-Pending-Ttl} envoyés ensemble. */
@@ -42,6 +44,8 @@ public enum ErrorCode {
     TRANSACTION_CLOSED(409),
     /** L'objet est engagé dans une autre transaction (écriture ou remplacement en attente). */
     OBJECT_LOCKED(409),
+    /** Le contenu dépasse la taille maximale d'un objet ; refusé avant d'être reçu. */
+    OBJECT_TOO_LARGE(413),
     RANGE_NOT_SATISFIABLE(416),
     /** Le support de stockage (disque, backend S3…) a échoué. */
     STORAGE_ERROR(500),

@@ -27,7 +27,9 @@ import io.github.doriangrelu.ostore.application.port.out.UnitOfWork;
 import io.github.doriangrelu.ostore.application.service.BucketService;
 import io.github.doriangrelu.ostore.application.service.ObjectService;
 import io.github.doriangrelu.ostore.application.service.TransactionService;
+import io.github.doriangrelu.ostore.domain.model.vo.ObjectSizeLimit;
 import io.github.doriangrelu.ostore.domain.model.vo.TransactionPolicy;
+import io.github.doriangrelu.ostore.infrastructure.properties.LimitProperties;
 import io.github.doriangrelu.ostore.infrastructure.properties.StorageProperties;
 import io.github.doriangrelu.ostore.infrastructure.properties.TransactionProperties;
 import java.time.Clock;
@@ -40,7 +42,7 @@ import org.springframework.context.annotation.Configuration;
  * (ADR-0002).
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(TransactionProperties.class)
+@EnableConfigurationProperties({TransactionProperties.class, LimitProperties.class})
 class UseCaseConfiguration {
 
     @Bean
@@ -51,6 +53,11 @@ class UseCaseConfiguration {
     @Bean
     TransactionPolicy transactionPolicy(TransactionProperties properties) {
         return new TransactionPolicy(properties.defaultTtl(), properties.maxTtl());
+    }
+
+    @Bean
+    ObjectSizeLimit objectSizeLimit(LimitProperties properties) {
+        return new ObjectSizeLimit(properties.maxObjectSize().toBytes());
     }
 
     @Bean
@@ -68,8 +75,10 @@ class UseCaseConfiguration {
             StorageDrivers drivers,
             UnitOfWork unitOfWork,
             TransactionPolicy policy,
+            ObjectSizeLimit sizeLimit,
             Clock clock) {
-        return new ObjectService(buckets, objects, transactions, purgeQueue, drivers, unitOfWork, policy, clock);
+        return new ObjectService(
+                buckets, objects, transactions, purgeQueue, drivers, unitOfWork, policy, sizeLimit, clock);
     }
 
     @Bean

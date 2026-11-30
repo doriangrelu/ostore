@@ -38,6 +38,7 @@ import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import io.github.doriangrelu.ostore.domain.model.Transaction;
 import io.github.doriangrelu.ostore.domain.model.vo.BlobLocation;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
+import io.github.doriangrelu.ostore.domain.model.vo.ObjectSizeLimit;
 import io.github.doriangrelu.ostore.domain.model.vo.RangeRequest;
 import io.github.doriangrelu.ostore.domain.model.vo.TransactionPolicy;
 import io.github.doriangrelu.ostore.domain.util.Identifiers;
@@ -76,6 +77,7 @@ public final class ObjectService implements ObjectUseCases {
     private final StorageDrivers drivers;
     private final UnitOfWork unitOfWork;
     private final TransactionPolicy policy;
+    private final ObjectSizeLimit sizeLimit;
     private final Clock clock;
 
     public ObjectService(
@@ -86,6 +88,7 @@ public final class ObjectService implements ObjectUseCases {
             StorageDrivers drivers,
             UnitOfWork unitOfWork,
             TransactionPolicy policy,
+            ObjectSizeLimit sizeLimit,
             Clock clock) {
         this.buckets = buckets;
         this.objects = objects;
@@ -94,16 +97,17 @@ public final class ObjectService implements ObjectUseCases {
         this.drivers = drivers;
         this.unitOfWork = unitOfWork;
         this.policy = policy;
+        this.sizeLimit = sizeLimit;
         this.clock = clock;
     }
 
     @Override
     public StoredObject create(CreateObjectCommand command) {
         var bucket = bucketOf(command.bucket());
+        var contentType = checkContent(command.contentLength(), command.contentType());
         checkBeforeWriting(command.transaction());
         var now = clock.instant();
-        var content =
-                writeContent(bucket.driverId(), command.content(), command.contentLength(), command.contentType(), now);
+        var content = writeContent(bucket.driverId(), command.content(), command.contentLength(), contentType, now);
         return persistOrPurge(content.blob(), () -> {
             var transactionId = join(command.transaction(), now);
             return objects.insert(
@@ -115,10 +119,11 @@ public final class ObjectService implements ObjectUseCases {
     public StoredObject replace(ReplaceObjectCommand command) {
         var target = get(command.id(), null);
         ensureReplaceable(target, command.transaction());
+        var contentType = checkContent(command.contentLength(), command.contentType());
         checkBeforeWriting(command.transaction());
         var now = clock.instant();
-        var content = writeContent(
-                target.blob().driverId(), command.content(), command.contentLength(), command.contentType(), now);
+        var content =
+                writeContent(target.blob().driverId(), command.content(), command.contentLength(), contentType, now);
         return persistOrPurge(content.blob(), () -> replaceLocked(command, content, now));
     }
 
@@ -127,6 +132,8 @@ public final class ObjectService implements ObjectUseCases {
         // Dans une transaction, la source est lue comme une lecture avec cette transaction : sa version en attente.
         var source = get(command.sourceId(), joinedTransaction(command.transaction()));
         ensureOwnedBy(source, command.transaction());
+        // La limite a pu baisser depuis le dépôt de la source : vérifiée avant de lire son contenu.
+        sizeLimit.check(source.size());
         var target = Optional.ofNullable(command.targetBucket()).map(this::bucketOf);
         var bucketId = target.map(Bucket::id).orElse(source.bucketId());
         var driverId = target.map(Bucket::driverId).orElse(source.blob().driverId());
@@ -258,6 +265,17 @@ public final class ObjectService implements ObjectUseCases {
         return mode instanceof TransactionMode.Join(UUID id) ? id : null;
     }
 
+    /**
+     * Échec rapide avant d'écrire un blob : taille annoncée dans la limite (ADR-0018), type de contenu
+     * enregistrable.
+     *
+     * @return type de contenu retenu
+     */
+    private String checkContent(long contentLength, @Nullable String contentType) {
+        sizeLimit.check(contentLength);
+        return StoredObject.contentTypeOf(contentType);
+    }
+
     /** Échec rapide avant d'écrire un blob : transaction rejointe ouverte, durée demandée valide. */
     private void checkBeforeWriting(TransactionMode mode) {
         switch (mode) {
@@ -315,7 +333,7 @@ public final class ObjectService implements ObjectUseCases {
      * En cas d'échec, le blob éventuellement écrit est planifié pour purge.
      */
     private StoredObject.Content writeContent(
-            String driverId, InputStream content, long expectedSize, @Nullable String contentType, Instant now) {
+            String driverId, InputStream content, long expectedSize, String contentType, Instant now) {
         var path = drivers.layout(driverId).pathOf(Identifiers.newId(now), now);
         var location = new BlobLocation(driverId, path.value());
         var metered = new MeteredInputStream(content);
@@ -326,11 +344,7 @@ public final class ObjectService implements ObjectUseCases {
             purgeQueue.schedule(location);
             throw e;
         }
-        return new StoredObject.Content(
-                location,
-                metered.count(),
-                metered.md5Hex(),
-                contentType != null ? contentType : StoredObject.DEFAULT_CONTENT_TYPE);
+        return new StoredObject.Content(location, metered.count(), metered.md5Hex(), contentType);
     }
 
     /** Enregistre les métadonnées dans une unité de travail ; en cas d'échec, le blob écrit est purgé. */

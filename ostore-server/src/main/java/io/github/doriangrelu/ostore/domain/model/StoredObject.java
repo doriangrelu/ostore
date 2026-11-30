@@ -15,6 +15,7 @@
  */
 package io.github.doriangrelu.ostore.domain.model;
 
+import io.github.doriangrelu.ostore.domain.exception.InvalidContentTypeException;
 import io.github.doriangrelu.ostore.domain.model.vo.BlobLocation;
 import io.github.doriangrelu.ostore.domain.model.vo.ObjectMetadata;
 import io.github.doriangrelu.ostore.domain.model.vo.ObjectName;
@@ -64,6 +65,9 @@ public record StoredObject(
 
     /** Type MIME par défaut, quand le client n'en fournit pas. */
     public static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
+
+    /** Longueur maximale d'un type MIME, celle de sa colonne. */
+    public static final int MAX_CONTENT_TYPE_LENGTH = 255;
 
     public StoredObject {
         Objects.requireNonNull(id, "id");
@@ -178,6 +182,23 @@ public record StoredObject(
                 null,
                 createdAt,
                 replacement.updatedAt());
+    }
+
+    /**
+     * Type MIME retenu pour un contenu reçu : celui du client, ou {@link #DEFAULT_CONTENT_TYPE} s'il n'en fournit
+     * pas ou l'envoie vide (Oracle confondrait une chaîne vide avec {@code NULL}, interdit par la colonne).
+     *
+     * @throws InvalidContentTypeException si le type dépasse {@link #MAX_CONTENT_TYPE_LENGTH} caractères
+     */
+    public static String contentTypeOf(@Nullable String requested) {
+        if (requested == null || requested.isBlank()) {
+            return DEFAULT_CONTENT_TYPE;
+        }
+        if (requested.length() > MAX_CONTENT_TYPE_LENGTH) {
+            throw new InvalidContentTypeException(
+                    "%d characters, at most %d".formatted(requested.length(), MAX_CONTENT_TYPE_LENGTH));
+        }
+        return requested;
     }
 
     /** Vue publique : un remplacement en attente se présente sous l'identifiant de l'objet visé. */

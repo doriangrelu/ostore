@@ -74,10 +74,14 @@ public interface ObjectApi {
     @ApiResponse(responseCode = "201", description = "Object stored, identifier returned")
     @ApiResponse(
             responseCode = "400",
-            description = "INVALID_OBJECT_NAME, INVALID_METADATA, CONTENT_LENGTH_MISMATCH, INVALID_TTL,"
-                    + " CONFLICTING_TRANSACTION_HEADERS")
+            description = "INVALID_OBJECT_NAME, INVALID_METADATA, INVALID_CONTENT_TYPE, CONTENT_LENGTH_MISMATCH,"
+                    + " INVALID_TTL, CONFLICTING_TRANSACTION_HEADERS")
     @ApiResponse(responseCode = "404", description = "BUCKET_NOT_FOUND, TRANSACTION_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "TRANSACTION_CLOSED")
+    @ApiResponse(
+            responseCode = "413",
+            description = "OBJECT_TOO_LARGE (Content-Length over the maximum size). Refused before reading the "
+                    + "body: for a large upload the server may close the connection, so check the size first")
     @PostMapping(path = ApiPaths.BUCKET_OBJECTS, produces = APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     ObjectResponse create(
@@ -168,9 +172,12 @@ public interface ObjectApi {
                                             mediaType = "application/octet-stream",
                                             schema = @Schema(type = "string", format = "binary"))))
     @ApiResponse(responseCode = "200", description = "Content replaced (or pending replacement recorded)")
-    @ApiResponse(responseCode = "400", description = "INVALID_TTL, CONFLICTING_TRANSACTION_HEADERS")
+    @ApiResponse(
+            responseCode = "400",
+            description = "INVALID_CONTENT_TYPE, INVALID_TTL, CONFLICTING_TRANSACTION_HEADERS")
     @ApiResponse(responseCode = "404", description = "OBJECT_NOT_FOUND, TRANSACTION_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "CONCURRENT_UPDATE, TRANSACTION_CLOSED, OBJECT_LOCKED")
+    @ApiResponse(responseCode = "413", description = "OBJECT_TOO_LARGE (Content-Length over the maximum size)")
     @PutMapping(path = ApiPaths.OBJECT_CONTENT, produces = APPLICATION_JSON_VALUE)
     ObjectResponse replace(
             @PathVariable("id") UUID id,
@@ -198,6 +205,7 @@ public interface ObjectApi {
     @ApiResponse(
             responseCode = "409",
             description = "TRANSACTION_CLOSED, OBJECT_LOCKED (pending source outside its transaction)")
+    @ApiResponse(responseCode = "413", description = "OBJECT_TOO_LARGE (source over the maximum size)")
     @PostMapping(path = ApiPaths.OBJECT_COPY, consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     ObjectResponse copy(

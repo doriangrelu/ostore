@@ -25,11 +25,13 @@ import io.github.doriangrelu.ostore.domain.exception.ConflictingTransactionOptio
 import io.github.doriangrelu.ostore.domain.exception.ContentLengthMismatchException;
 import io.github.doriangrelu.ostore.domain.exception.DomainException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidBucketNameException;
+import io.github.doriangrelu.ostore.domain.exception.InvalidContentTypeException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidMetadataException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidObjectNameException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidTtlException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectLockedException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectNotFoundException;
+import io.github.doriangrelu.ostore.domain.exception.ObjectTooLargeException;
 import io.github.doriangrelu.ostore.domain.exception.RangeNotSatisfiableException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionClosedException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
@@ -86,6 +88,8 @@ public class RestExceptionHandler {
             case InvalidBucketNameException _ -> ErrorCode.INVALID_BUCKET_NAME;
             case InvalidObjectNameException _ -> ErrorCode.INVALID_OBJECT_NAME;
             case InvalidMetadataException _ -> ErrorCode.INVALID_METADATA;
+            case InvalidContentTypeException _ -> ErrorCode.INVALID_CONTENT_TYPE;
+            case ObjectTooLargeException _ -> ErrorCode.OBJECT_TOO_LARGE;
             case ContentLengthMismatchException _ -> ErrorCode.CONTENT_LENGTH_MISMATCH;
             case BucketNotFoundException _ -> ErrorCode.BUCKET_NOT_FOUND;
             case ObjectNotFoundException _ -> ErrorCode.OBJECT_NOT_FOUND;

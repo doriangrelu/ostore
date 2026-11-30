@@ -37,7 +37,8 @@ modifiée à chaque remplacement.
 - Corps `@RequestBody InputStreamResource` : Spring le lit en flux. **Piège** : déclaré `Resource`, le
   corps serait lu entièrement en mémoire par `ResourceHttpMessageConverter` (détecté par le test de 3 Gio).
   Le `Content-Type` de la requête devient celui de l'objet.
-- **`Content-Length` obligatoire**, vérifié à l'octet près. Sinon : erreur `CONTENT_LENGTH_MISMATCH`, et le
+- **`Content-Length` obligatoire**, vérifié à l'octet près, et borné par la taille maximale d'un objet
+  (ADR-0018). Sinon : erreur `CONTENT_LENGTH_MISMATCH`, et le
   blob partiel est purgé. Un envoi de taille inconnue ou repris passera par le multipart (ADR-0010).
 - **Métadonnées utilisateur** : en-tête répétable `X-OStore-Meta: nom=valeur` (valeur percent-encodée
   UTF-8), 2 Kio au total. En JSON, elles apparaissent sous forme de dictionnaire.
