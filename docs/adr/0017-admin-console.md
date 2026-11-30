@@ -1,26 +1,30 @@
 # ADR-0017 — Console d'administration
 
-- Statut : **Proposé** (choix utilisateur du 2026-09-30 : Vue 3 + Vite, consultation et actions, console avant
-  la sécurité ; 2026-10-12 : composants façon shadcn, pas de PrimeVue). Le design détaillé attend la validation de T4.1.
+- Statut : **Accepté** (validé par l'utilisateur le 2026-11-30, tâche T4.1). Historique : choix du 2026-09-30
+  (console avant la sécurité, consultation et actions) ; 2026-10-12 : composants façon shadcn, pas de PrimeVue ;
+  2026-11-30 : **Svelte** à la place de Vue 3, statistiques de bucket à la demande, filtre `expiresBefore`, pas
+  d'aperçu des contenus.
 
 ## Contexte
 Les exploitants veulent consulter et administrer les buckets, les objets et les transactions sans écrire
 d'appels HTTP. OStore n'expose qu'une API JSON (ADR-0014) et n'est pas authentifié avant le jalon sécurité
-(ADR-0008).
+(ADR-0008) ; il n'écoute que sur `127.0.0.1` par défaut d'ici là.
 
 ## Décision
 
-### 1. La console n'est qu'un client de l'API publique
-- Une SPA **Vue 3 + Vite + TypeScript** qui n'appelle **que** l'API JSON du contrat (`/api/v1`).
-  Pas d'API interne, pas de rendu serveur : tout ce que fait la console, un client peut le faire.
-- Client TypeScript **généré** depuis la spécification OpenAPI (`openapi-typescript` + `openapi-fetch` :
-  types seuls, sans runtime lourd). La spécification reste générée depuis le contrat (ADR-0003) : elle est
-  versionnée dans `ostore-console` et un TI échoue si elle ne correspond plus au contrat.
-- Composants à la manière de **shadcn** (équivalent Vue de spartan/ui) : **shadcn-vue** copie le code des
-  composants **dans le dépôt**, qui nous appartient et que l'on adapte librement. Ils reposent sur les primitives
-  sans style de **Reka UI** (accessibilité : clavier, focus, ARIA) et sur **Tailwind CSS** ; icônes **Lucide**.
-  Aucune dépendance à une bibliothèque de composants packagée. `vue-router` en mode *history* ; pas de store
-  global tant qu'il n'est pas nécessaire.
+### 1. Une SPA Svelte, cliente de la seule API publique
+- Une SPA **Svelte 5 + TypeScript**, construite avec **SvelteKit** et `adapter-static` en mode SPA (rendu serveur
+  désactivé) : le build produit des fichiers statiques, embarqués dans le jar et servis par l'application. Aucun
+  Node ni moteur JavaScript à l'exécution.
+- Elle n'appelle **que** l'API JSON du contrat (`/api/v1`) : pas d'API interne, tout ce que fait la console, un
+  client peut le faire.
+- Client TypeScript **généré** depuis la spécification OpenAPI (`openapi-typescript` + `openapi-fetch` : types
+  seuls, sans runtime lourd). La spécification reste générée depuis le contrat (ADR-0003) : elle est versionnée
+  dans `ostore-console` et un TI échoue si elle ne correspond plus au contrat.
+- Composants à la manière de **shadcn** : **shadcn-svelte** copie le code des composants **dans le dépôt**, qui nous
+  appartient et que l'on adapte librement. Ils reposent sur les primitives sans style de **Bits UI**
+  (accessibilité : clavier, focus, ARIA) et sur **Tailwind CSS** ; icônes **Lucide**. Aucune dépendance à une
+  bibliothèque de composants packagée ; pas de store global tant qu'il n'est pas nécessaire.
 - **Licences** : toute dépendance du front doit être sous licence permissive compatible Apache 2.0 (MIT, ISC,
   Apache 2.0, BSD) et sans offre commerciale imposée pour les fonctions utilisées.
 
@@ -32,49 +36,60 @@ d'appels HTTP. OStore n'expose qu'une API JSON (ADR-0014) et n'est pas authentif
   Spring de quelques lignes : pas de logique métier.
 - `ostore-server` dépend du module ; le retirer supprime la console.
 
-### 3. Désactivable
+### 3. Désactivable en configuration
 - `ostore.console.enabled` (défaut **`false`**) : désactivée, `/console/**` répond `404`. Tant que
   l'API n'est pas authentifiée, l'activer n'est acceptable qu'en développement ou sur un réseau de confiance.
-- Servie sous `/console`, même origine que l'API (pas de CORS). Toute route inconnue sous `/console/**` renvoie
-  `index.html` (routes de la SPA).
-- Développement : `npm run dev` (Vite) relaie `/api` vers l'application locale.
+- Servie sous `/console` (chemin de base de la SPA), même origine que l'API (pas de CORS). Toute route inconnue
+  sous `/console/**` renvoie `index.html` (routes de la SPA).
+- Développement : le serveur de développement de Vite relaie `/api` vers l'application locale.
 
 ### 4. Périmètre v1
 
 | Écran | Contenu |
 |---|---|
 | Tableau de bord | Nombre de buckets, transactions ouvertes, transactions proches de l'échéance |
-| Buckets | Liste, création, suppression ; volume et nombre d'objets |
+| Buckets | Liste, création, suppression ; volume et nombre d'objets sur le détail |
 | Objets d'un bucket | Liste paginée filtrable par nom, détail (métadonnées, statut), téléchargement, dépôt, remplacement, copie, suppression |
-| Transactions | Liste paginée filtrable par statut et par référence ; détail avec ses objets ; commit, rollback, prolongation |
+| Transactions | Liste paginée filtrable par statut, par référence et par échéance ; détail avec ses objets ; commit, rollback, prolongation |
 
-Toute action irréversible (suppression, commit, rollback) passe par une confirmation.
+- Toute action irréversible (suppression, commit, rollback) passe par une confirmation.
+- **Pas d'aperçu des contenus** : le contenu d'un objet est toujours servi en pièce jointe, avec une CSP
+  `sandbox` (ADR-0015 §3) ; la console propose de le télécharger.
 
 ### 5. Compléments du contrat
 Ils servent à tous les clients, pas seulement à la console :
-- `GET /api/v1/transactions?status=&reference=&limit=&continuationToken=` : liste paginée par identifiant.
-  Migration `V1_4_0` : index sur la référence client.
-- `GET /api/v1/buckets/{name}` renvoie `objectCount` et `totalSize` des objets actifs. Ils sont calculés à la
-  demande (`COUNT` / `SUM`) et absents de la liste des buckets pour qu'elle reste peu coûteuse.
+- `GET /api/v1/transactions?status=&reference=&expiresBefore=&limit=&continuationToken=` : liste paginée par
+  identifiant. `expiresBefore` (ISO-8601) sert les transactions proches de l'échéance, par l'index
+  `(STATUS, EXPIRES_AT)` existant. Migration `V1_4_0` : index sur la référence client.
+- `GET /api/v1/buckets/{name}` renvoie `objectCount` et `totalSize` des objets actifs, **calculés à la demande**
+  (`COUNT` / `SUM`, index `(BUCKET_ID, STATUS)`) et absents de la liste des buckets, pour qu'elle reste peu
+  coûteuse. Le coût sur de très gros buckets est à revoir au jalon M7 si besoin.
 
 ### 6. Tests (ADR-0011)
 - Un TI Java traversant : console servie quand elle est activée, `404` sinon, repli sur `index.html` ;
   spécification OpenAPI à jour.
-- Côté front : `vue-tsc` (typage contre le client généré) et lint dans le build ; tests unitaires Vitest
+- Côté front : `svelte-check` (typage contre le client généré) et lint dans le build ; tests unitaires Vitest
   réservés aux règles pures (formatage des tailles, des durées…).
 - Tests navigateur (Playwright) : hors v1, à rediscuter si la console grossit.
 
 ## Conséquences
 - Le build requiert le téléchargement de Node (mis en cache en CI).
-- Nouveau point de risque tant qu'il n'y a pas d'authentification : la console est désactivée par défaut et la
-  documentation le rappelle. Le jalon sécurité couvrira l'API **et** la console.
+- Nouveau point de risque tant qu'il n'y a pas d'authentification : la console est désactivée par défaut, OStore
+  n'écoute qu'en local, et la documentation le rappelle. Le jalon sécurité couvrira l'API **et** la console.
 
 ## Options écartées
+- **Vue 3 + shadcn-vue** (choix initial du 2026-09-30) : remplacé par Svelte, à la demande de l'utilisateur.
+- **Rendu côté serveur (SvelteKit en SSR)** : demanderait d'exécuter Node ou un moteur JavaScript à côté de la
+  JVM ; la SPA statique suffit.
+- **Console dans `ostore-server`** : impossible à retirer séparément, et le build Node s'imposerait au backend.
+- **API interne dédiée à la console** : une surface de plus à sécuriser au jalon M5 ; l'API publique suffit.
+- **Compteurs de bucket tenus à jour** (`OBJECT_COUNT`, `TOTAL_SIZE`) : lecture instantanée, mais une ligne de
+  bucket verrouillée à chaque écriture.
+- **Endpoint de statistiques dédié** : une ressource de plus ; le filtre `expiresBefore` suffit au tableau de bord.
+- **Aperçu des images** dans la console : écarté en v1, le téléchargement suffit.
 - **PrimeVue** : écartée par l'utilisateur à cause de sa politique de licence (thèmes et blocs commerciaux).
-- **Composants entièrement faits main** : on garde la maîtrise du code avec shadcn-vue, sans réécrire
+- **Composants entièrement faits main** : on garde la maîtrise du code avec shadcn-svelte, sans réécrire
   l'accessibilité des composants interactifs (dialogues, menus, listes déroulantes).
-- **spartan/ui** : même approche, mais pour Angular.
 - **Thymeleaf + htmx** : pas de Node, mais la console appellerait le backend en direct au lieu de consommer
   l'API publique.
-- **Angular / React** : équivalents ; Vue 3 est retenu par l'utilisateur pour sa légèreté.
-- **Console dans `ostore-server`** : impossible à retirer séparément, et le build Node s'imposerait au backend.
+- **Angular / React** : équivalents ; Svelte est retenu par l'utilisateur.

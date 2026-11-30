@@ -76,10 +76,10 @@ du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 
 | ID | Tâche | Statut | Critères de validation |
 |---|---|---|---|
-| T4.1 🔒 | Design de la console et des compléments du contrat (ADR-0017) | 🟨 | Validé par l'utilisateur |
-| T4.2 | Contrat : liste des transactions (filtres statut / référence, pagination) ; `objectCount` et `totalSize` sur le détail d'un bucket ; migration `V1_4_0` | ⬜ | TI sur PostgreSQL et Oracle |
-| T4.3 | Module `ostore-console` : build Vite via `frontend-maven-plugin` (Node local), auto-configuration `ostore.console.enabled`, repli SPA | ⬜ | TI : console servie si activée, `404` sinon, `index.html` sur une route de la SPA ; `./mvnw verify` sans Node installé |
-| T4.4 | Spécification OpenAPI versionnée dans la console, client TypeScript généré | ⬜ | TI : échec si la spécification diverge du contrat ; `vue-tsc` vert |
+| T4.1 🔒 | Design de la console et des compléments du contrat (ADR-0017) | ✅ | Validé par l'utilisateur le 2026-11-30 : Svelte à la place de Vue 3, statistiques à la demande, filtre `expiresBefore`, pas d'aperçu |
+| T4.2 | Contrat : liste des transactions (filtres statut / référence / `expiresBefore`, pagination) ; `objectCount` et `totalSize` sur le détail d'un bucket ; migration `V1_4_0` | ⬜ | TI sur PostgreSQL et Oracle |
+| T4.3 | Module `ostore-console` : build SvelteKit (`adapter-static`, mode SPA) via `frontend-maven-plugin` (Node local), auto-configuration `ostore.console.enabled`, repli SPA | ⬜ | TI : console servie si activée, `404` sinon, `index.html` sur une route de la SPA ; `./mvnw verify` sans Node installé |
+| T4.4 | Spécification OpenAPI versionnée dans la console, client TypeScript généré | ⬜ | TI : échec si la spécification diverge du contrat ; `svelte-check` vert |
 | T4.5 | Écrans buckets et objets (liste, détail, dépôt en flux, téléchargement, remplacement, copie, suppression) | ⬜ | Vérification manuelle ; confirmation avant toute suppression |
 | T4.6 | Écrans transactions (liste filtrée, détail et objets, commit, rollback, prolongation) | ⬜ | Vérification manuelle |
 | T4.7 | Tableau de bord | ⬜ | Vérification manuelle |

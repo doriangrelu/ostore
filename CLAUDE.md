@@ -78,9 +78,10 @@ conservé que si un tiers (autre micro-service) valide la transaction avant son 
     défaut, 24 h max ; toute écriture transactionnelle verrouille la transaction (`FOR UPDATE`) via le port `UnitOfWork`,
     remplacement et suppression verrouillent aussi la ligne de l'objet visé ; une erreur ne cite jamais l'id d'une
     transaction.
-21. **Console d'administration** (ADR-0017) : SPA Vue 3 + Vite dans le module `ostore-console`, cliente de la seule
-    API publique (client TypeScript généré depuis l'OpenAPI), désactivable (`ostore.console.enabled`, `false` par défaut).
-    Composants façon shadcn (shadcn-vue + Reka UI + Tailwind, code dans le dépôt), **pas de PrimeVue** ;
+21. **Console d'administration** (ADR-0017) : SPA **Svelte 5** (SvelteKit, `adapter-static` en mode SPA, sans rendu
+    serveur) dans le module `ostore-console`, embarquée dans le jar et servie sous `/console`, cliente de la seule API
+    publique (client TypeScript généré depuis l'OpenAPI), désactivable (`ostore.console.enabled`, `false` par défaut).
+    Composants façon shadcn (shadcn-svelte + Bits UI + Tailwind, code dans le dépôt), **pas de PrimeVue** ;
     dépendances front sous licence permissive uniquement (MIT, ISC, Apache 2.0, BSD).
 22. **Superpowers** : le développement est conduit avec les skills Superpowers (cadrage, plan, TDD, débogage
     méthodique, revue de code, vérification avant de conclure, sous-agents pour les étapes indépendantes).
