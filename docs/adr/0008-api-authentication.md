@@ -15,4 +15,5 @@
 
 ## Décision
 **Reportée au jalon M5.** D'ici là, l'API n'est pas destinée à être exposée hors d'un environnement de
-développement.
+développement. OStore n'écoute donc que sur `127.0.0.1` par défaut (`server.address`, décision du 2026-11-30) :
+l'exposer, par exemple dans un conteneur, demande de surcharger cette propriété en connaissance de cause.

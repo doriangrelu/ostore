@@ -22,11 +22,14 @@ jobs:
       checks: write          # publication du rapport de tests
       pull-requests: write   # commentaire de couverture sur les PR
     env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}   # vide si non configuré → étape Sonar ignorée
+      # Seulement la présence du secret : le jeton n'est exposé qu'à l'étape Sonar, jamais au build qui exécute le
+      # code (tests, plugins) d'une PR.
+      HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0     # historique complet requis par Sonar (blame, nouveau code)
+          persist-credentials: false   # aucun jeton Git laissé dans le dépôt cloné pour les étapes suivantes
 
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
@@ -57,7 +60,9 @@ jobs:
       # Qualimétrie SonarCloud : exécutée seulement si le secret SONAR_TOKEN est configuré
       # (absent sur les PR issues de forks, par sécurité).
       - name: SonarCloud analysis
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ env.HAS_SONAR_TOKEN == 'true' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         # Version du plugin et paramètres Sonar : POM parent (pluginManagement, propriétés sonar.*)
         run: ./mvnw -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
 
@@ -82,6 +87,8 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Bloque l'ajout de dépendances vulnérables ou sous licence incompatible avec Apache 2.0
       - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:

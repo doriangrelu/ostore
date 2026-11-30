@@ -86,6 +86,7 @@ abstract class IntegrationTest implements IntegrationScenario {
     }
 
     private String baseUrl() {
-        return "http://localhost:" + port;
+        // Adresse IPv4 explicite : le serveur n'écoute que sur 127.0.0.1, et « localhost » peut se résoudre en ::1.
+        return "http://127.0.0.1:" + port;
     }
 }
