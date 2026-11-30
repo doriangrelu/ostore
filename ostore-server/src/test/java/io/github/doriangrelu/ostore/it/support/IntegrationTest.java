@@ -39,6 +39,7 @@ import org.springframework.transaction.support.TransactionTemplate;
         properties = {
             "ostore.storage.drivers.local.properties.root=target/it-storage",
             "ostore.purge.interval=PT0.5S",
+            "ostore.purge.delay=PT0S",
             "ostore.transactions.expiration-interval=PT0.5S"
         })
 abstract class IntegrationTest implements IntegrationScenario {

@@ -23,6 +23,28 @@ import io.github.doriangrelu.ostore.domain.model.vo.BlobLocation;
  */
 public interface BlobPurgeQueue {
 
-    /** Planifie la suppression d'un blob (orphelin, remplacé ou supprimé). */
+    /**
+     * Planifie la suppression d'un blob remplacé ou supprimé, après le délai de grâce : un lecteur qui a commencé à le
+     * lire peut finir sa lecture. Fait partie de la transaction de l'appelant.
+     */
     void schedule(BlobLocation location);
+
+    /**
+     * Enregistre, <b>avant</b> d'écrire un blob, l'intention de le purger si son objet n'est jamais enregistré (échec,
+     * arrêt du serveur) : validée aussitôt, hors de toute transaction de l'appelant, à l'échéance du délai des
+     * orphelins.
+     */
+    void reserve(BlobLocation location);
+
+    /**
+     * Annule l'intention de purge d'un blob : son objet est enregistré. Fait partie de la transaction de l'appelant.
+     * Une intention déjà prise en charge par le job (échéance passée) ne s'annule plus : le blob est peut-être déjà
+     * supprimé.
+     *
+     * @return {@code true} si l'intention est annulée ; {@code false} si elle n'existe plus ou est prise en charge
+     */
+    boolean cancel(BlobLocation location);
+
+    /** Avance l'intention de purge d'un blob à maintenant : son écriture ou son enregistrement a échoué. */
+    void release(BlobLocation location);
 }

@@ -23,11 +23,25 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Purge asynchrone des blobs, préfixe {@code ostore.purge} (ADR-0006).
  *
  * @param interval délai entre deux passages du job (format ISO-8601, ex. {@code PT30S})
- * @param batchSize nombre de blobs traités par transaction
+ * @param batchSize nombre de lignes de la file lues par lot
  * @param maxBackoff délai maximal avant une nouvelle tentative après échecs répétés
+ * @param delay délai de grâce avant la purge d'un blob remplacé ou supprimé, pour les lectures en cours
+ * @param orphanDelay délai avant la purge d'un blob dont l'objet n'a jamais été enregistré (arrêt du serveur
+ *     pendant un dépôt) ; plus long que le plus long dépôt possible, faute de quoi un dépôt trop long échoue
  */
 @ConfigurationProperties("ostore.purge")
 public record PurgeProperties(
         @DefaultValue("PT30S") Duration interval,
         @DefaultValue("100") int batchSize,
-        @DefaultValue("PT1H") Duration maxBackoff) {}
+        @DefaultValue("PT1H") Duration maxBackoff,
+        @DefaultValue("PT1M") Duration delay,
+        @DefaultValue("PT24H") Duration orphanDelay) {
+
+    public PurgeProperties {
+        if (delay.isNegative() || orphanDelay.isNegative()) {
+            throw new IllegalArgumentException(
+                    "ostore.purge.delay and ostore.purge.orphan-delay must not be negative, got %s and %s"
+                            .formatted(delay, orphanDelay));
+        }
+    }
+}

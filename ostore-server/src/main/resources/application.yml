@@ -43,6 +43,10 @@ ostore:
     interval: PT30S
     batch-size: 100
     max-backoff: PT1H
+    # Délai de grâce avant la purge d'un blob remplacé ou supprimé : une lecture en cours peut finir.
+    delay: PT1M
+    # Purge d'un blob dont l'objet n'a jamais été enregistré (arrêt pendant un dépôt) : plus long que tout dépôt.
+    orphan-delay: PT24H
   database:
     # Oracle uniquement : tablespaces dédiés (vides = tablespace par défaut du schéma).
     table-tablespace:

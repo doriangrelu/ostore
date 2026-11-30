@@ -121,12 +121,12 @@ Le driver ne connaît **ni** les transactions **ni** les clés utilisateur : il 
 
 ### 4.4 Cohérence base / stockage
 
-1. Écriture : blob écrit **d'abord** (clé UUID), puis métadonnées insérées en transaction SQL.
-   Échec SQL → blob enregistré dans la file de purge.
+1. Écriture : intention de purge validée, blob écrit (clé UUID), puis métadonnées insérées en transaction SQL
+   qui annule l'intention. Échec → purge avancée ; arrêt du serveur → orphelin purgé à l'échéance (ADR-0006).
 2. Suppression / rollback / expiration : métadonnées marquées + entrée dans `OST_BLOB_PURGE`
    dans la **même** transaction SQL ; un job supprime les blobs (idempotent, retry avec backoff).
-3. Jobs planifiés (expiration, purge) sûrs en cluster via `SELECT … FOR UPDATE SKIP LOCKED`
-   (supporté par PostgreSQL et Oracle), par lots.
+3. Jobs planifiés (expiration, purge) sûrs en cluster, par lots : `FOR UPDATE SKIP LOCKED` pour l'expiration,
+   réservation par mise à jour conditionnelle pour la purge (PostgreSQL et Oracle).
 
 ### 4.5 Modèle de données (esquisse, préfixe `OST_`)
 

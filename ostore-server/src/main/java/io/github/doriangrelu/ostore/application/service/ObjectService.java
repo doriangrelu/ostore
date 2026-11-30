@@ -42,6 +42,7 @@ import io.github.doriangrelu.ostore.domain.model.vo.ObjectSizeLimit;
 import io.github.doriangrelu.ostore.domain.model.vo.RangeRequest;
 import io.github.doriangrelu.ostore.domain.model.vo.TransactionPolicy;
 import io.github.doriangrelu.ostore.domain.util.Identifiers;
+import io.github.doriangrelu.ostore.driver.spi.exception.StorageException;
 import io.github.doriangrelu.ostore.driver.spi.model.BlobPath;
 import io.github.doriangrelu.ostore.driver.spi.model.ByteRange;
 import java.io.IOException;
@@ -58,9 +59,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * Implémentation des cas d'usage des objets.
  *
- * <p>Ordre des écritures (ADR-0006) : le contenu est écrit <b>d'abord</b>, dans un blob neuf, puis les
- * métadonnées sont enregistrées dans une {@link UnitOfWork}. Si l'une des deux étapes échoue, le blob orphelin
- * est planifié pour purge.
+ * <p>Ordre des écritures (ADR-0006) : une intention de purge du blob neuf est enregistrée et validée, puis le
+ * contenu est écrit dans ce blob, puis les métadonnées sont enregistrées dans une {@link UnitOfWork} qui annule
+ * l'intention. Si une étape échoue, la purge de l'orphelin est avancée ; si le serveur s'arrête entre les deux,
+ * l'intention garde l'orphelin couvert jusqu'à son échéance.
  *
  * <p>Écritures transactionnelles (ADR-0016) : la transaction rejointe est vérifiée avant d'écrire le blob (échec
  * rapide), puis <b>verrouillée</b> au moment d'enregistrer l'objet, pour qu'aucune écriture ne la rejoigne
@@ -108,7 +110,7 @@ public final class ObjectService implements ObjectUseCases {
         checkBeforeWriting(command.transaction());
         var now = clock.instant();
         var content = writeContent(bucket.driverId(), command.content(), command.contentLength(), contentType, now);
-        return persistOrPurge(content.blob(), () -> {
+        return persistOrPurge(content, () -> {
             var transactionId = join(command.transaction(), now);
             return objects.insert(
                     StoredObject.create(bucket.id(), command.name(), content, command.metadata(), transactionId, now));
@@ -124,7 +126,7 @@ public final class ObjectService implements ObjectUseCases {
         var now = clock.instant();
         var content =
                 writeContent(target.blob().driverId(), command.content(), command.contentLength(), contentType, now);
-        return persistOrPurge(content.blob(), () -> replaceLocked(command, content, now));
+        return persistOrPurge(content, () -> replaceLocked(command, content, now));
     }
 
     @Override
@@ -141,7 +143,7 @@ public final class ObjectService implements ObjectUseCases {
         var now = clock.instant();
         var content = copyContent(source, driverId, now);
         var name = command.name() != null ? command.name() : source.name();
-        return persistOrPurge(content.blob(), () -> {
+        return persistOrPurge(content, () -> {
             var transactionId = join(command.transaction(), now);
             return objects.insert(StoredObject.create(bucketId, name, content, source.metadata(), transactionId, now));
         });
@@ -330,6 +332,7 @@ public final class ObjectService implements ObjectUseCases {
     private StoredObject.Content writeContent(
             String driverId, InputStream content, long expectedSize, String contentType, Instant now) {
         var location = newLocation(driverId, now);
+        purgeQueue.reserve(location);
         var metered = new MeteredInputStream(content);
         try {
             drivers.driver(driverId).write(new BlobPath(location.path()), metered, expectedSize);
@@ -349,16 +352,20 @@ public final class ObjectService implements ObjectUseCases {
     private StoredObject.Content copyContent(StoredObject source, String driverId, Instant now) {
         if (driverId.equals(source.blob().driverId())) {
             var location = newLocation(driverId, now);
+            purgeQueue.reserve(location);
+            boolean copied;
             try {
-                var copied = drivers.driver(driverId)
+                copied = drivers.driver(driverId)
                         .copy(new BlobPath(source.blob().path()), new BlobPath(location.path()));
-                if (copied) {
-                    return new StoredObject.Content(location, source.size(), source.etag(), source.contentType());
-                }
             } catch (RuntimeException e) {
                 purgeAfterFailure(location, e);
                 throw e;
             }
+            if (copied) {
+                return new StoredObject.Content(location, source.size(), source.etag(), source.contentType());
+            }
+            // Rien n'a été écrit : l'intention de purge est sans objet (si le job l'a prise, il ne trouvera rien).
+            purgeQueue.cancel(location);
         }
         try (var sourceContent = read(source.blob(), Optional.empty())) {
             return writeContent(driverId, sourceContent, source.size(), source.contentType(), now);
@@ -368,12 +375,12 @@ public final class ObjectService implements ObjectUseCases {
     }
 
     /**
-     * Planifie la purge d'un blob après un échec. Si la planification échoue aussi (base indisponible), son erreur
-     * est jointe à l'erreur d'origine, qui reste celle remontée.
+     * Avance la purge d'un blob orphelin après un échec. Si cela échoue aussi (base indisponible), son erreur est
+     * jointe à l'erreur d'origine, qui reste celle remontée, et l'intention de purge garde son échéance.
      */
     private void purgeAfterFailure(BlobLocation location, RuntimeException failure) {
         try {
-            purgeQueue.schedule(location);
+            purgeQueue.release(location);
         } catch (RuntimeException purgeFailure) {
             failure.addSuppressed(purgeFailure);
         }
@@ -387,11 +394,23 @@ public final class ObjectService implements ObjectUseCases {
     }
 
     /** Enregistre les métadonnées dans une unité de travail ; en cas d'échec, le blob écrit est purgé. */
-    private StoredObject persistOrPurge(BlobLocation written, Supplier<StoredObject> persistence) {
+    private StoredObject persistOrPurge(StoredObject.Content written, Supplier<StoredObject> persistence) {
         try {
-            return unitOfWork.execute(persistence);
+            return unitOfWork.execute(() -> {
+                var stored = persistence.get();
+                // Dans la même transaction que l'objet : l'intention de purge ne disparaît que s'il est enregistré.
+                // Si le job l'a déjà prise en charge (dépôt plus long que le délai des orphelins), le blob est
+                // peut-être
+                // supprimé : l'objet n'est pas enregistré, le client recommence.
+                if (!purgeQueue.cancel(written.blob())) {
+                    throw new StorageException("Blob %s was claimed for purge before its object was stored: upload "
+                                    .formatted(written.blob().path())
+                            + "longer than ostore.purge.orphan-delay");
+                }
+                return stored;
+            });
         } catch (RuntimeException e) {
-            purgeAfterFailure(written, e);
+            purgeAfterFailure(written.blob(), e);
             throw e;
         }
     }
