@@ -48,7 +48,7 @@ Statuts : ⬜ À faire · 🟦 En cours · 🟨 À valider (utilisateur) · ✅ 
 | T3.5 | API : `TransactionApi`, en-têtes `X-OStore-Transaction-Id` / `X-OStore-Pending-Ttl`, lecture de la version en attente | ✅ | — |
 | T3.6 | **TI traversants transactions** | ✅ | Commit, rollback, expiration implicite, remplacement en attente, prolongation et erreurs ; sur PostgreSQL et Oracle |
 
-## M3b — Durcissement (revue indépendante du 2026-11-27)
+## M3b — Durcissement (revue indépendante du 2026-11-27) — ✅ terminé le 2026-11-30
 
 Constats et décisions : [revue du 2026-11-27](revues/2026-11-27-revue-independante.md). À livrer avant la
 suite du jalon M4.
