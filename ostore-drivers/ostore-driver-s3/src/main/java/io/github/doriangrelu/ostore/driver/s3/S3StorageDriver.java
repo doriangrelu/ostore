@@ -24,6 +24,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -39,7 +40,9 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
  *
  * <p>Au-delà d'un seuil, un blob est envoyé en plusieurs parties ({@link S3Multipart}) : à mémoire bornée et sans
  * la limite de 5 Gio d'un envoi unique ; un envoi interrompu est abandonné, pour ne laisser aucun fragment. Un
- * téléchargement fermé avant la fin abandonne sa connexion plutôt que de lire le reste de l'objet (ADR-0018).
+ * téléchargement fermé avant la fin abandonne sa connexion plutôt que de lire le reste de l'objet. Une copie est
+ * faite par S3 lui-même ({@code CopyObject}, ou {@code UploadPartCopy} au-delà du seuil), sans transiter par le
+ * serveur (ADR-0018).
  */
 public final class S3StorageDriver implements StorageDriver, AutoCloseable {
 
@@ -77,6 +80,39 @@ public final class S3StorageDriver implements StorageDriver, AutoCloseable {
         } catch (SdkException | IllegalStateException e) {
             // Le SDK signale un contenu plus court que la taille annoncée par une IllegalStateException.
             throw new StorageException("Unable to write blob " + key + " to s3://" + bucket, e);
+        }
+    }
+
+    @Override
+    public boolean copy(BlobPath source, BlobPath target) {
+        var size = sizeOf(source);
+        try {
+            if (multipart.appliesTo(size)) {
+                copyInParts(objectKey(source), objectKey(target), size);
+            } else {
+                client.copyObject(request -> request.sourceBucket(bucket)
+                        .sourceKey(objectKey(source))
+                        .destinationBucket(bucket)
+                        .destinationKey(objectKey(target)));
+            }
+            return true;
+        } catch (SdkException e) {
+            throw new StorageException("Unable to copy blob " + source + " to " + target + " in s3://" + bucket, e);
+        }
+    }
+
+    /** Taille d'un blob ; seule son absence devient {@link BlobNotFoundException}. */
+    private long sizeOf(BlobPath key) {
+        try {
+            return client.headObject(request -> request.bucket(bucket).key(objectKey(key)))
+                    .contentLength();
+        } catch (S3Exception e) {
+            if (e.statusCode() == NOT_FOUND) {
+                throw new BlobNotFoundException(key);
+            }
+            throw new StorageException("Unable to check blob " + key + " in s3://" + bucket, e);
+        } catch (SdkException e) {
+            throw new StorageException("Unable to check blob " + key + " in s3://" + bucket, e);
         }
     }
 
@@ -123,21 +159,55 @@ public final class S3StorageDriver implements StorageDriver, AutoCloseable {
         client.close();
     }
 
-    /** Envoi en plusieurs parties ; en cas d'échec, l'envoi est abandonné et l'erreur d'origine conservée. */
+    /** Envoi en plusieurs parties, lues dans le flux. */
     private void writeInParts(String objectKey, InputStream content, long size) {
+        multipartUpload(objectKey, uploadId -> uploadParts(objectKey, uploadId, content, size));
+    }
+
+    /** Copie en plusieurs parties, chacune copiée par S3 depuis une plage de la source. */
+    private void copyInParts(String sourceKey, String targetKey, long size) {
+        multipartUpload(targetKey, uploadId -> copyParts(sourceKey, targetKey, uploadId, size));
+    }
+
+    /**
+     * Squelette d'un envoi en plusieurs parties : ouverture, parties fournies par {@code parts}, finalisation. En cas
+     * d'échec, l'envoi est abandonné et l'erreur d'origine conservée.
+     */
+    private void multipartUpload(String objectKey, Function<String, List<CompletedPart>> parts) {
         var uploadId = client.createMultipartUpload(
                         request -> request.bucket(bucket).key(objectKey))
                 .uploadId();
         try {
-            var parts = uploadParts(objectKey, uploadId, content, size);
+            var completed = parts.apply(uploadId);
             client.completeMultipartUpload(request -> request.bucket(bucket)
                     .key(objectKey)
                     .uploadId(uploadId)
-                    .multipartUpload(upload -> upload.parts(parts)));
+                    .multipartUpload(upload -> upload.parts(completed)));
         } catch (RuntimeException e) {
             abort(objectKey, uploadId, e);
             throw e;
         }
+    }
+
+    private List<CompletedPart> copyParts(String sourceKey, String targetKey, String uploadId, long size) {
+        var partSize = multipart.partSizeFor(size);
+        var parts = new ArrayList<CompletedPart>();
+        int partNumber = 1;
+        for (long start = 0; start < size; start += partSize, partNumber++) {
+            var number = partNumber;
+            var range = "bytes=%d-%d".formatted(start, Math.min(start + partSize, size) - 1);
+            var etag = client.uploadPartCopy(request -> request.sourceBucket(bucket)
+                            .sourceKey(sourceKey)
+                            .destinationBucket(bucket)
+                            .destinationKey(targetKey)
+                            .uploadId(uploadId)
+                            .partNumber(number)
+                            .copySourceRange(range))
+                    .copyPartResult()
+                    .eTag();
+            parts.add(CompletedPart.builder().partNumber(number).eTag(etag).build());
+        }
+        return parts;
     }
 
     /**

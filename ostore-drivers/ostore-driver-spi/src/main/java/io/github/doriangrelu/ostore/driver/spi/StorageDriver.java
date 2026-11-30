@@ -71,6 +71,21 @@ public interface StorageDriver {
      */
     InputStream read(BlobPath key, Optional<ByteRange> range);
 
+    /**
+     * Copie un blob <b>dans le support</b>, sans que son contenu transite par le serveur (ADR-0018 §3). Optionnelle :
+     * un driver qui ne sait pas le faire renvoie {@code false}, et le serveur copie alors en flux ({@link #read}
+     * puis {@link #write}). La copie est atomique comme une écriture, et la source reste intacte.
+     *
+     * @param source blob existant
+     * @param target chemin du nouveau blob, inédit
+     * @return {@code true} si la copie est faite, {@code false} si le driver n'a pas de copie native
+     * @throws BlobNotFoundException si la source n'existe pas (seulement si la copie native est prise en charge)
+     * @throws StorageException si la copie échoue
+     */
+    default boolean copy(BlobPath source, BlobPath target) {
+        return false;
+    }
+
     /** Supprime un blob ; sans effet s'il n'existe pas (idempotent). */
     void delete(BlobPath key);
 

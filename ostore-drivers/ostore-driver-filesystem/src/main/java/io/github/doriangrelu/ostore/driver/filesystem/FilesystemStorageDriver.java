@@ -44,6 +44,8 @@ import java.util.UUID;
  *       par la stratégie de chemins, pas par le driver.
  *   <li>Écriture atomique : fichier temporaire dans le même répertoire, {@code fsync}, puis
  *       {@code ATOMIC_MOVE}. Un blob partiel n'est jamais visible.
+ *   <li>Copie native : copie de fichier par le système, sur le même modèle atomique, sans que le contenu transite
+ *       par le serveur (ADR-0018 §3).
  * </ul>
  */
 public final class FilesystemStorageDriver implements StorageDriver {
@@ -75,6 +77,28 @@ public final class FilesystemStorageDriver implements StorageDriver {
         } catch (IOException e) {
             deleteQuietly(temporary);
             throw new StorageException("Unable to write blob " + key + " in " + root, e);
+        }
+    }
+
+    @Override
+    public boolean copy(BlobPath source, BlobPath target) {
+        var from = pathOf(source);
+        var to = pathOf(target);
+        var temporary = to.resolveSibling(target.fileName() + ".tmp-" + UUID.randomUUID());
+        try {
+            Files.createDirectories(to.getParent());
+            Files.copy(from, temporary);
+            try (var channel = FileChannel.open(temporary, WRITE)) {
+                channel.force(true);
+            }
+            Files.move(temporary, to, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (IOException e) {
+            deleteQuietly(temporary);
+            if (e instanceof NoSuchFileException && !Files.exists(from)) {
+                throw new BlobNotFoundException(source);
+            }
+            throw new StorageException("Unable to copy blob " + source + " to " + target + " in " + root, e);
         }
     }
 

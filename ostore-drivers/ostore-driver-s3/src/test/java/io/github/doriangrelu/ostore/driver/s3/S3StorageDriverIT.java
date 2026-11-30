@@ -105,6 +105,25 @@ class S3StorageDriverIT {
     }
 
     @Test
+    void should_copy_a_blob_over_the_threshold_part_by_part_inside_s3() {
+        // Given : un blob de 12 Mio, au-delà du seuil
+        var size = 12 * MIB;
+        var source = new BlobPath("parts/" + UUID.randomUUID());
+        var target = new BlobPath("parts/" + UUID.randomUUID());
+        driver.write(source, stream(size, 7), size);
+
+        // When : il est copié par le driver
+        var copied = driver.copy(source, target);
+
+        // Then : S3 l'a copié lui-même, en trois parties (ETag « md5-3 »), à l'identique
+        assertThat(copied).isTrue();
+        assertThat(sha256(driver.read(target, Optional.empty()))).isEqualTo(sha256(size, 7));
+        assertThat(admin.headObject(request -> request.bucket(BUCKET).key(target.value()))
+                        .eTag())
+                .endsWith("-3\"");
+    }
+
+    @Test
     void should_abort_the_upload_when_the_content_falls_short() {
         var key = new BlobPath("parts/" + UUID.randomUUID());
 

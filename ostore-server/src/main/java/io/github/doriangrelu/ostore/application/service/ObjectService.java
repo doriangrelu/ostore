@@ -139,12 +139,7 @@ public final class ObjectService implements ObjectUseCases {
         var driverId = target.map(Bucket::driverId).orElse(source.blob().driverId());
         checkBeforeWriting(command.transaction());
         var now = clock.instant();
-        StoredObject.Content content;
-        try (var sourceContent = read(source.blob(), Optional.empty())) {
-            content = writeContent(driverId, sourceContent, source.size(), source.contentType(), now);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        var content = copyContent(source, driverId, now);
         var name = command.name() != null ? command.name() : source.name();
         return persistOrPurge(content.blob(), () -> {
             var transactionId = join(command.transaction(), now);
@@ -334,17 +329,49 @@ public final class ObjectService implements ObjectUseCases {
      */
     private StoredObject.Content writeContent(
             String driverId, InputStream content, long expectedSize, String contentType, Instant now) {
-        var path = drivers.layout(driverId).pathOf(Identifiers.newId(now), now);
-        var location = new BlobLocation(driverId, path.value());
+        var location = newLocation(driverId, now);
         var metered = new MeteredInputStream(content);
         try {
-            drivers.driver(driverId).write(path, metered, expectedSize);
+            drivers.driver(driverId).write(new BlobPath(location.path()), metered, expectedSize);
             metered.requireExactly(expectedSize);
         } catch (RuntimeException e) {
             purgeQueue.schedule(location);
             throw e;
         }
         return new StoredObject.Content(location, metered.count(), metered.md5Hex(), contentType);
+    }
+
+    /**
+     * Copie le contenu d'une source vers un blob neuf de l'instance {@code driverId}. Sur la même instance, le driver
+     * copie lui-même s'il le sait (ADR-0018 §3) : le contenu ne transite pas par le serveur, et sa taille et son ETag
+     * sont repris de la source. Sinon, ou entre deux instances, la copie se fait en flux.
+     */
+    private StoredObject.Content copyContent(StoredObject source, String driverId, Instant now) {
+        if (driverId.equals(source.blob().driverId())) {
+            var location = newLocation(driverId, now);
+            try {
+                var copied = drivers.driver(driverId)
+                        .copy(new BlobPath(source.blob().path()), new BlobPath(location.path()));
+                if (copied) {
+                    return new StoredObject.Content(location, source.size(), source.etag(), source.contentType());
+                }
+            } catch (RuntimeException e) {
+                purgeQueue.schedule(location);
+                throw e;
+            }
+        }
+        try (var sourceContent = read(source.blob(), Optional.empty())) {
+            return writeContent(driverId, sourceContent, source.size(), source.contentType(), now);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Emplacement d'un blob neuf, rangé selon la stratégie de chemins de l'instance. */
+    private BlobLocation newLocation(String driverId, Instant now) {
+        return new BlobLocation(
+                driverId,
+                drivers.layout(driverId).pathOf(Identifiers.newId(now), now).value());
     }
 
     /** Enregistre les métadonnées dans une unité de travail ; en cas d'échec, le blob écrit est purgé. */

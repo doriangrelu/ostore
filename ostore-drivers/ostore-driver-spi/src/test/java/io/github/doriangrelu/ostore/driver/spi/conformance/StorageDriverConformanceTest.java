@@ -45,6 +45,11 @@ public abstract class StorageDriverConformanceTest {
     /** Driver à éprouver, prêt à l'emploi. */
     protected abstract StorageDriver driver();
 
+    /** Indique si le driver annonce une copie native ({@link StorageDriver#copy}) ; non par défaut. */
+    protected boolean copiesNatively() {
+        return false;
+    }
+
     @Test
     void should_read_back_written_content_entirely_and_by_range() throws IOException {
         var key = newPath();
@@ -80,6 +85,31 @@ public abstract class StorageDriverConformanceTest {
         assertThat(driver().exists(key)).isFalse();
         assertThatThrownBy(() -> driver().read(key, Optional.empty())).isInstanceOf(BlobNotFoundException.class);
         assertThatThrownBy(() -> driver().read(newPath(), Optional.empty())).isInstanceOf(BlobNotFoundException.class);
+    }
+
+    @Test
+    void should_copy_natively_or_decline_cleanly() {
+        // Given : un blob existant
+        var source = newPath();
+        var target = newPath();
+        driver().write(source, stream(SMALL, 4), SMALL);
+
+        // When : le driver le copie
+        var copied = driver().copy(source, target);
+
+        // Then : la copie native annoncée est faite, et identique ; sinon rien n'est créé
+        assertThat(copied).isEqualTo(copiesNatively());
+        if (!copied) {
+            assertThat(driver().exists(target)).isFalse();
+            return;
+        }
+        assertThat(sha256(driver().read(target, Optional.empty()))).isEqualTo(sha256(SMALL, 4));
+        assertThat(sha256(driver().read(source, Optional.empty()))).isEqualTo(sha256(SMALL, 4));
+
+        // And : une source absente est signalée, et aucune cible n'est créée
+        var orphan = newPath();
+        assertThatThrownBy(() -> driver().copy(newPath(), orphan)).isInstanceOf(BlobNotFoundException.class);
+        assertThat(driver().exists(orphan)).isFalse();
     }
 
     /** Chemin imbriqué (stratégie par défaut) : le driver doit créer l'arborescence. */

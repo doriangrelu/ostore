@@ -35,6 +35,11 @@ class FilesystemStorageDriverConformanceTest extends StorageDriverConformanceTes
     }
 
     @Override
+    protected boolean copiesNatively() {
+        return true;
+    }
+
+    @Override
     protected StorageDriver driver() {
         return driver;
     }

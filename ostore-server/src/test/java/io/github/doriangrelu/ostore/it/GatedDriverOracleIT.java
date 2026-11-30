@@ -16,12 +16,16 @@
 package io.github.doriangrelu.ostore.it;
 
 import io.github.doriangrelu.ostore.it.scenario.ConcurrentWriteScenarios;
-import io.github.doriangrelu.ostore.it.support.PostgresIntegrationTest;
+import io.github.doriangrelu.ostore.it.scenario.StreamedCopyScenarios;
+import io.github.doriangrelu.ostore.it.support.OracleIntegrationTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Écritures concurrentes, avec le driver de test {@code gated} comme stockage par défaut. */
-class ConcurrentWritePostgresIT extends PostgresIntegrationTest implements ConcurrentWriteScenarios {
+/**
+ * Scénarios qui demandent le driver de test {@code gated} comme stockage par défaut : écritures concurrentes
+ * (portillon des écritures), copie en flux (le driver n'a pas de copie native).
+ */
+class GatedDriverOracleIT extends OracleIntegrationTest implements ConcurrentWriteScenarios, StreamedCopyScenarios {
 
     @DynamicPropertySource
     static void useGatedDriver(DynamicPropertyRegistry registry) {
