@@ -19,6 +19,7 @@ import io.github.doriangrelu.ostore.domain.exception.ConcurrentObjectUpdateExcep
 import io.github.doriangrelu.ostore.domain.model.ObjectSummary;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -66,17 +67,29 @@ public interface ObjectRepository {
     List<StoredObject> findPendingReplacements(UUID transactionId);
 
     /**
-     * Commit d'un remplacement : supprime la ligne interne en attente, dont le blob est repris par l'objet visé,
-     * puis enregistre l'objet visé mis à jour et planifie la purge de son ancien blob.
+     * Objets visés par les remplacements en attente de la transaction, verrouillés ({@code FOR UPDATE}) après la
+     * transaction elle-même, comme toute écriture (ADR-0016).
      *
-     * @param committed objet visé après validation ({@link StoredObject#withCommittedReplacement})
+     * @return objets visés, par identifiant
      */
-    void commitReplacement(StoredObject replacement, StoredObject committed);
+    Map<UUID, StoredObject> lockReplacementTargets(UUID transactionId);
+
+    /**
+     * Commit des remplacements en attente de la transaction, en un nombre d'ordres SQL indépendant du nombre
+     * d'objets : purge planifiée des blobs actuels des objets visés, lignes internes supprimées (leurs blobs sont
+     * repris), objets visés enregistrés tels que le domaine les a validés.
+     *
+     * @param committed objets visés après validation ({@link StoredObject#withCommittedReplacement})
+     */
+    void commitReplacements(UUID transactionId, List<StoredObject> committed);
 
     /** Commit : les nouveaux objets en attente de la transaction deviennent actifs. */
     void activatePending(UUID transactionId);
 
-    /** Rollback, expiration : supprime les écritures en attente de la transaction et purge leurs blobs. */
+    /**
+     * Rollback, expiration : supprime les écritures en attente de la transaction et purge leurs blobs, en un nombre
+     * d'ordres SQL indépendant du nombre d'objets.
+     */
     void deletePending(UUID transactionId);
 
     /** Supprime un objet et planifie la purge de son blob, dans la même transaction. */

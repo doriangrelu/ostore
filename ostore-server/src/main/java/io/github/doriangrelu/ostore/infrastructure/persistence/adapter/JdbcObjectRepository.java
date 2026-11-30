@@ -25,31 +25,69 @@ import io.github.doriangrelu.ostore.domain.model.vo.ObjectStatus;
 import io.github.doriangrelu.ostore.infrastructure.persistence.entity.StoredObjectEntity;
 import io.github.doriangrelu.ostore.infrastructure.persistence.projection.ObjectSummaryRow;
 import io.github.doriangrelu.ostore.infrastructure.persistence.repository.StoredObjectEntityRepository;
+import io.github.doriangrelu.ostore.infrastructure.properties.PurgeProperties;
+import java.sql.Types;
+import java.time.Clock;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.core.TypeInformation;
+import org.springframework.data.jdbc.core.convert.JdbcConverter;
+import org.springframework.data.jdbc.core.mapping.JdbcValue;
 import org.springframework.data.relational.core.conversion.DbActionExecutionException;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Adaptateur du port {@link ObjectRepository} sur Spring Data JDBC. Les opérations en plusieurs étapes sont
- * transactionnelles et rejoignent l'unité de travail appelante s'il y en a une.
+ * transactionnelles et rejoignent l'unité de travail appelante s'il y en a une. La clôture d'une transaction
+ * (commit, annulation, expiration) s'écrit en ordres ensemblistes et en lots JDBC, sans un ordre par objet sous le
+ * verrou de la transaction ; les identifiants y sont convertis par le {@link JdbcConverter}, selon le SGBD.
  */
 @Repository
 public class JdbcObjectRepository implements ObjectRepository {
 
     private static final String PENDING = ObjectStatus.PENDING.name();
+    private static final String UPDATE_COMMITTED = """
+            UPDATE OST_OBJECT SET OBJECT_NAME = :objectName, DRIVER_ID = :driverId, BLOB_PATH = :blobPath,
+                SIZE_BYTES = :sizeBytes, ETAG = :etag, CONTENT_TYPE = :contentType, STATUS = :status,
+                TRANSACTION_ID = :transactionId, REPLACES_OBJECT_ID = NULL, UPDATED_AT = :updatedAt,
+                VERSION = VERSION + 1
+            WHERE ID = :id""";
+    private static final String INSERT_METADATA =
+            "INSERT INTO OST_OBJECT_METADATA (OBJECT_ID, NAME, VALUE) VALUES (:objectId, :name, :value)";
 
     private final StoredObjectEntityRepository entities;
     private final BlobPurgeQueue purgeQueue;
+    private final NamedParameterJdbcOperations jdbc;
+    private final JdbcConverter converter;
+    private final PurgeProperties purge;
+    private final Clock clock;
 
-    public JdbcObjectRepository(StoredObjectEntityRepository entities, BlobPurgeQueue purgeQueue) {
+    public JdbcObjectRepository(
+            StoredObjectEntityRepository entities,
+            BlobPurgeQueue purgeQueue,
+            NamedParameterJdbcOperations jdbc,
+            JdbcConverter converter,
+            PurgeProperties purge,
+            Clock clock) {
         this.entities = entities;
         this.purgeQueue = purgeQueue;
+        this.jdbc = jdbc;
+        this.converter = converter;
+        this.purge = purge;
+        this.clock = clock;
     }
 
     /**
@@ -129,18 +167,33 @@ public class JdbcObjectRepository implements ObjectRepository {
 
     @Override
     public List<StoredObject> findPendingReplacements(UUID transactionId) {
-        return entities.findByTransactionIdAndStatus(transactionId, PENDING).stream()
-                .filter(row -> row.replacesObjectId() != null)
+        return entities.findByTransactionIdAndStatusAndReplacesObjectIdIsNotNull(transactionId, PENDING).stream()
                 .map(StoredObjectEntity::toDomain)
                 .toList();
     }
 
     @Override
+    public Map<UUID, StoredObject> lockReplacementTargets(UUID transactionId) {
+        return entities.lockReplacementTargets(transactionId).stream()
+                .map(StoredObjectEntity::toDomain)
+                .collect(Collectors.toMap(StoredObject::id, Function.identity()));
+    }
+
+    @Override
     @Transactional
-    public void commitReplacement(StoredObject replacement, StoredObject committed) {
-        // La ligne interne disparaît d'abord : elle référence l'objet visé. Son blob n'est pas purgé, il est repris.
-        entities.deleteById(replacement.id());
-        replace(committed);
+    public void commitReplacements(UUID transactionId, List<StoredObject> committed) {
+        var now = clock.instant();
+        // Dans cet ordre : les deux premiers ordres retrouvent les objets visés par les lignes internes.
+        entities.scheduleReplacedBlobsForPurge(transactionId, purge.scheduledPurgeAt(now), now);
+        entities.deleteReplacementMetadata(transactionId);
+        entities.deleteReplacementRows(transactionId);
+        var updated = jdbc.batchUpdate(
+                UPDATE_COMMITTED, committed.stream().map(this::committedRow).toArray(SqlParameterSource[]::new));
+        if (Arrays.stream(updated).anyMatch(count -> count == 0)) {
+            throw new IllegalStateException("a replaced object disappeared during the commit of " + transactionId);
+        }
+        jdbc.batchUpdate(
+                INSERT_METADATA, committed.stream().flatMap(this::metadataRows).toArray(SqlParameterSource[]::new));
     }
 
     @Override
@@ -151,7 +204,10 @@ public class JdbcObjectRepository implements ObjectRepository {
     @Override
     @Transactional
     public void deletePending(UUID transactionId) {
-        entities.findByTransactionIdAndStatus(transactionId, PENDING).forEach(this::deleteAndPurge);
+        var now = clock.instant();
+        entities.schedulePendingBlobsForPurge(transactionId, purge.scheduledPurgeAt(now), now);
+        entities.deletePendingMetadata(transactionId);
+        entities.deletePendingRows(transactionId);
     }
 
     @Override
@@ -167,6 +223,43 @@ public class JdbcObjectRepository implements ObjectRepository {
 
     private static boolean isDuplicateKey(RuntimeException e) {
         return e instanceof DuplicateKeyException || e.getCause() instanceof DuplicateKeyException;
+    }
+
+    private SqlParameterSource committedRow(StoredObject object) {
+        return new MapSqlParameterSource()
+                .addValue("id", sqlValue(object.id()))
+                .addValue(
+                        "objectName",
+                        object.name() == null ? null : object.name().value(),
+                        Types.VARCHAR)
+                .addValue("driverId", object.blob().driverId())
+                .addValue("blobPath", object.blob().path())
+                .addValue("sizeBytes", object.size())
+                .addValue("etag", object.etag())
+                .addValue("contentType", object.contentType())
+                .addValue("status", object.status().name())
+                .addValue("transactionId", sqlValue(object.transactionId()))
+                .addValue("updatedAt", sqlValue(object.updatedAt()));
+    }
+
+    private Stream<SqlParameterSource> metadataRows(StoredObject object) {
+        var objectId = sqlValue(object.id());
+        return object.metadata().entries().entrySet().stream().map(entry -> new MapSqlParameterSource()
+                .addValue("objectId", objectId)
+                .addValue("name", entry.getKey())
+                .addValue("value", entry.getValue()));
+    }
+
+    /**
+     * Valeur prête pour JDBC, convertie comme Spring Data le fait (UUID en {@code RAW(16)} sur Oracle, dates UTC) ;
+     * une valeur typée par le convertisseur ({@link JdbcValue}) est déballée.
+     */
+    private @Nullable Object sqlValue(@Nullable Object value) {
+        if (value == null) {
+            return null;
+        }
+        var written = converter.writeValue(value, TypeInformation.OBJECT);
+        return written instanceof JdbcValue jdbcValue ? jdbcValue.getValue() : written;
     }
 
     private void deleteAndPurge(StoredObjectEntity entity) {

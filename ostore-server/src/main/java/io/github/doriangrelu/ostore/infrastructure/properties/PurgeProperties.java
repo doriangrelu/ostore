@@ -16,6 +16,7 @@
 package io.github.doriangrelu.ostore.infrastructure.properties;
 
 import java.time.Duration;
+import java.time.Instant;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -43,5 +44,10 @@ public record PurgeProperties(
                     "ostore.purge.delay and ostore.purge.orphan-delay must not be negative, got %s and %s"
                             .formatted(delay, orphanDelay));
         }
+    }
+
+    /** Échéance d'une purge planifiée maintenant : après le délai de grâce. */
+    public Instant scheduledPurgeAt(Instant now) {
+        return now.plus(delay);
     }
 }

@@ -31,6 +31,7 @@ import io.github.doriangrelu.ostore.domain.model.vo.TransactionStatus;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -88,7 +89,7 @@ public final class TransactionService implements TransactionUseCases {
             var current = lock(id);
             var committed = current.commit(clock.instant());
             if (committed != current) {
-                objects.findPendingReplacements(id).forEach(this::commitReplacement);
+                commitReplacements(id);
                 objects.activatePending(id);
                 return details(transactions.update(committed));
             }
@@ -125,12 +126,28 @@ public final class TransactionService implements TransactionUseCases {
                 .isPresent());
     }
 
-    /** Commit d'un remplacement en attente : l'objet visé, verrouillé, prend la version en attente. */
-    private void commitReplacement(StoredObject replacement) {
-        var target = objects.lock(replacement.publicId())
-                .orElseThrow(() -> new IllegalStateException(
-                        "target of pending replacement %s not found".formatted(replacement.id())));
-        objects.commitReplacement(replacement, target.withCommittedReplacement(replacement));
+    /**
+     * Commit des remplacements en attente : chaque objet visé, verrouillé, prend sa version en attente selon la règle
+     * du domaine ; les écritures sont faites en lots.
+     */
+    private void commitReplacements(UUID id) {
+        var replacements = objects.findPendingReplacements(id);
+        if (replacements.isEmpty()) {
+            return;
+        }
+        var targets = objects.lockReplacementTargets(id);
+        var committed = replacements.stream()
+                .map(replacement -> targetOf(targets, replacement).withCommittedReplacement(replacement))
+                .toList();
+        objects.commitReplacements(id, committed);
+    }
+
+    private static StoredObject targetOf(Map<UUID, StoredObject> targets, StoredObject replacement) {
+        var target = targets.get(replacement.publicId());
+        if (target == null) {
+            throw new IllegalStateException("target of pending replacement %s not found".formatted(replacement.id()));
+        }
+        return target;
     }
 
     /**

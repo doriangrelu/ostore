@@ -87,6 +87,12 @@ validateur doit pouvoir valider exactement ce qu'il a inspecté.
   (transaction, puis objet), donc sans interblocage. Filet de sécurité : un second remplacement en attente du
   même objet (unicité de `REPLACES_OBJECT_ID`) est traduit en `409 OBJECT_LOCKED`, jamais en `500`. Le port
   `UnitOfWork` expose la transaction SQL au cœur applicatif, sans dépendance à Spring.
+- Clôture sans un aller-retour par objet pour les écritures (révision du 2026-11-30, T3b.10) : annulation et
+  expiration en trois ordres ensemblistes ; au commit, la bascule des remplacements reste une règle du domaine
+  (`StoredObject.withCommittedReplacement`), et ses écritures sont faites en ordres ensemblistes et en deux lots
+  JDBC (un seul aller-retour chacun ; PostgreSQL exécute encore une ligne à la fois côté serveur). Écart assumé : le
+  commit lit encore deux fois chaque remplacement sous le verrou (remplacements, puis objets visés), Spring Data
+  chargeant les métadonnées d'un agrégat par une requête par ligne.
 - Job d'expiration : sélection des transactions échues, puis verrouillage de chacune en
   `FOR UPDATE SKIP LOCKED` (sûr en cluster) ; les objets en attente sont supprimés et leurs blobs purgés.
 

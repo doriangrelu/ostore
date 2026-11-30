@@ -48,7 +48,7 @@ public class JdbcBlobPurgeQueue implements BlobPurgeQueue {
 
     @Override
     public void schedule(BlobLocation location) {
-        insert(location, clock.instant().plus(properties.delay()));
+        insert(location, properties.scheduledPurgeAt(clock.instant()));
     }
 
     @Override
@@ -80,6 +80,7 @@ public class JdbcBlobPurgeQueue implements BlobPurgeQueue {
                 .update();
     }
 
+    /** Ligne de purge ; la clôture d'une transaction écrit la même en ensembliste (StoredObjectEntityRepository). */
     private void insert(BlobLocation location, Instant notBefore) {
         jdbc.sql("""
                         INSERT INTO OST_BLOB_PURGE (DRIVER_ID, BLOB_PATH, NOT_BEFORE, ATTEMPTS, CREATED_AT)

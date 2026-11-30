@@ -17,6 +17,7 @@ package io.github.doriangrelu.ostore.infrastructure.persistence.repository;
 
 import io.github.doriangrelu.ostore.infrastructure.persistence.entity.StoredObjectEntity;
 import io.github.doriangrelu.ostore.infrastructure.persistence.projection.ObjectSummaryRow;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,17 +43,60 @@ public interface StoredObjectEntityRepository extends ListCrudRepository<StoredO
             + " FROM OST_OBJECT ";
     String ACTIVE_IN_BUCKET = "WHERE BUCKET_ID = :bucketId AND STATUS = 'ACTIVE'";
     String PAGE = " ORDER BY ID FETCH FIRST :limit ROWS ONLY";
+    String PENDING_OF = "TRANSACTION_ID = :transactionId AND STATUS = 'PENDING'";
+    String REPLACEMENTS_OF = PENDING_OF + " AND REPLACES_OBJECT_ID IS NOT NULL";
+    /** Même ligne de purge que {@code JdbcBlobPurgeQueue}, en ensembliste : toute nouvelle colonne va aux deux. */
+    String PURGE_INSERT = "INSERT INTO OST_BLOB_PURGE (DRIVER_ID, BLOB_PATH, NOT_BEFORE, ATTEMPTS, CREATED_AT)"
+            + " SELECT DRIVER_ID, BLOB_PATH, :notBefore, 0, :now FROM OST_OBJECT WHERE ";
 
     @Lock(LockMode.PESSIMISTIC_WRITE)
     Optional<StoredObjectEntity> findLockedById(UUID id);
+
+    /** Remplacements en attente d'une transaction (lignes internes). */
+    List<StoredObjectEntity> findByTransactionIdAndStatusAndReplacesObjectIdIsNotNull(
+            UUID transactionId, String status);
+
+    /** Objets visés par les remplacements en attente d'une transaction, verrouillés en un seul ordre. */
+    @Query("SELECT * FROM OST_OBJECT WHERE ID IN (SELECT REPLACES_OBJECT_ID FROM OST_OBJECT WHERE " + REPLACEMENTS_OF
+            + ") FOR UPDATE")
+    List<StoredObjectEntity> lockReplacementTargets(UUID transactionId);
+
+    /** Commit : planifie la purge des blobs actuels des objets visés par les remplacements. */
+    @Modifying
+    @Query(PURGE_INSERT + "ID IN (SELECT REPLACES_OBJECT_ID FROM OST_OBJECT WHERE " + REPLACEMENTS_OF + ")")
+    int scheduleReplacedBlobsForPurge(UUID transactionId, Instant notBefore, Instant now);
+
+    /** Commit : supprime les métadonnées des objets visés et celles de leurs remplacements. */
+    @Modifying
+    @Query("DELETE FROM OST_OBJECT_METADATA WHERE OBJECT_ID IN (SELECT REPLACES_OBJECT_ID FROM OST_OBJECT WHERE "
+            + REPLACEMENTS_OF + ") OR OBJECT_ID IN (SELECT ID FROM OST_OBJECT WHERE " + REPLACEMENTS_OF + ")")
+    int deleteReplacementMetadata(UUID transactionId);
+
+    /** Commit : supprime les lignes internes des remplacements, dont les blobs sont repris par les objets visés. */
+    @Modifying
+    @Query("DELETE FROM OST_OBJECT WHERE " + REPLACEMENTS_OF)
+    int deleteReplacementRows(UUID transactionId);
+
+    /** Annulation, expiration : planifie la purge des blobs de toutes les écritures en attente. */
+    @Modifying
+    @Query(PURGE_INSERT + PENDING_OF)
+    int schedulePendingBlobsForPurge(UUID transactionId, Instant notBefore, Instant now);
+
+    /** Annulation, expiration : supprime les métadonnées des écritures en attente. */
+    @Modifying
+    @Query("DELETE FROM OST_OBJECT_METADATA WHERE OBJECT_ID IN (SELECT ID FROM OST_OBJECT WHERE " + PENDING_OF + ")")
+    int deletePendingMetadata(UUID transactionId);
+
+    /** Annulation, expiration : supprime les écritures en attente. */
+    @Modifying
+    @Query("DELETE FROM OST_OBJECT WHERE " + PENDING_OF)
+    int deletePendingRows(UUID transactionId);
 
     boolean existsByBucketId(UUID bucketId);
 
     long countByTransactionId(UUID transactionId);
 
     Optional<StoredObjectEntity> findByReplacesObjectId(UUID replacesObjectId);
-
-    List<StoredObjectEntity> findByTransactionIdAndStatus(UUID transactionId, String status);
 
     @Modifying
     @Query("""

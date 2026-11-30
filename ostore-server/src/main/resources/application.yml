@@ -5,6 +5,14 @@ spring:
     virtual:
       # Directive projet : toutes les requêtes et tâches planifiées s'exécutent sur des virtual threads.
       enabled: true
+  datasource:
+    hikari:
+      # Connexions à la base. Avec les virtual threads, Tomcat ne borne plus les requêtes simultanées : au-delà de ce
+      # nombre, une requête attend une connexion jusqu'à connection-timeout, puis échoue. Un dépôt n'en tient aucune
+      # pendant l'envoi du contenu. À dimensionner selon la base et le nombre d'instances d'OStore.
+      maximum-pool-size: 10
+      # En millisecondes (Hikari ne lit pas les durées ISO-8601 ni « 30s »).
+      connection-timeout: 30000
   mvc:
     problemdetails:
       # Erreurs de l'API REST au format RFC 9457 (ProblemDetail).

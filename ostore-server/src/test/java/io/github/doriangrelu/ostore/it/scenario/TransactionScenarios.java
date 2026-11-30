@@ -30,6 +30,7 @@ import io.github.doriangrelu.ostore.it.support.IntegrationScenario;
 import java.io.ByteArrayInputStream;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.InputStreamResource;
@@ -249,6 +250,36 @@ public interface TransactionScenarios extends IntegrationScenario {
         // Then : l'objet et sa copie portent la nouvelle version
         assertThat(objects().read(document.id())).isEqualTo(V2);
         assertThat(objects().metadata(stagedCopy.id()).status()).isEqualTo(ObjectStatus.ACTIVE);
+    }
+
+    @Test
+    default void should_commit_several_staged_replacements_with_their_names_and_metadata() {
+        var bucket = newBucket();
+        var first = objects().create(bucket, "first.txt", "text/plain", V1, "version=1", "owner=alice");
+        var second = objects().create(bucket, "second.txt", "text/plain", V1, "version=1");
+        var firstBlob = storage().blobOf(first.id());
+        var secondBlob = storage().blobOf(second.id());
+        var transaction = transactions().open(Duration.ofMinutes(5));
+
+        // When : deux remplacements, l'un renommé, chacun avec ses métadonnées, sont validés ensemble
+        objects().replaceIn(transaction.id(), first.id(), "first-v2.txt", V2, "version=2");
+        objects().replaceIn(transaction.id(), second.id(), null, V3, "version=2", "reviewed=yes");
+        transactions().commit(transaction.id());
+
+        // Then : chaque objet porte sa nouvelle version, son nom et ses métadonnées, sous le même identifiant
+        var committedFirst = objects().metadata(first.id());
+        assertThat(committedFirst.status()).isEqualTo(ObjectStatus.ACTIVE);
+        assertThat(committedFirst.name()).isEqualTo("first-v2.txt");
+        assertThat(committedFirst.metadata()).isEqualTo(Map.of("version", "2"));
+        assertThat(objects().read(first.id())).isEqualTo(V2);
+        var committedSecond = objects().metadata(second.id());
+        assertThat(committedSecond.name()).isEqualTo("second.txt");
+        assertThat(committedSecond.metadata()).isEqualTo(Map.of("version", "2", "reviewed", "yes"));
+        assertThat(objects().read(second.id())).isEqualTo(V3);
+
+        // And : les anciens blobs sont purgés
+        await().atMost(TIMEOUT)
+                .until(() -> !storage().exists(firstBlob) && !storage().exists(secondBlob));
     }
 
     @Test

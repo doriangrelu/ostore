@@ -208,7 +208,16 @@ public final class ObjectRestClient implements ObjectApi {
             @Nullable String pendingTtl,
             InputStreamResource content) {
         return http.put()
-                .uri(ApiPaths.OBJECT_CONTENT, id)
+                .uri(builder -> {
+                    var variables = new HashMap<String, Object>();
+                    variables.put("id", id);
+                    builder.path(ApiPaths.OBJECT_CONTENT);
+                    if (name != null) {
+                        builder.queryParam("name", "{name}");
+                        variables.put("name", name);
+                    }
+                    return builder.build(variables);
+                })
                 .headers(headers ->
                         writeHeaders(headers, contentLength, contentType, metadata, transactionId, pendingTtl))
                 .accept(MediaType.APPLICATION_JSON)
@@ -225,6 +234,13 @@ public final class ObjectRestClient implements ObjectApi {
     /** Raccourci : remplacement en attente dans une transaction existante. */
     public ObjectResponse replaceIn(UUID transactionId, UUID id, byte[] content) {
         return replace(id, null, content.length, "text/plain", null, transactionId, null, inMemory(content));
+    }
+
+    /** Raccourci : remplacement en attente dans une transaction existante, avec un nouveau nom et des métadonnées. */
+    public ObjectResponse replaceIn(
+            UUID transactionId, UUID id, @Nullable String name, byte[] content, String... metadata) {
+        return replace(
+                id, name, content.length, "text/plain", List.of(metadata), transactionId, null, inMemory(content));
     }
 
     @Override
