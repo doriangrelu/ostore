@@ -3,7 +3,7 @@
 - Statut : **Accepté** (validé par l'utilisateur le 2026-11-30, tâche T4.1). Historique : choix du 2026-09-30
   (console avant la sécurité, consultation et actions) ; 2026-10-12 : composants façon shadcn, pas de PrimeVue ;
   2026-11-30 : **Svelte** à la place de Vue 3, statistiques de bucket à la demande, filtre `expiresBefore`, pas
-  d'aperçu des contenus ; 2026-12-01 : dérogation de licence pour les outils de build.
+  d'aperçu des contenus ; 2026-12-01 : dérogation de licence pour les outils de build, étendue à la MPL-2.0 (T4.5).
 
 ## Contexte
 Les exploitants veulent consulter et administrer les buckets, les objets et les transactions sans écrire
@@ -28,7 +28,9 @@ d'appels HTTP. OStore n'expose qu'une API JSON (ADR-0014) et n'est pas authentif
 - **Licences** : toute dépendance du front embarquée dans la console doit être sous licence MIT, ISC, Apache 2.0 ou
   BSD, et sans offre commerciale imposée pour les fonctions utilisées. Dérogation (2026-12-01) : un outil qui ne
   sert qu'au build, sans être embarqué ni servi au navigateur, peut aussi avoir une autre licence permissive
-  compatible Apache 2.0 (ex. Python-2.0 d'`argparse`, tiré par `openapi-typescript` ; CC0, 0BSD, BlueOak).
+  compatible Apache 2.0 (ex. Python-2.0 d'`argparse`, tiré par `openapi-typescript` ; CC0, 0BSD, BlueOak), ou une
+  licence copyleft faible compatible Apache 2.0 (MPL-2.0 de `lightningcss`, compilateur CSS de Tailwind 4) ; jamais
+  pour ce qui est embarqué.
 
 ### 2. Un module dédié, retirable (ADR-0002)
 - Module `ostore-console` : les sources dans `src/main/frontend`, compilées par Maven via

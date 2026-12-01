@@ -1,0 +1,169 @@
+<script lang="ts">
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+  import CopyIcon from '@lucide/svelte/icons/copy';
+  import DownloadIcon from '@lucide/svelte/icons/download';
+  import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
+  import Trash2Icon from '@lucide/svelte/icons/trash-2';
+  import { untrack } from 'svelte';
+  import { toast } from 'svelte-sonner';
+  import { type ObjectDetails, api, contentUrl } from '$lib/api/client';
+  import { type ContentUpload, replaceObject } from '$lib/api/objects';
+  import { attempt, notifyProblem } from '$lib/api/problem';
+  import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
+  import ContentDialog from '$lib/components/content-dialog.svelte';
+  import CopyDialog from '$lib/components/copy-dialog.svelte';
+  import { Badge } from '$lib/components/ui/badge/index.js';
+  import { Button } from '$lib/components/ui/button/index.js';
+  import * as Card from '$lib/components/ui/card/index.js';
+  import * as Table from '$lib/components/ui/table/index.js';
+  import { formatDateTime, formatSize } from '$lib/format';
+  import { i18n, statusLabel } from '$lib/i18n/i18n.svelte';
+
+  const id = $derived(page.params.id ?? '');
+  // L'objet ne connaît pas son bucket : la liste d'où l'on vient le passe dans l'adresse, pour y revenir.
+  const bucket = $derived(page.url.searchParams.get('bucket') ?? undefined);
+  const back = $derived(bucket ? resolve('/buckets/[name]', { name: bucket }) : resolve('/buckets'));
+
+  let object = $state<ObjectDetails | undefined>();
+  let replacing = $state(false);
+  let copying = $state(false);
+  let confirmDelete = $state(false);
+
+  async function load(): Promise<void> {
+    const requested = id;
+    const result = await attempt(() => api.GET('/api/v1/objects/{id}', { params: { path: { id: requested } } }));
+    if (requested !== id) {
+      // Réponse d'un objet quitté entre-temps : ignorée.
+      return;
+    }
+    if (result?.data) {
+      object = result.data;
+    } else if (result) {
+      notifyProblem(result.error, result.response);
+    }
+  }
+
+  async function replace(content: ContentUpload): Promise<boolean> {
+    const result = await attempt(() => replaceObject(id, content));
+    if (!result) {
+      return false;
+    }
+    if (result.error) {
+      notifyProblem(result.error, result.response);
+      return false;
+    }
+
+    toast.success(i18n.t.objects.replaced);
+    object = result.data;
+    return true;
+  }
+
+  async function remove(): Promise<void> {
+    const result = await attempt(() => api.DELETE('/api/v1/objects/{id}', { params: { path: { id } } }));
+    if (result?.error) {
+      notifyProblem(result.error, result.response);
+    } else if (result) {
+      toast.success(i18n.t.objects.deleted);
+      await goto(back);
+    }
+  }
+
+  $effect(() => {
+    if (!id) {
+      return;
+    }
+    untrack(() => {
+      object = undefined;
+      load();
+    });
+  });
+</script>
+
+<div class="flex flex-wrap items-center gap-2">
+  <Button variant="ghost" size="icon" href={back} aria-label={i18n.t.common.back}>
+    <ArrowLeftIcon />
+  </Button>
+  <h1 class="text-2xl font-semibold break-all">{object?.name || i18n.t.common.noName}</h1>
+  {#if object}
+    <div class="ml-auto flex flex-wrap gap-2">
+      <!-- Pièce jointe : le navigateur enregistre le fichier, la console ne l'affiche pas (ADR-0017 §4). -->
+      <Button variant="outline" href={contentUrl(id)} download={object.name || id}>
+        <DownloadIcon />{i18n.t.objects.download}
+      </Button>
+      <Button variant="outline" onclick={() => (replacing = true)}><RefreshCwIcon />{i18n.t.objects.replace}</Button>
+      <Button variant="outline" onclick={() => (copying = true)}><CopyIcon />{i18n.t.objects.copy}</Button>
+      <Button variant="destructive" onclick={() => (confirmDelete = true)}>
+        <Trash2Icon />{i18n.t.common.delete}
+      </Button>
+    </div>
+  {/if}
+</div>
+
+{#if !object}
+  <p class="text-muted-foreground">{i18n.t.common.loading}</p>
+{:else}
+  <Card.Root>
+    <Card.Header>
+      <Card.Title>{i18n.t.objects.details}</Card.Title>
+    </Card.Header>
+    <Card.Content>
+      <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
+        <dt class="text-muted-foreground">{i18n.t.objects.identifier}</dt>
+        <dd class="font-mono break-all">{object.id}</dd>
+        <dt class="text-muted-foreground">{i18n.t.common.status}</dt>
+        <dd><Badge variant={object.status === 'ACTIVE' ? 'secondary' : 'outline'}>{statusLabel(object.status)}</Badge></dd>
+        <dt class="text-muted-foreground">{i18n.t.common.size}</dt>
+        <dd>{formatSize(object.size ?? 0, i18n.locale)}</dd>
+        <dt class="text-muted-foreground">{i18n.t.objects.contentType}</dt>
+        <dd>{object.contentType}</dd>
+        <dt class="text-muted-foreground">{i18n.t.objects.etag}</dt>
+        <dd class="font-mono break-all">{object.etag}</dd>
+        <dt class="text-muted-foreground">{i18n.t.common.createdAt}</dt>
+        <dd>{formatDateTime(object.createdAt, i18n.locale)}</dd>
+        <dt class="text-muted-foreground">{i18n.t.common.updatedAt}</dt>
+        <dd>{formatDateTime(object.updatedAt, i18n.locale)}</dd>
+        {#if object.transactionId}
+          <dt class="text-muted-foreground">{i18n.t.objects.transaction}</dt>
+          <dd class="font-mono break-all">{object.transactionId}</dd>
+        {/if}
+      </dl>
+    </Card.Content>
+  </Card.Root>
+
+  <h2 class="text-lg font-semibold">{i18n.t.objects.metadata}</h2>
+  {#if Object.keys(object.metadata ?? {}).length === 0}
+    <p class="text-muted-foreground">{i18n.t.objects.noMetadata}</p>
+  {:else}
+    <Table.Root>
+      <Table.Body>
+        {#each Object.entries(object.metadata ?? {}) as [key, value] (key)}
+          <Table.Row>
+            <Table.Cell class="font-mono">{key}</Table.Cell>
+            <Table.Cell class="break-all">{value}</Table.Cell>
+          </Table.Row>
+        {/each}
+      </Table.Body>
+    </Table.Root>
+  {/if}
+
+  <ContentDialog
+    bind:open={replacing}
+    title={i18n.t.objects.replaceTitle}
+    submitLabel={i18n.t.objects.replace}
+    initialName={object.name ?? ''}
+    initialMetadata={object.metadata ?? {}}
+    onsubmit={replace}
+  />
+  <CopyDialog bind:open={copying} {id} sourceBucket={bucket} />
+{/if}
+
+<ConfirmDialog
+  bind:open={confirmDelete}
+  title={i18n.t.objects.deleteTitle}
+  description={i18n.t.objects.deleteText}
+  confirmLabel={i18n.t.common.delete}
+  onconfirm={remove}
+/>

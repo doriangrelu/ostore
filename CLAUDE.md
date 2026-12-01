@@ -112,6 +112,8 @@ Sous Windows, utiliser `mvnw.cmd` (PowerShell) ; le Git Bash local n'a ni `sed` 
 | Lancer l'application | `./mvnw -B spring-boot:run -pl ostore-server` |
 | Régénérer la spécification OpenAPI de la console (après un changement du contrat) | `OSTORE_OPENAPI_UPDATE=true ./mvnw -B verify -pl ostore-server -am -Dit.test=OpenApiIT -Dfailsafe.failIfNoSpecifiedTests=false -Dskip.installnodenpm -Dskip.npm` ; en PowerShell, `$env:OSTORE_OPENAPI_UPDATE='true'; .\mvnw.cmd …; Remove-Item Env:OSTORE_OPENAPI_UPDATE` (variable laissée définie : le test réécrit la copie au lieu de la comparer) |
 | Construire sans le front de la console | ajouter `-Dskip.installnodenpm -Dskip.npm` |
+| Console : typage et tests unitaires seuls | dans `ostore-console/src/main/frontend` : `npm run check` (svelte-check) et `npm run test` (Vitest) |
+| Console : ajouter un composant shadcn-svelte | dans le même dossier : `npx shadcn-svelte@latest add <composant> --yes --no-deps-install`, puis `npm install` ; vérifier que `package-lock.json` ne cite que `registry.npmjs.org` |
 
 **Docker doit tourner** (Docker Desktop sous Windows) : les TI démarrent PostgreSQL 18 et Oracle Free 23
 via Testcontainers. Le premier démarrage d'Oracle télécharge environ 1,5 Go.
