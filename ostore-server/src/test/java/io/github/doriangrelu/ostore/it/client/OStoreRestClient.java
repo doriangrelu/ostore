@@ -20,9 +20,11 @@ import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
 import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
 import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
+import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -64,6 +66,19 @@ public final class OStoreRestClient implements BucketApi {
     @Override
     public void delete(@NonNull String name) {
         http.delete().uri(ApiPaths.BUCKETS + "/{name}", name).retrieve().toBodilessEntity();
+    }
+
+    /**
+     * Page servie par OStore hors de l'API (console), sans lever d'erreur sur un statut 4xx : statut, en-têtes et
+     * contenu sont rendus tels quels. Les redirections sont suivies par le client HTTP.
+     */
+    public ResponseEntity<String> page(String path) {
+        return http.get()
+                .uri(path)
+                .accept(MediaType.TEXT_HTML, MediaType.ALL)
+                .exchange((request, response) -> ResponseEntity.status(response.getStatusCode())
+                        .headers(response.getHeaders())
+                        .body(new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8)));
     }
 
     /** Document OpenAPI publié par le serveur. */

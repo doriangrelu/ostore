@@ -41,6 +41,10 @@ ostore:
         type: filesystem
         properties:
           root: ./data/blobs
+  console:
+    # Console d'administration sous /console (ADR-0017). Désactivée par défaut : tant que l'API n'est pas
+    # authentifiée (ADR-0008), ne l'activer qu'en développement ou sur un réseau de confiance.
+    enabled: false
   limits:
     # Taille maximale d'un objet (ADR-0018), en unités binaires (10GB = 10 Gio) : au-delà, 413 avant d'écrire.
     max-object-size: 10GB

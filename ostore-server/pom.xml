@@ -35,6 +35,12 @@
             <artifactId>ostore-driver-s3</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- Console d'administration, désactivée par défaut (ADR-0017) ; retirer cette dépendance la supprime -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ostore-console</artifactId>
+            <scope>runtime</scope>
+        </dependency>
 
         <!-- API HTTP -->
         <dependency>

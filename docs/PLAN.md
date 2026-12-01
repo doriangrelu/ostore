@@ -68,6 +68,7 @@ ostore/
 │   ├── ostore-driver-spi            # SPI StorageDriver + kit de conformité (test-jar).
 │   ├── ostore-driver-filesystem     # Driver FileSystem (NIO, écriture atomique).
 │   └── ostore-driver-s3             # Driver S3 (AWS SDK v2).
+├── ostore-console                   # Console d'administration (SPA Svelte), retirable, désactivée par défaut.
 └── ostore-server                    # Backend Spring Boot : domaine, cas d'usage, API, persistance, migrations.
 ```
 

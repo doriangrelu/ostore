@@ -48,6 +48,7 @@
     <modules>
         <module>ostore-contract</module>
         <module>ostore-drivers</module>
+        <module>ostore-console</module>
         <module>ostore-server</module>
     </modules>
 
@@ -58,6 +59,7 @@
         <springdoc.version>3.1.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <aws-sdk.version>2.55.5</aws-sdk.version>
+        <frontend-maven-plugin.version>1.15.1</frontend-maven-plugin.version>
         <!-- Aligné sur la version utilisée par springdoc -->
         <swagger-annotations.version>2.2.55</swagger-annotations.version>
         <!-- Plugins qualité (T0.4) -->
@@ -98,6 +100,11 @@
             <dependency>
                 <groupId>${project.groupId}</groupId>
                 <artifactId>ostore-driver-s3</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>ostore-console</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

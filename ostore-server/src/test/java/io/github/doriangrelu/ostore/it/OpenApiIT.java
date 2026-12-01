@@ -32,4 +32,10 @@ class OpenApiIT extends PostgresIntegrationTest {
                 .contains("INVALID_BUCKET_NAME", "BUCKET_ALREADY_EXISTS")
                 .doesNotContain("\"/s3");
     }
+
+    @Test
+    void should_not_serve_the_console_by_default() {
+        // La console est désactivée par défaut (ADR-0017) : /console n'existe pas
+        assertThat(rest().page("/console/").getStatusCode().value()).isEqualTo(404);
+    }
 }
