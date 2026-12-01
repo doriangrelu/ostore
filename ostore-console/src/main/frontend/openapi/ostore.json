@@ -1,0 +1,1309 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "tags" : [ {
+    "name" : "Objects",
+    "description" : "Binary objects, addressed by their identifier"
+  }, {
+    "name" : "Buckets",
+    "description" : "Logical containers of objects"
+  }, {
+    "name" : "Transactions",
+    "description" : "Pending writes, committed or discarded as a whole"
+  } ],
+  "paths" : {
+    "/api/v1/objects/{id}/content" : {
+      "get" : {
+        "tags" : [ "Objects" ],
+        "summary" : "Download an object content, entirely or partially (single Range)",
+        "description" : "Always served as an attachment (object name, or its id when unnamed), with X-Content-Type-Options: nosniff and a sandbox Content-Security-Policy: never rendered by a browser.",
+        "operationId" : "content",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Range",
+          "in" : "header",
+          "description" : "Single byte range, e.g. bytes=0-1023",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-OStore-Transaction-Id",
+          "in" : "header",
+          "description" : "Read the pending version written in this transaction, if any",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Whole content",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "206" : {
+            "description" : "Requested range",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "OBJECT_NOT_FOUND",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "416" : {
+            "description" : "RANGE_NOT_SATISFIABLE",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Objects" ],
+        "summary" : "Replace an object content (same identifier)",
+        "description" : "Content type and metadata are replaced too; the name is kept unless a new one is given.",
+        "operationId" : "replace",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "name",
+          "in" : "query",
+          "description" : "New name, current name kept when absent",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Content-Length",
+          "in" : "header",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "Content-Type",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-OStore-Meta",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "name" : "X-OStore-Transaction-Id",
+          "in" : "header",
+          "description" : "Stage the replacement in this open transaction (applied on commit)",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "X-OStore-Pending-Ttl",
+          "in" : "header",
+          "description" : "Stage the replacement in a new transaction with this ISO-8601 lifetime",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/octet-stream" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "binary"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Content replaced (or pending replacement recorded)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_CONTENT_TYPE, INVALID_TTL, CONFLICTING_TRANSACTION_HEADERS",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "OBJECT_NOT_FOUND, TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "CONCURRENT_UPDATE, TRANSACTION_CLOSED, OBJECT_LOCKED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "OBJECT_TOO_LARGE (Content-Length over the maximum size)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions" : {
+      "get" : {
+        "tags" : [ "Transactions" ],
+        "summary" : "List transactions, filtered by status, reference or deadline",
+        "operationId" : "list",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "description" : "Actual status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "COMMITTED", "ROLLED_BACK", "EXPIRED" ]
+          }
+        }, {
+          "name" : "reference",
+          "in" : "query",
+          "description" : "Exact client reference",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "expiresBefore",
+          "in" : "query",
+          "description" : "Only transactions expiring strictly before this ISO-8601 instant",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "Page size (1-1000)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 1000,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "continuationToken",
+          "in" : "query",
+          "description" : "Token returned by the previous page",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "400" : {
+            "description" : "INVALID_CONTINUATION_TOKEN",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Transactions" ],
+        "summary" : "Open a transaction",
+        "operationId" : "open",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpenTransactionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Transaction opened",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_TTL",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/{id}/rollback" : {
+      "post" : {
+        "tags" : [ "Transactions" ],
+        "summary" : "Roll back a transaction (idempotent)",
+        "operationId" : "rollback",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "TRANSACTION_CLOSED (committed)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/{id}/extend" : {
+      "post" : {
+        "tags" : [ "Transactions" ],
+        "summary" : "Extend a transaction lifetime",
+        "operationId" : "extend",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExtendTransactionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "400" : {
+            "description" : "INVALID_TTL (beyond the maximum lifetime)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "TRANSACTION_CLOSED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/{id}/commit" : {
+      "post" : {
+        "tags" : [ "Transactions" ],
+        "summary" : "Commit a transaction (idempotent)",
+        "operationId" : "commit",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "TRANSACTION_CLOSED (rolled back or expired)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/objects/{id}/copy" : {
+      "post" : {
+        "tags" : [ "Objects" ],
+        "summary" : "Copy an object into a new object",
+        "operationId" : "copy",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "X-OStore-Transaction-Id",
+          "in" : "header",
+          "description" : "Join this open transaction (copy stays PENDING until commit)",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "X-OStore-Pending-Ttl",
+          "in" : "header",
+          "description" : "Create a transaction for this copy only, with this ISO-8601 lifetime",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CopyObjectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Copy stored, new identifier returned",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "OBJECT_NOT_FOUND, BUCKET_NOT_FOUND, TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "TRANSACTION_CLOSED, OBJECT_LOCKED (pending source outside its transaction)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "OBJECT_TOO_LARGE (source over the maximum size)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/buckets" : {
+      "get" : {
+        "tags" : [ "Buckets" ],
+        "summary" : "List buckets",
+        "operationId" : "list_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BucketListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Buckets" ],
+        "summary" : "Create a bucket",
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateBucketRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Bucket created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BucketResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_BUCKET_NAME or invalid request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BucketResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "BUCKET_ALREADY_EXISTS",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BucketResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/buckets/{bucket}/objects" : {
+      "get" : {
+        "tags" : [ "Objects" ],
+        "summary" : "List the objects of a bucket, in creation order, optionally filtered by name prefix",
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "name" : "bucket",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "namePrefix",
+          "in" : "query",
+          "description" : "Name prefix",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "Page size (1-1000)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1000,
+            "maximum" : 1000,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "continuationToken",
+          "in" : "query",
+          "description" : "Token returned by the previous page",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "400" : {
+            "description" : "INVALID_CONTINUATION_TOKEN",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectListResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "BUCKET_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Objects" ],
+        "summary" : "Upload a new object",
+        "description" : "The body is streamed. Content-Length is required and checked. User metadata are sent as repeated X-OStore-Meta: name=value headers (percent-encoded values).",
+        "operationId" : "create_1",
+        "parameters" : [ {
+          "name" : "bucket",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name",
+          "in" : "query",
+          "description" : "Free, optional name (e.g. file name)",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Content-Length",
+          "in" : "header",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "Content-Type",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-OStore-Meta",
+          "in" : "header",
+          "description" : "User metadata, name=value (percent-encoded value), repeatable",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "name" : "X-OStore-Transaction-Id",
+          "in" : "header",
+          "description" : "Join this open transaction (object stays PENDING until commit)",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "X-OStore-Pending-Ttl",
+          "in" : "header",
+          "description" : "Create a transaction for this write only, with this ISO-8601 lifetime",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/octet-stream" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "binary"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Object stored, identifier returned",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_OBJECT_NAME, INVALID_METADATA, INVALID_CONTENT_TYPE, CONTENT_LENGTH_MISMATCH, INVALID_TTL, CONFLICTING_TRANSACTION_HEADERS",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "BUCKET_NOT_FOUND, TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "TRANSACTION_CLOSED",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "OBJECT_TOO_LARGE (Content-Length over the maximum size). Refused before reading the body: for a large upload the server may close the connection, so check the size first",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/{id}" : {
+      "get" : {
+        "tags" : [ "Transactions" ],
+        "summary" : "Get a transaction",
+        "operationId" : "get",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/{id}/objects" : {
+      "get" : {
+        "tags" : [ "Transactions" ],
+        "summary" : "List the objects written in a transaction",
+        "operationId" : "objects",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "Page size (1-1000)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1000,
+            "maximum" : 1000,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "continuationToken",
+          "in" : "query",
+          "description" : "Token returned by the previous page",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "400" : {
+            "description" : "INVALID_CONTINUATION_TOKEN",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectListResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/objects/{id}" : {
+      "get" : {
+        "tags" : [ "Objects" ],
+        "summary" : "Get an object metadata",
+        "operationId" : "metadata",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "X-OStore-Transaction-Id",
+          "in" : "header",
+          "description" : "Read the pending version written in this transaction, if any",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "OBJECT_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Objects" ],
+        "summary" : "Delete an object",
+        "operationId" : "delete",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "X-OStore-Transaction-Id",
+          "in" : "header",
+          "description" : "Transaction of the pending object to delete; ignored for an active object, which is deleted immediately",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Object deleted"
+          },
+          "404" : {
+            "description" : "OBJECT_NOT_FOUND"
+          },
+          "409" : {
+            "description" : "OBJECT_LOCKED (a replacement is pending, or a pending object outside its transaction), TRANSACTION_CLOSED"
+          }
+        }
+      }
+    },
+    "/api/v1/buckets/{name}" : {
+      "get" : {
+        "tags" : [ "Buckets" ],
+        "summary" : "Get a bucket, with the count and total size of its committed objects",
+        "operationId" : "get_1",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "description" : "Bucket name",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "BUCKET_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BucketResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Buckets" ],
+        "summary" : "Delete a bucket",
+        "operationId" : "delete_1",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "description" : "Bucket name",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Bucket deleted"
+          },
+          "404" : {
+            "description" : "BUCKET_NOT_FOUND"
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "ObjectResponse" : {
+        "type" : "object",
+        "description" : "Object (without its content)",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Resource identifier, used to address the object"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Free, optional name (not unique)",
+            "example" : "invoice-42.pdf"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Size in bytes"
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "Hexadecimal MD5 of the content"
+          },
+          "contentType" : {
+            "type" : "string",
+            "description" : "MIME type",
+            "example" : "application/pdf"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "PENDING until the transaction is committed, then ACTIVE",
+            "enum" : [ "PENDING", "ACTIVE" ]
+          },
+          "transactionId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Transaction of the write, when there is one"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Creation date (UTC)"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Last content upload date (UTC)"
+          },
+          "metadata" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "User metadata"
+          }
+        }
+      },
+      "OpenTransactionRequest" : {
+        "type" : "object",
+        "description" : "Transaction opening request",
+        "properties" : {
+          "ttl" : {
+            "type" : "string",
+            "description" : "ISO-8601 lifetime, server default when absent",
+            "example" : "PT30M"
+          },
+          "reference" : {
+            "type" : "string",
+            "description" : "Free client reference",
+            "example" : "case-42",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        }
+      },
+      "TransactionResponse" : {
+        "type" : "object",
+        "description" : "Transaction",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "COMMITTED", "ROLLED_BACK", "EXPIRED" ]
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "closedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "objectCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ExtendTransactionRequest" : {
+        "type" : "object",
+        "description" : "Transaction extension request",
+        "properties" : {
+          "ttl" : {
+            "type" : "string",
+            "description" : "ISO-8601 duration from now",
+            "example" : "PT1H"
+          }
+        },
+        "required" : [ "ttl" ]
+      },
+      "CopyObjectRequest" : {
+        "type" : "object",
+        "description" : "Object copy request",
+        "properties" : {
+          "targetBucket" : {
+            "type" : "string",
+            "description" : "Target bucket, source bucket when absent"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Name of the copy, source name when absent"
+          }
+        }
+      },
+      "CreateBucketRequest" : {
+        "type" : "object",
+        "description" : "Bucket creation request",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "Bucket name: 3-63 lowercase letters, digits, dots or hyphens",
+            "example" : "invoices-2026",
+            "maxLength" : 63,
+            "minLength" : 3
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "BucketResponse" : {
+        "type" : "object",
+        "description" : "Bucket",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Resource identifier"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Bucket name (unique key)",
+            "example" : "invoices-2026"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Creation date"
+          },
+          "objectCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Number of committed objects, on the bucket detail only"
+          },
+          "totalSize" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Total size in bytes of the committed objects, on the bucket detail only"
+          }
+        }
+      },
+      "TransactionListResponse" : {
+        "type" : "object",
+        "description" : "Page of transactions, in opening order",
+        "properties" : {
+          "transactions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TransactionSummaryResponse"
+            }
+          },
+          "nextContinuationToken" : {
+            "type" : "string",
+            "description" : "Token of the next page, absent on the last page"
+          }
+        }
+      },
+      "TransactionSummaryResponse" : {
+        "type" : "object",
+        "description" : "Transaction in a list (object count on the detail only)",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "COMMITTED", "ROLLED_BACK", "EXPIRED" ]
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "closedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ObjectListResponse" : {
+        "type" : "object",
+        "description" : "Page of objects, in creation order",
+        "properties" : {
+          "bucket" : {
+            "type" : "string",
+            "description" : "Listed bucket, absent for the objects of a transaction"
+          },
+          "namePrefix" : {
+            "type" : "string"
+          },
+          "objects" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ObjectSummaryResponse"
+            }
+          },
+          "nextContinuationToken" : {
+            "type" : "string",
+            "description" : "Token of the next page, absent on the last page"
+          }
+        }
+      },
+      "ObjectSummaryResponse" : {
+        "type" : "object",
+        "description" : "Object in a listing",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "etag" : {
+            "type" : "string"
+          },
+          "contentType" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "ACTIVE" ]
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "BucketListResponse" : {
+        "type" : "object",
+        "description" : "Buckets sorted by name",
+        "properties" : {
+          "buckets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BucketResponse"
+            }
+          }
+        }
+      }
+    }
+  }
+}

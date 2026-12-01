@@ -69,6 +69,16 @@
                             <arguments>ci</arguments>
                         </configuration>
                     </execution>
+                    <!-- Types générés depuis la spécification versionnée, puis typage vérifié (svelte-check) -->
+                    <execution>
+                        <id>npm-run-check</id>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>run check</arguments>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>npm-run-build</id>
                         <goals>

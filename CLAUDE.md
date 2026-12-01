@@ -82,7 +82,8 @@ conservé que si un tiers (autre micro-service) valide la transaction avant son 
     serveur) dans le module `ostore-console`, embarquée dans le jar et servie sous `/console`, cliente de la seule API
     publique (client TypeScript généré depuis l'OpenAPI), désactivable (`ostore.console.enabled`, `false` par défaut).
     Composants façon shadcn (shadcn-svelte + Bits UI + Tailwind, code dans le dépôt), **pas de PrimeVue** ;
-    dépendances front sous licence permissive uniquement (MIT, ISC, Apache 2.0, BSD).
+    dépendances front embarquées sous licence MIT, ISC, Apache 2.0 ou BSD ; outils de build seuls : autre licence
+    permissive compatible Apache 2.0 admise (ADR-0017).
 22. **Superpowers** : le développement est conduit avec les skills Superpowers (cadrage, plan, TDD, débogage
     méthodique, revue de code, vérification avant de conclure, sous-agents pour les étapes indépendantes).
     Les directives ci-dessus priment : le TDD passe par les TI traversants (ADR-0011), un worktree n'est qu'une
@@ -109,6 +110,8 @@ Sous Windows, utiliser `mvnw.cmd` (PowerShell) ; le Git Bash local n'a ni `sed` 
 | Un module et ses dépendances | `./mvnw -B verify -pl ostore-server -am` (toujours `-am`, sinon un jar obsolète du contrat est utilisé) |
 | Formater + en-têtes de licence | `./mvnw -B spotless:apply` |
 | Lancer l'application | `./mvnw -B spring-boot:run -pl ostore-server` |
+| Régénérer la spécification OpenAPI de la console (après un changement du contrat) | `OSTORE_OPENAPI_UPDATE=true ./mvnw -B verify -pl ostore-server -am -Dit.test=OpenApiIT -Dfailsafe.failIfNoSpecifiedTests=false -Dskip.installnodenpm -Dskip.npm` ; en PowerShell, `$env:OSTORE_OPENAPI_UPDATE='true'; .\mvnw.cmd …; Remove-Item Env:OSTORE_OPENAPI_UPDATE` (variable laissée définie : le test réécrit la copie au lieu de la comparer) |
+| Construire sans le front de la console | ajouter `-Dskip.installnodenpm -Dskip.npm` |
 
 **Docker doit tourner** (Docker Desktop sous Windows) : les TI démarrent PostgreSQL 18 et Oracle Free 23
 via Testcontainers. Le premier démarrage d'Oracle télécharge environ 1,5 Go.

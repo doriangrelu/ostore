@@ -1,2 +1,4 @@
 node_modules/
 .svelte-kit/
+# Types générés depuis openapi/ostore.json
+src/lib/api/schema.d.ts
