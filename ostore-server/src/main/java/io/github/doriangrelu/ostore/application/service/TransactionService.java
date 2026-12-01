@@ -23,6 +23,7 @@ import io.github.doriangrelu.ostore.application.port.out.TransactionRepository;
 import io.github.doriangrelu.ostore.application.port.out.UnitOfWork;
 import io.github.doriangrelu.ostore.application.result.ObjectPage;
 import io.github.doriangrelu.ostore.application.result.TransactionDetails;
+import io.github.doriangrelu.ostore.application.result.TransactionPage;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import io.github.doriangrelu.ostore.domain.model.Transaction;
@@ -30,10 +31,13 @@ import io.github.doriangrelu.ostore.domain.model.vo.TransactionPolicy;
 import io.github.doriangrelu.ostore.domain.model.vo.TransactionStatus;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Implémentation des cas d'usage des transactions (ADR-0016).
@@ -108,6 +112,21 @@ public final class TransactionService implements TransactionUseCases {
     @Override
     public TransactionDetails extend(UUID id, Duration ttl) {
         return unitOfWork.execute(() -> details(transactions.update(lock(id).extend(ttl, clock.instant(), policy))));
+    }
+
+    @Override
+    public TransactionPage list(
+            @Nullable TransactionStatus status,
+            @Nullable String reference,
+            @Nullable Instant expiresBefore,
+            Optional<UUID> after,
+            int limit) {
+        // À la microseconde, comme les dates enregistrées : filtre et statut affiché s'accordent à la frontière.
+        var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        int pageSize = Math.clamp(limit, 1, ObjectUseCases.MAX_PAGE_SIZE);
+        // Un élément de plus que la page : sa présence indique qu'il reste des transactions.
+        var found = transactions.list(status, reference, expiresBefore, now, after, pageSize + 1);
+        return TransactionPage.of(found, pageSize, now);
     }
 
     @Override

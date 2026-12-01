@@ -48,7 +48,7 @@ public class BucketController implements BucketApi {
 
     @Override
     public BucketResponse get(String name) {
-        return toResponse(buckets.get(new BucketName(name)));
+        return toResponse(buckets.details(new BucketName(name)));
     }
 
     @Override

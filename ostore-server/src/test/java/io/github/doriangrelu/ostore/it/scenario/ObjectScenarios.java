@@ -117,6 +117,30 @@ public interface ObjectScenarios extends IntegrationScenario {
     }
 
     @Test
+    default void should_count_the_committed_objects_of_a_bucket_on_its_detail() {
+        var bucket = newBucket();
+        objects().create(bucket, "invoice.pdf", "application/pdf", INVOICE);
+        objects().create(bucket, "report.csv", "text/csv", REPORT);
+        var transaction = transactions().open(Duration.ofMinutes(5));
+        objects().createIn(transaction.id(), bucket, "draft.csv", REPORT);
+
+        // Then : le détail compte les objets validés et leur volume, sans l'objet en attente
+        var detail = rest().get(bucket);
+        assertThat(detail.objectCount()).isEqualTo(2);
+        assertThat(detail.totalSize()).isEqualTo((long) INVOICE.length + REPORT.length);
+
+        // And : la liste des buckets ne les calcule pas
+        assertThat(rest().list().buckets())
+                .filteredOn(listed -> listed.name().equals(bucket))
+                .singleElement()
+                .satisfies(listed -> {
+                    assertThat(listed.objectCount()).isNull();
+                    assertThat(listed.totalSize()).isNull();
+                });
+        transactions().rollback(transaction.id());
+    }
+
+    @Test
     default void should_never_let_the_browser_render_a_stored_content() {
         // Given : un objet sans nom, déposé comme une page HTML (ou un SVG) porteuse de script
         var page = objects().create(newBucket(), null, "text/html", "<script>alert(1)</script>".getBytes(UTF_8));

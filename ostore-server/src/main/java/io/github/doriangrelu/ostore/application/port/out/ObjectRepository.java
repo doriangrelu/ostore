@@ -18,6 +18,7 @@ package io.github.doriangrelu.ostore.application.port.out;
 import io.github.doriangrelu.ostore.domain.exception.ConcurrentObjectUpdateException;
 import io.github.doriangrelu.ostore.domain.model.ObjectSummary;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
+import io.github.doriangrelu.ostore.domain.model.vo.BucketUsage;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -94,6 +95,9 @@ public interface ObjectRepository {
 
     /** Supprime un objet et planifie la purge de son blob, dans la même transaction. */
     void delete(StoredObject object);
+
+    /** Nombre et volume des objets validés d'un bucket, calculés à la demande. */
+    BucketUsage usageOf(UUID bucketId);
 
     /** Indique si le bucket contient au moins un objet (en attente compris). */
     boolean existsInBucket(UUID bucketId);

@@ -17,6 +17,7 @@ package io.github.doriangrelu.ostore.infrastructure.persistence.adapter;
 
 import io.github.doriangrelu.ostore.application.port.out.TransactionRepository;
 import io.github.doriangrelu.ostore.domain.model.Transaction;
+import io.github.doriangrelu.ostore.domain.model.vo.TransactionStatus;
 import io.github.doriangrelu.ostore.infrastructure.persistence.entity.TransactionEntity;
 import io.github.doriangrelu.ostore.infrastructure.persistence.projection.TransactionIdRow;
 import io.github.doriangrelu.ostore.infrastructure.persistence.repository.TransactionEntityRepository;
@@ -24,16 +25,25 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jdbc.core.JdbcAggregateOperations;
+import org.springframework.data.relational.core.query.Criteria;
+import org.springframework.data.relational.core.query.Query;
 import org.springframework.stereotype.Repository;
 
 /** Adaptateur du port {@link TransactionRepository} sur Spring Data JDBC. */
 @Repository
 public class JdbcTransactionRepository implements TransactionRepository {
 
-    private final TransactionEntityRepository entities;
+    private static final String OPEN = TransactionStatus.OPEN.name();
 
-    public JdbcTransactionRepository(TransactionEntityRepository entities) {
+    private final TransactionEntityRepository entities;
+    private final JdbcAggregateOperations aggregates;
+
+    public JdbcTransactionRepository(TransactionEntityRepository entities, JdbcAggregateOperations aggregates) {
         this.entities = entities;
+        this.aggregates = aggregates;
     }
 
     @Override
@@ -44,6 +54,49 @@ public class JdbcTransactionRepository implements TransactionRepository {
     @Override
     public Optional<Transaction> find(UUID id) {
         return entities.findById(id).map(TransactionEntity::toDomain);
+    }
+
+    /**
+     * Requête par critères de Spring Data : les filtres absents n'apparaissent pas dans le SQL (Oracle confond une
+     * chaîne vide avec {@code NULL}), et identifiants et dates y sont convertis selon le SGBD.
+     */
+    @Override
+    public List<Transaction> list(
+            @Nullable TransactionStatus status,
+            @Nullable String reference,
+            @Nullable Instant expiresBefore,
+            Instant now,
+            Optional<UUID> after,
+            int limit) {
+        var criteria = Criteria.empty();
+        if (status != null) {
+            criteria = criteria.and(statusAt(status, now));
+        }
+        if (reference != null) {
+            criteria = criteria.and("clientReference").is(reference);
+        }
+        if (expiresBefore != null) {
+            criteria = criteria.and("expiresAt").lessThan(expiresBefore);
+        }
+        if (after.isPresent()) {
+            criteria = criteria.and("id").greaterThan(after.get());
+        }
+        var query = Query.query(criteria).sort(Sort.by("id")).limit(limit);
+        return aggregates.findAll(query, TransactionEntity.class).stream()
+                .map(TransactionEntity::toDomain)
+                .toList();
+    }
+
+    /** Statut réel : une transaction ouverte dont l'échéance est passée est expirée (ADR-0016). */
+    private static Criteria statusAt(TransactionStatus status, Instant now) {
+        return switch (status) {
+            case OPEN -> Criteria.where("status").is(OPEN).and("expiresAt").greaterThan(now);
+            case EXPIRED ->
+                Criteria.where("status")
+                        .is(TransactionStatus.EXPIRED.name())
+                        .or(Criteria.where("status").is(OPEN).and("expiresAt").lessThanOrEquals(now));
+            case COMMITTED, ROLLED_BACK -> Criteria.where("status").is(status.name());
+        };
     }
 
     @Override

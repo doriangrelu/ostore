@@ -60,8 +60,11 @@ public interface BucketApi {
     @GetMapping
     BucketListResponse list();
 
-    /** Retourne un bucket par son nom. */
-    @Operation(summary = "Get a bucket")
+    /**
+     * Retourne un bucket par son nom, avec le nombre et le volume de ses objets validés, calculés à la demande
+     * (absents de la liste des buckets, pour qu'elle reste peu coûteuse).
+     */
+    @Operation(summary = "Get a bucket, with the count and total size of its committed objects")
     @ApiResponse(responseCode = "404", description = "BUCKET_NOT_FOUND")
     @GetMapping("/{name}")
     BucketResponse get(@Parameter(description = "Bucket name") @PathVariable("name") String name);

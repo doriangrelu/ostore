@@ -26,9 +26,11 @@ import io.github.doriangrelu.ostore.contract.dto.ObjectStatus;
 import io.github.doriangrelu.ostore.contract.dto.ObjectSummaryResponse;
 import io.github.doriangrelu.ostore.contract.dto.OpenTransactionRequest;
 import io.github.doriangrelu.ostore.contract.dto.TransactionStatus;
+import io.github.doriangrelu.ostore.contract.dto.TransactionSummaryResponse;
 import io.github.doriangrelu.ostore.it.support.IntegrationScenario;
 import java.io.ByteArrayInputStream;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -280,6 +282,70 @@ public interface TransactionScenarios extends IntegrationScenario {
         // And : les anciens blobs sont purgés
         await().atMost(TIMEOUT)
                 .until(() -> !storage().exists(firstBlob) && !storage().exists(secondBlob));
+    }
+
+    @Test
+    default void should_list_transactions_filtered_by_status_reference_and_deadline_page_by_page() {
+        // Given : trois transactions d'un même dossier (référence unique au test), l'une validée
+        var reference = "case-" + UUID.randomUUID();
+        var soon = transactions().open(new OpenTransactionRequest(Duration.ofMinutes(1), reference));
+        var later = transactions().open(new OpenTransactionRequest(Duration.ofHours(1), reference));
+        var committed = transactions().open(new OpenTransactionRequest(Duration.ofHours(1), reference));
+        transactions().commit(committed.id());
+
+        // Then : par référence, toutes, dans l'ordre d'ouverture
+        assertThat(transactions().list(null, reference, null, 100, null).transactions())
+                .extracting(TransactionSummaryResponse::id)
+                .containsExactly(soon.id(), later.id(), committed.id());
+
+        // And : par statut réel, puis par échéance proche
+        assertThat(transactions()
+                        .list(TransactionStatus.OPEN, reference, null, 100, null)
+                        .transactions())
+                .extracting(TransactionSummaryResponse::id)
+                .containsExactly(soon.id(), later.id());
+        assertThat(transactions()
+                        .list(TransactionStatus.OPEN, reference, Instant.now().plus(Duration.ofMinutes(5)), 100, null)
+                        .transactions())
+                .extracting(TransactionSummaryResponse::id)
+                .containsExactly(soon.id());
+
+        // And : page par page, avec le jeton de continuation
+        var first = transactions().list(null, reference, null, 2, null);
+        assertThat(first.transactions())
+                .extracting(TransactionSummaryResponse::id)
+                .containsExactly(soon.id(), later.id());
+        assertThat(first.nextContinuationToken()).isNotNull();
+        var second = transactions().list(null, reference, null, 2, first.nextContinuationToken());
+        assertThat(second.transactions())
+                .extracting(TransactionSummaryResponse::id)
+                .containsExactly(committed.id());
+        assertThat(second.nextContinuationToken()).isNull();
+
+        // And : une transaction échue est expirée, même avant le passage du job ; une validée est validée
+        var expiring = transactions().open(new OpenTransactionRequest(Duration.ofSeconds(1), reference));
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(transactions()
+                        .list(TransactionStatus.EXPIRED, reference, null, 100, null)
+                        .transactions())
+                .extracting(TransactionSummaryResponse::id)
+                .containsExactly(expiring.id()));
+        assertThat(transactions()
+                        .list(TransactionStatus.OPEN, reference, null, 100, null)
+                        .transactions())
+                .extracting(TransactionSummaryResponse::id)
+                .doesNotContain(expiring.id());
+        assertThat(transactions()
+                        .list(TransactionStatus.COMMITTED, reference, null, 100, null)
+                        .transactions())
+                .extracting(TransactionSummaryResponse::id)
+                .containsExactly(committed.id());
+
+        // And : un jeton invalide est refusé
+        assertThat(problemOf(() -> transactions().list(null, reference, null, 10, "not-a-token"))
+                        .code())
+                .isEqualTo("INVALID_CONTINUATION_TOKEN");
+        transactions().rollback(soon.id());
+        transactions().rollback(later.id());
     }
 
     @Test

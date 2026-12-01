@@ -15,6 +15,7 @@
  */
 package io.github.doriangrelu.ostore.application.port.in;
 
+import io.github.doriangrelu.ostore.application.result.BucketDetails;
 import io.github.doriangrelu.ostore.domain.exception.BucketAlreadyExistsException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
@@ -37,6 +38,13 @@ public interface BucketUseCases {
      * @throws BucketNotFoundException s'il n'existe pas
      */
     Bucket get(BucketName name);
+
+    /**
+     * Bucket et usage de ses objets validés (nombre, volume), calculé à la demande.
+     *
+     * @throws BucketNotFoundException si le bucket n'existe pas
+     */
+    BucketDetails details(BucketName name);
 
     /** Tous les buckets, triés par nom. */
     List<Bucket> list();

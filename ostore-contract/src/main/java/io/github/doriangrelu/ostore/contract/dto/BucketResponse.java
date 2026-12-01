@@ -18,6 +18,7 @@ package io.github.doriangrelu.ostore.contract.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Représentation d'un bucket.
@@ -25,6 +26,9 @@ import java.util.UUID;
  * @param id identifiant de ressource
  * @param name nom du bucket (clé unique)
  * @param createdAt date de création
+ * @param objectCount nombre d'objets validés, sur le détail d'un bucket seulement ({@code null} dans une liste)
+ * @param totalSize volume en octets des objets validés, sur le détail d'un bucket seulement ({@code null} dans une
+ *     liste)
  */
 @Schema(description = "Bucket")
 public record BucketResponse(
@@ -33,4 +37,10 @@ public record BucketResponse(
         @Schema(description = "Bucket name (unique key)", example = "invoices-2026")
         String name,
 
-        @Schema(description = "Creation date") Instant createdAt) {}
+        @Schema(description = "Creation date") Instant createdAt,
+
+        @Schema(description = "Number of committed objects, on the bucket detail only") @Nullable
+        Long objectCount,
+
+        @Schema(description = "Total size in bytes of the committed objects, on the bucket detail only") @Nullable
+        Long totalSize) {}

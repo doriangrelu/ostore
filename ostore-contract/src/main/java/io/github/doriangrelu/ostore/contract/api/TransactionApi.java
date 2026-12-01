@@ -21,7 +21,9 @@ import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
 import io.github.doriangrelu.ostore.contract.dto.ExtendTransactionRequest;
 import io.github.doriangrelu.ostore.contract.dto.ObjectListResponse;
 import io.github.doriangrelu.ostore.contract.dto.OpenTransactionRequest;
+import io.github.doriangrelu.ostore.contract.dto.TransactionListResponse;
 import io.github.doriangrelu.ostore.contract.dto.TransactionResponse;
+import io.github.doriangrelu.ostore.contract.dto.TransactionStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -29,6 +31,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -56,6 +59,34 @@ public interface TransactionApi {
     @PostMapping(path = ApiPaths.TRANSACTIONS, consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     TransactionResponse open(@Valid @RequestBody OpenTransactionRequest request);
+
+    /**
+     * Liste les transactions par ordre d'ouverture, avec des filtres facultatifs et combinables. Le statut filtré est
+     * le statut réel : une transaction échue est expirée, même si le job ne l'a pas encore traitée.
+     */
+    @Operation(summary = "List transactions, filtered by status, reference or deadline")
+    @ApiResponse(responseCode = "400", description = "INVALID_CONTINUATION_TOKEN")
+    @GetMapping(path = ApiPaths.TRANSACTIONS, produces = APPLICATION_JSON_VALUE)
+    TransactionListResponse list(
+            @Parameter(description = "Actual status") @RequestParam(value = "status", required = false) @Nullable
+                    TransactionStatus status,
+            @Parameter(description = "Exact client reference")
+                    @RequestParam(value = "reference", required = false)
+                    @Nullable
+                    String reference,
+            @Parameter(description = "Only transactions expiring strictly before this ISO-8601 instant")
+                    @RequestParam(value = "expiresBefore", required = false)
+                    @Nullable
+                    Instant expiresBefore,
+            @Parameter(description = "Page size (1-1000)")
+                    @RequestParam(value = "limit", defaultValue = "100")
+                    @Min(1)
+                    @Max(1000)
+                    int limit,
+            @Parameter(description = "Token returned by the previous page")
+                    @RequestParam(value = "continuationToken", required = false)
+                    @Nullable
+                    String continuationToken);
 
     /** Lit une transaction. */
     @Operation(summary = "Get a transaction")

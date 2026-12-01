@@ -16,6 +16,7 @@
 package io.github.doriangrelu.ostore.infrastructure.persistence.repository;
 
 import io.github.doriangrelu.ostore.infrastructure.persistence.entity.StoredObjectEntity;
+import io.github.doriangrelu.ostore.infrastructure.persistence.projection.BucketUsageRow;
 import io.github.doriangrelu.ostore.infrastructure.persistence.projection.ObjectSummaryRow;
 import java.time.Instant;
 import java.util.List;
@@ -93,6 +94,11 @@ public interface StoredObjectEntityRepository extends ListCrudRepository<StoredO
     int deletePendingRows(UUID transactionId);
 
     boolean existsByBucketId(UUID bucketId);
+
+    /** Nombre et volume des objets validés d'un bucket (index {@code IX_OST_OBJECT_BUCKET_STATUS}). */
+    @Query("SELECT COUNT(*) AS OBJECT_COUNT, COALESCE(SUM(SIZE_BYTES), 0) AS TOTAL_SIZE FROM OST_OBJECT "
+            + ACTIVE_IN_BUCKET)
+    BucketUsageRow usageOf(UUID bucketId);
 
     long countByTransactionId(UUID transactionId);
 

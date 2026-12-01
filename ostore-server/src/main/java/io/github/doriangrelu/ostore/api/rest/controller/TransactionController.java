@@ -17,15 +17,21 @@ package io.github.doriangrelu.ostore.api.rest.controller;
 
 import static io.github.doriangrelu.ostore.api.rest.mapper.ObjectDtoMapper.fromContinuationToken;
 import static io.github.doriangrelu.ostore.api.rest.mapper.ObjectDtoMapper.toListResponse;
+import static io.github.doriangrelu.ostore.api.rest.mapper.TransactionDtoMapper.toDomainStatus;
+import static io.github.doriangrelu.ostore.api.rest.mapper.TransactionDtoMapper.toReference;
 import static io.github.doriangrelu.ostore.api.rest.mapper.TransactionDtoMapper.toResponse;
 
+import io.github.doriangrelu.ostore.api.rest.mapper.TransactionDtoMapper;
 import io.github.doriangrelu.ostore.application.command.OpenTransactionCommand;
 import io.github.doriangrelu.ostore.application.port.in.TransactionUseCases;
 import io.github.doriangrelu.ostore.contract.api.TransactionApi;
 import io.github.doriangrelu.ostore.contract.dto.ExtendTransactionRequest;
 import io.github.doriangrelu.ostore.contract.dto.ObjectListResponse;
 import io.github.doriangrelu.ostore.contract.dto.OpenTransactionRequest;
+import io.github.doriangrelu.ostore.contract.dto.TransactionListResponse;
 import io.github.doriangrelu.ostore.contract.dto.TransactionResponse;
+import io.github.doriangrelu.ostore.contract.dto.TransactionStatus;
+import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,6 +49,22 @@ public class TransactionController implements TransactionApi {
     @Override
     public TransactionResponse open(OpenTransactionRequest request) {
         return toResponse(transactions.open(new OpenTransactionCommand(request.ttl(), request.reference())));
+    }
+
+    @Override
+    public TransactionListResponse list(
+            @Nullable TransactionStatus status,
+            @Nullable String reference,
+            @Nullable Instant expiresBefore,
+            int limit,
+            @Nullable String continuationToken) {
+        var page = transactions.list(
+                toDomainStatus(status),
+                toReference(reference),
+                expiresBefore,
+                fromContinuationToken(continuationToken),
+                limit);
+        return TransactionDtoMapper.toListResponse(page);
     }
 
     @Override

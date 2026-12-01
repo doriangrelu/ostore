@@ -15,6 +15,7 @@
  */
 package io.github.doriangrelu.ostore.api.rest.mapper;
 
+import io.github.doriangrelu.ostore.application.result.BucketDetails;
 import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
@@ -25,8 +26,19 @@ public final class BucketDtoMapper {
 
     private BucketDtoMapper() {}
 
+    /** Bucket sans usage (création, liste) : nombre et volume ne sont calculés que sur le détail. */
     public static BucketResponse toResponse(Bucket bucket) {
-        return new BucketResponse(bucket.id(), bucket.name().value(), bucket.createdAt());
+        return new BucketResponse(bucket.id(), bucket.name().value(), bucket.createdAt(), null, null);
+    }
+
+    public static BucketResponse toResponse(BucketDetails details) {
+        var bucket = details.bucket();
+        return new BucketResponse(
+                bucket.id(),
+                bucket.name().value(),
+                bucket.createdAt(),
+                details.usage().objectCount(),
+                details.usage().totalSize());
     }
 
     public static BucketListResponse toListResponse(List<Bucket> buckets) {

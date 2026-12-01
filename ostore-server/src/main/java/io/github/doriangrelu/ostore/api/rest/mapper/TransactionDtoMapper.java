@@ -17,8 +17,11 @@ package io.github.doriangrelu.ostore.api.rest.mapper;
 
 import io.github.doriangrelu.ostore.application.command.TransactionMode;
 import io.github.doriangrelu.ostore.application.result.TransactionDetails;
+import io.github.doriangrelu.ostore.application.result.TransactionPage;
+import io.github.doriangrelu.ostore.contract.dto.TransactionListResponse;
 import io.github.doriangrelu.ostore.contract.dto.TransactionResponse;
 import io.github.doriangrelu.ostore.contract.dto.TransactionStatus;
+import io.github.doriangrelu.ostore.contract.dto.TransactionSummaryResponse;
 import io.github.doriangrelu.ostore.domain.exception.ConflictingTransactionOptionsException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidTtlException;
 import java.time.Duration;
@@ -41,6 +44,34 @@ public final class TransactionDtoMapper {
                 transaction.expiresAt(),
                 transaction.closedAt(),
                 details.objectCount());
+    }
+
+    /** Page de transactions, chacune avec son statut réel. */
+    public static TransactionListResponse toListResponse(TransactionPage page) {
+        var transactions = page.transactions().stream()
+                .map(state -> new TransactionSummaryResponse(
+                        state.transaction().id(),
+                        TransactionStatus.valueOf(state.status().name()),
+                        state.transaction().reference(),
+                        state.transaction().createdAt(),
+                        state.transaction().expiresAt(),
+                        state.transaction().closedAt()))
+                .toList();
+        return new TransactionListResponse(
+                transactions, page.resumeAfter().map(UUID::toString).orElse(null));
+    }
+
+    /** Statut du domaine correspondant au filtre reçu, {@code null} s'il est absent. */
+    public static io.github.doriangrelu.ostore.domain.model.vo.@Nullable TransactionStatus toDomainStatus(
+            @Nullable TransactionStatus status) {
+        return status == null
+                ? null
+                : io.github.doriangrelu.ostore.domain.model.vo.TransactionStatus.valueOf(status.name());
+    }
+
+    /** Référence filtrée : une valeur vide vaut absence (Oracle la confondrait avec {@code NULL}). */
+    public static @Nullable String toReference(@Nullable String reference) {
+        return reference == null || reference.isBlank() ? null : reference;
     }
 
     /**

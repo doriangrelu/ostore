@@ -18,13 +18,17 @@ package io.github.doriangrelu.ostore.application.port.in;
 import io.github.doriangrelu.ostore.application.command.OpenTransactionCommand;
 import io.github.doriangrelu.ostore.application.result.ObjectPage;
 import io.github.doriangrelu.ostore.application.result.TransactionDetails;
+import io.github.doriangrelu.ostore.application.result.TransactionPage;
 import io.github.doriangrelu.ostore.domain.exception.InvalidTtlException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionClosedException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
+import io.github.doriangrelu.ostore.domain.model.vo.TransactionStatus;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Cas d'usage des transactions (ADR-0016). Une transaction inconnue lève {@link TransactionNotFoundException}.
@@ -65,6 +69,22 @@ public interface TransactionUseCases {
      * @throws InvalidTtlException si la durée totale dépasserait le maximum
      */
     TransactionDetails extend(UUID id, Duration ttl);
+
+    /**
+     * Transactions par ordre d'ouverture, filtrées par les critères renseignés (ADR-0017 §5).
+     *
+     * @param status statut réel (une transaction échue est expirée), {@code null} = tous
+     * @param reference référence client exacte, {@code null} = toutes
+     * @param expiresBefore échéance strictement antérieure, {@code null} = toutes
+     * @param after reprise après cette position (pagination)
+     * @param limit taille de page, bornée à {@link ObjectUseCases#MAX_PAGE_SIZE}
+     */
+    TransactionPage list(
+            @Nullable TransactionStatus status,
+            @Nullable String reference,
+            @Nullable Instant expiresBefore,
+            Optional<UUID> after,
+            int limit);
 
     /** Transactions ouvertes dont l'échéance est passée, les plus anciennes d'abord (job d'expiration). */
     List<UUID> findDue(int limit);

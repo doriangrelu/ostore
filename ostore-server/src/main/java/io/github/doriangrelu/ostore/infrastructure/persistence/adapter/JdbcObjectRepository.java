@@ -21,6 +21,7 @@ import io.github.doriangrelu.ostore.domain.exception.ConcurrentObjectUpdateExcep
 import io.github.doriangrelu.ostore.domain.exception.ObjectLockedException;
 import io.github.doriangrelu.ostore.domain.model.ObjectSummary;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
+import io.github.doriangrelu.ostore.domain.model.vo.BucketUsage;
 import io.github.doriangrelu.ostore.domain.model.vo.ObjectStatus;
 import io.github.doriangrelu.ostore.infrastructure.persistence.entity.StoredObjectEntity;
 import io.github.doriangrelu.ostore.infrastructure.persistence.projection.ObjectSummaryRow;
@@ -214,6 +215,11 @@ public class JdbcObjectRepository implements ObjectRepository {
     @Transactional
     public void delete(StoredObject object) {
         entities.findById(object.id()).ifPresent(this::deleteAndPurge);
+    }
+
+    @Override
+    public BucketUsage usageOf(UUID bucketId) {
+        return entities.usageOf(bucketId).toDomain();
     }
 
     @Override

@@ -18,6 +18,7 @@ package io.github.doriangrelu.ostore.application.service;
 import io.github.doriangrelu.ostore.application.port.in.BucketUseCases;
 import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
+import io.github.doriangrelu.ostore.application.result.BucketDetails;
 import io.github.doriangrelu.ostore.domain.exception.BucketAlreadyExistsException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotEmptyException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
@@ -61,6 +62,12 @@ public final class BucketService implements BucketUseCases {
             throw new BucketAlreadyExistsException(name);
         }
         return buckets.insert(Bucket.create(name, defaultDriverId, clock.instant()));
+    }
+
+    @Override
+    public BucketDetails details(BucketName name) {
+        var bucket = get(name);
+        return new BucketDetails(bucket, objects.usageOf(bucket.id()));
     }
 
     @Override

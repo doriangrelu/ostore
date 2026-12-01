@@ -16,10 +16,12 @@
 package io.github.doriangrelu.ostore.application.port.out;
 
 import io.github.doriangrelu.ostore.domain.model.Transaction;
+import io.github.doriangrelu.ostore.domain.model.vo.TransactionStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** Stockage des transactions. Les méthodes de verrouillage s'utilisent dans une {@link UnitOfWork}. */
 public interface TransactionRepository {
@@ -27,6 +29,22 @@ public interface TransactionRepository {
     Transaction insert(Transaction transaction);
 
     Optional<Transaction> find(UUID id);
+
+    /**
+     * Transactions par identifiant croissant (ordre d'ouverture), après la position {@code after}, filtrées par les
+     * critères renseignés.
+     *
+     * @param status statut réel évalué à {@code now} (une transaction échue est expirée), {@code null} = tous
+     * @param reference référence client exacte, {@code null} = toutes
+     * @param expiresBefore échéance strictement antérieure, {@code null} = toutes
+     */
+    List<Transaction> list(
+            @Nullable TransactionStatus status,
+            @Nullable String reference,
+            @Nullable Instant expiresBefore,
+            Instant now,
+            Optional<UUID> after,
+            int limit);
 
     /** Transaction verrouillée jusqu'à la fin de la transaction SQL courante ({@code FOR UPDATE}). */
     Optional<Transaction> lock(UUID id);

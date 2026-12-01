@@ -20,13 +20,18 @@ import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
 import io.github.doriangrelu.ostore.contract.dto.ExtendTransactionRequest;
 import io.github.doriangrelu.ostore.contract.dto.ObjectListResponse;
 import io.github.doriangrelu.ostore.contract.dto.OpenTransactionRequest;
+import io.github.doriangrelu.ostore.contract.dto.TransactionListResponse;
 import io.github.doriangrelu.ostore.contract.dto.TransactionResponse;
+import io.github.doriangrelu.ostore.contract.dto.TransactionStatus;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriBuilder;
 
 /** Client REST de test des transactions, qui implémente l'interface du contrat. */
 public final class TransactionRestClient implements TransactionApi {
@@ -75,6 +80,39 @@ public final class TransactionRestClient implements TransactionApi {
                 })
                 .retrieve()
                 .body(ObjectListResponse.class);
+    }
+
+    @Override
+    public TransactionListResponse list(
+            @Nullable TransactionStatus status,
+            @Nullable String reference,
+            @Nullable Instant expiresBefore,
+            int limit,
+            @Nullable String continuationToken) {
+        return http.get()
+                .uri(builder -> {
+                    var variables = new HashMap<String, Object>();
+                    builder.path(ApiPaths.TRANSACTIONS).queryParam("limit", limit);
+                    optionalParam(builder, variables, "status", status == null ? null : status.name());
+                    optionalParam(builder, variables, "reference", reference);
+                    optionalParam(
+                            builder,
+                            variables,
+                            "expiresBefore",
+                            expiresBefore == null ? null : expiresBefore.toString());
+                    optionalParam(builder, variables, "continuationToken", continuationToken);
+                    return builder.build(variables);
+                })
+                .retrieve()
+                .body(TransactionListResponse.class);
+    }
+
+    private static void optionalParam(
+            UriBuilder builder, Map<String, Object> variables, String name, @Nullable String value) {
+        if (value != null) {
+            builder.queryParam(name, "{" + name + "}");
+            variables.put(name, value);
+        }
     }
 
     @Override

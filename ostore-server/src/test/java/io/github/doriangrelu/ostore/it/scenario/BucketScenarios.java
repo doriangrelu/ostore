@@ -36,7 +36,14 @@ public interface BucketScenarios extends IntegrationScenario {
         assertThat(created.name()).isEqualTo(name);
 
         // Then : il est lisible et listé
-        assertThat(rest().get(name)).isEqualTo(created);
+        // Le détail porte en plus le nombre et le volume des objets validés : aucun pour un bucket neuf
+        assertThat(rest().get(name))
+                .usingRecursiveComparison()
+                .ignoringFields("objectCount", "totalSize")
+                .isEqualTo(created);
+        assertThat(rest().get(name))
+                .extracting(BucketResponse::objectCount, BucketResponse::totalSize)
+                .containsExactly(0L, 0L);
         assertThat(rest().list().buckets()).extracting(BucketResponse::name).contains(name);
 
         // When : il est supprimé
