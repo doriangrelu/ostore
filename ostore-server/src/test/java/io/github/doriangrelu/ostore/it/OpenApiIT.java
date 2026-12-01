@@ -21,6 +21,9 @@ import io.github.doriangrelu.ostore.it.support.PostgresIntegrationTest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -58,8 +61,11 @@ class OpenApiIT extends PostgresIntegrationTest {
 
         if (Boolean.parseBoolean(System.getenv(UPDATE))) {
             Files.createDirectories(CONSOLE_SPECIFICATION.getParent());
-            Files.writeString(
-                    CONSOLE_SPECIFICATION, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(published) + "\n");
+            // Fins de ligne LF quel que soit le système, comme le reste du dépôt.
+            var text = JSON.writerWithDefaultPrettyPrinter()
+                    .writeValueAsString(published)
+                    .replace("\r\n", "\n");
+            Files.writeString(CONSOLE_SPECIFICATION, text + "\n");
         }
 
         assertThat(JSON.readTree(Files.readString(CONSOLE_SPECIFICATION)))
@@ -67,10 +73,53 @@ class OpenApiIT extends PostgresIntegrationTest {
                 .isEqualTo(published);
     }
 
+    /** Chaque opération décrit sa réponse de succès : sans elle, un client généré ne sait pas typer la réponse. */
+    @Test
+    void should_describe_a_success_response_for_every_operation() {
+        operations(JSON.readTree(rest().openApiDocument()))
+                .forEach((operation, responses) -> assertThat(responses.propertyNames())
+                        .as("success response of %s", operation)
+                        .anyMatch(code -> code.startsWith("2")));
+    }
+
+    /** Une erreur est un ProblemDetail (RFC 9457) portant son code, jamais le schéma de la réponse de succès. */
+    @Test
+    void should_describe_errors_as_problem_details() {
+        var specification = JSON.readTree(rest().openApiDocument());
+
+        assertThat(specification
+                        .at("/components/schemas/ProblemDetail/properties/code/enum")
+                        .isArray())
+                .as("error codes listed in the ProblemDetail schema")
+                .isTrue();
+        operations(specification).forEach((operation, responses) -> assertThat(responses.has("500"))
+                .as("internal error (STORAGE_ERROR, INTERNAL_ERROR) described on %s", operation)
+                .isTrue());
+        operations(specification).forEach((operation, responses) -> responses.properties().stream()
+                .filter(response ->
+                        response.getKey().startsWith("4") || response.getKey().startsWith("5"))
+                .forEach(response -> assertThat(response.getValue()
+                                .at("/content/application~1problem+json/schema/$ref")
+                                .asString())
+                        .as("error %s of %s", response.getKey(), operation)
+                        .isEqualTo("#/components/schemas/ProblemDetail")));
+    }
+
     @Test
     void should_not_serve_the_console_by_default() {
         // La console est désactivée par défaut (ADR-0017) : /console n'existe pas
         assertThat(rest().page("/console/").getStatusCode().value()).isEqualTo(404);
+    }
+
+    /** Réponses de chaque opération, indexées par « MÉTHODE chemin ». */
+    private static Map<String, JsonNode> operations(JsonNode specification) {
+        var operations = new TreeMap<String, JsonNode>();
+        specification.get("paths").properties().forEach(path -> path.getValue()
+                .properties()
+                .forEach(method -> operations.put(
+                        method.getKey().toUpperCase(Locale.ROOT) + " " + path.getKey(),
+                        method.getValue().get("responses"))));
+        return operations;
     }
 
     /** Sans la liste des serveurs, qui porte le port aléatoire du test. */

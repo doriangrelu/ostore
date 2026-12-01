@@ -65,6 +65,7 @@ public interface TransactionApi {
      * le statut réel : une transaction échue est expirée, même si le job ne l'a pas encore traitée.
      */
     @Operation(summary = "List transactions, filtered by status, reference or deadline")
+    @ApiResponse(responseCode = "200", description = "Page of transactions")
     @ApiResponse(responseCode = "400", description = "INVALID_CONTINUATION_TOKEN")
     @GetMapping(path = ApiPaths.TRANSACTIONS, produces = APPLICATION_JSON_VALUE)
     TransactionListResponse list(
@@ -90,12 +91,14 @@ public interface TransactionApi {
 
     /** Lit une transaction. */
     @Operation(summary = "Get a transaction")
+    @ApiResponse(responseCode = "200", description = "Transaction")
     @ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND")
     @GetMapping(path = ApiPaths.TRANSACTION, produces = APPLICATION_JSON_VALUE)
     TransactionResponse get(@PathVariable("id") UUID id);
 
     /** Liste les objets d'une transaction (tous buckets), pour inspection avant validation. */
     @Operation(summary = "List the objects written in a transaction")
+    @ApiResponse(responseCode = "200", description = "Page of objects")
     @ApiResponse(responseCode = "400", description = "INVALID_CONTINUATION_TOKEN")
     @ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND")
     @GetMapping(path = ApiPaths.TRANSACTION_OBJECTS, produces = APPLICATION_JSON_VALUE)
@@ -113,6 +116,7 @@ public interface TransactionApi {
 
     /** Valide la transaction : ses écritures deviennent effectives, atomiquement. */
     @Operation(summary = "Commit a transaction (idempotent)")
+    @ApiResponse(responseCode = "200", description = "Transaction committed")
     @ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "TRANSACTION_CLOSED (rolled back or expired)")
     @PostMapping(path = ApiPaths.TRANSACTION_COMMIT, produces = APPLICATION_JSON_VALUE)
@@ -120,6 +124,7 @@ public interface TransactionApi {
 
     /** Annule la transaction : ses écritures en attente sont supprimées. */
     @Operation(summary = "Roll back a transaction (idempotent)")
+    @ApiResponse(responseCode = "200", description = "Transaction rolled back")
     @ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "TRANSACTION_CLOSED (committed)")
     @PostMapping(path = ApiPaths.TRANSACTION_ROLLBACK, produces = APPLICATION_JSON_VALUE)
@@ -127,6 +132,7 @@ public interface TransactionApi {
 
     /** Repousse l'échéance d'une transaction ouverte. */
     @Operation(summary = "Extend a transaction lifetime")
+    @ApiResponse(responseCode = "200", description = "Transaction extended")
     @ApiResponse(responseCode = "400", description = "INVALID_TTL (beyond the maximum lifetime)")
     @ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "TRANSACTION_CLOSED")

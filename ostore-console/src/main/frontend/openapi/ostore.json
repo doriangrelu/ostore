@@ -73,10 +73,9 @@
           "404" : {
             "description" : "OBJECT_NOT_FOUND",
             "content" : {
-              "*/*" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -84,10 +83,19 @@
           "416" : {
             "description" : "RANGE_NOT_SATISFIABLE",
             "content" : {
-              "*/*" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -183,9 +191,9 @@
           "400" : {
             "description" : "INVALID_CONTENT_TYPE, INVALID_TTL, CONFLICTING_TRANSACTION_HEADERS",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -193,9 +201,9 @@
           "404" : {
             "description" : "OBJECT_NOT_FOUND, TRANSACTION_NOT_FOUND",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -203,9 +211,9 @@
           "409" : {
             "description" : "CONCURRENT_UPDATE, TRANSACTION_CLOSED, OBJECT_LOCKED",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -213,9 +221,19 @@
           "413" : {
             "description" : "OBJECT_TOO_LARGE (Content-Length over the maximum size)",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -276,12 +294,32 @@
           }
         } ],
         "responses" : {
-          "400" : {
-            "description" : "INVALID_CONTINUATION_TOKEN",
+          "200" : {
+            "description" : "Page of transactions",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TransactionListResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_CONTINUATION_TOKEN",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -316,9 +354,19 @@
           "400" : {
             "description" : "INVALID_TTL",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransactionResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -341,8 +389,8 @@
           }
         } ],
         "responses" : {
-          "404" : {
-            "description" : "TRANSACTION_NOT_FOUND",
+          "200" : {
+            "description" : "Transaction rolled back",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -351,12 +399,32 @@
               }
             }
           },
+          "404" : {
+            "description" : "TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "409" : {
             "description" : "TRANSACTION_CLOSED (committed)",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransactionResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -389,12 +457,22 @@
           "required" : true
         },
         "responses" : {
-          "400" : {
-            "description" : "INVALID_TTL (beyond the maximum lifetime)",
+          "200" : {
+            "description" : "Transaction extended",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_TTL (beyond the maximum lifetime)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -402,9 +480,9 @@
           "404" : {
             "description" : "TRANSACTION_NOT_FOUND",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransactionResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -412,9 +490,19 @@
           "409" : {
             "description" : "TRANSACTION_CLOSED",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransactionResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -437,8 +525,8 @@
           }
         } ],
         "responses" : {
-          "404" : {
-            "description" : "TRANSACTION_NOT_FOUND",
+          "200" : {
+            "description" : "Transaction committed",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -447,12 +535,32 @@
               }
             }
           },
+          "404" : {
+            "description" : "TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "409" : {
             "description" : "TRANSACTION_CLOSED (rolled back or expired)",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransactionResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -515,9 +623,9 @@
           "404" : {
             "description" : "OBJECT_NOT_FOUND, BUCKET_NOT_FOUND, TRANSACTION_NOT_FOUND",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -525,9 +633,9 @@
           "409" : {
             "description" : "TRANSACTION_CLOSED, OBJECT_LOCKED (pending source outside its transaction)",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -535,9 +643,19 @@
           "413" : {
             "description" : "OBJECT_TOO_LARGE (source over the maximum size)",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -557,6 +675,16 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/BucketListResponse"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -591,9 +719,9 @@
           "400" : {
             "description" : "INVALID_BUCKET_NAME or invalid request",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/BucketResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -601,9 +729,19 @@
           "409" : {
             "description" : "BUCKET_ALREADY_EXISTS",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/BucketResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -653,8 +791,8 @@
           }
         } ],
         "responses" : {
-          "400" : {
-            "description" : "INVALID_CONTINUATION_TOKEN",
+          "200" : {
+            "description" : "Page of objects",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -663,12 +801,32 @@
               }
             }
           },
+          "400" : {
+            "description" : "INVALID_CONTINUATION_TOKEN",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "404" : {
             "description" : "BUCKET_NOT_FOUND",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectListResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -764,9 +922,9 @@
           "400" : {
             "description" : "INVALID_OBJECT_NAME, INVALID_METADATA, INVALID_CONTENT_TYPE, CONTENT_LENGTH_MISMATCH, INVALID_TTL, CONFLICTING_TRANSACTION_HEADERS",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -774,9 +932,9 @@
           "404" : {
             "description" : "BUCKET_NOT_FOUND, TRANSACTION_NOT_FOUND",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -784,9 +942,9 @@
           "409" : {
             "description" : "TRANSACTION_CLOSED",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -794,9 +952,19 @@
           "413" : {
             "description" : "OBJECT_TOO_LARGE (Content-Length over the maximum size). Refused before reading the body: for a large upload the server may close the connection, so check the size first",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -819,12 +987,32 @@
           }
         } ],
         "responses" : {
-          "404" : {
-            "description" : "TRANSACTION_NOT_FOUND",
+          "200" : {
+            "description" : "Transaction",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -867,8 +1055,8 @@
           }
         } ],
         "responses" : {
-          "400" : {
-            "description" : "INVALID_CONTINUATION_TOKEN",
+          "200" : {
+            "description" : "Page of objects",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -877,12 +1065,32 @@
               }
             }
           },
+          "400" : {
+            "description" : "INVALID_CONTINUATION_TOKEN",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "404" : {
             "description" : "TRANSACTION_NOT_FOUND",
             "content" : {
-              "application/json" : {
+              "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ObjectListResponse"
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -914,12 +1122,32 @@
           }
         } ],
         "responses" : {
-          "404" : {
-            "description" : "OBJECT_NOT_FOUND",
+          "200" : {
+            "description" : "Object metadata",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "OBJECT_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -953,10 +1181,34 @@
             "description" : "Object deleted"
           },
           "404" : {
-            "description" : "OBJECT_NOT_FOUND"
+            "description" : "OBJECT_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           },
           "409" : {
-            "description" : "OBJECT_LOCKED (a replacement is pending, or a pending object outside its transaction), TRANSACTION_CLOSED"
+            "description" : "OBJECT_LOCKED (a replacement is pending, or a pending object outside its transaction), TRANSACTION_CLOSED",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
         }
       }
@@ -976,12 +1228,32 @@
           }
         } ],
         "responses" : {
-          "404" : {
-            "description" : "BUCKET_NOT_FOUND",
+          "200" : {
+            "description" : "Bucket, with its statistics",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/BucketResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "BUCKET_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -1006,7 +1278,24 @@
             "description" : "Bucket deleted"
           },
           "404" : {
-            "description" : "BUCKET_NOT_FOUND"
+            "description" : "BUCKET_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
         }
       }
@@ -1301,6 +1590,42 @@
             "items" : {
               "$ref" : "#/components/schemas/BucketResponse"
             }
+          }
+        }
+      },
+      "ProblemDetail" : {
+        "type" : "object",
+        "additionalProperties" : true,
+        "description" : "Error (RFC 9457 problem detail)",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "format" : "uri"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "HTTP status"
+          },
+          "detail" : {
+            "type" : "string",
+            "description" : "Human-readable explanation"
+          },
+          "instance" : {
+            "type" : "string",
+            "format" : "uri"
+          },
+          "code" : {
+            "type" : "string",
+            "description" : "OStore error code, absent on a request rejected by the framework",
+            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR" ]
+          },
+          "transactionStatus" : {
+            "type" : "string",
+            "description" : "Status of the closed transaction, on TRANSACTION_CLOSED"
           }
         }
       }

@@ -65,6 +65,7 @@ public interface BucketApi {
      * (absents de la liste des buckets, pour qu'elle reste peu coûteuse).
      */
     @Operation(summary = "Get a bucket, with the count and total size of its committed objects")
+    @ApiResponse(responseCode = "200", description = "Bucket, with its statistics")
     @ApiResponse(responseCode = "404", description = "BUCKET_NOT_FOUND")
     @GetMapping("/{name}")
     BucketResponse get(@Parameter(description = "Bucket name") @PathVariable("name") String name);

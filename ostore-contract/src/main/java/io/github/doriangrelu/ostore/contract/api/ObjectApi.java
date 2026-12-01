@@ -108,6 +108,7 @@ public interface ObjectApi {
 
     /** Liste les objets d'un bucket, par ordre de création. */
     @Operation(summary = "List the objects of a bucket, in creation order, optionally filtered by name prefix")
+    @ApiResponse(responseCode = "200", description = "Page of objects")
     @ApiResponse(responseCode = "400", description = "INVALID_CONTINUATION_TOKEN")
     @ApiResponse(responseCode = "404", description = "BUCKET_NOT_FOUND")
     @GetMapping(path = ApiPaths.BUCKET_OBJECTS, produces = APPLICATION_JSON_VALUE)
@@ -127,6 +128,7 @@ public interface ObjectApi {
 
     /** Lit les métadonnées d'un objet. */
     @Operation(summary = "Get an object metadata")
+    @ApiResponse(responseCode = "200", description = "Object metadata")
     @ApiResponse(responseCode = "404", description = "OBJECT_NOT_FOUND")
     @GetMapping(path = ApiPaths.OBJECT, produces = APPLICATION_JSON_VALUE)
     ObjectResponse metadata(
