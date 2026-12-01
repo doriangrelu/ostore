@@ -77,7 +77,7 @@ class S3StorageDriverIT {
                                 "secret-key", "test",
                                 "multipart-threshold-mb", "5",
                                 "part-size-mb", "5",
-                                // S3Mock assemble les 600 Mio à la confirmation : un disque de CI lent y passe du
+                                // S3Mock assemble les parties à la confirmation : un disque de CI lent y passe du
                                 // temps.
                                 "socket-timeout", "PT2M"));
     }
@@ -90,18 +90,18 @@ class S3StorageDriverIT {
 
     @Test
     void should_upload_a_blob_larger_than_the_heap_in_parts() {
-        // Given : 600 Mio, plus que le tas des tests (-Xmx512m) : rien ne peut être tenu en mémoire
-        var size = 600 * MIB;
+        // Given : 160 Mio, plus que le tas des tests de ce module (-Xmx96m) : rien ne peut être tenu en mémoire
+        var size = 160 * MIB;
         var key = new BlobPath("parts/" + UUID.randomUUID());
 
         // When : le blob est envoyé au-delà du seuil
         driver.write(key, stream(size, 5), size);
 
-        // Then : il est relu à l'identique, et S3 l'a reçu en 120 parties (ETag « md5-120 »)
+        // Then : il est relu à l'identique, et S3 l'a reçu en 32 parties (ETag « md5-32 »)
         assertThat(sha256(driver.read(key, Optional.empty()))).isEqualTo(sha256(size, 5));
         var head = admin.headObject(request -> request.bucket(BUCKET).key(key.value()));
         assertThat(head.contentLength()).isEqualTo(size);
-        assertThat(head.eTag()).endsWith("-120\"");
+        assertThat(head.eTag()).endsWith("-32\"");
     }
 
     @Test

@@ -50,4 +50,18 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Tas réduit pour ce module : l'envoi en plusieurs parties est prouvé à mémoire bornée avec un contenu
+                 plus gros que le tas, sans charger S3Mock de centaines de Mio (instable en CI). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} -Duser.timezone=Europe/Paris -Xmx96m</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>
