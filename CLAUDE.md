@@ -12,6 +12,8 @@ conservé que si un tiers (autre micro-service) valide la transaction avant son 
 
 | Document | Rôle |
 |---|---|
+| [docs/guide/](docs/guide/README.md) | Guide utilisateur et exploitation : démarrage, API, transactions, configuration, déploiement (à tenir à jour avec le code) |
+| [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) | Contribution, signalement de vulnérabilité |
 | [docs/PLAN.md](docs/PLAN.md) | Vision, périmètre, architecture cible, roadmap |
 | [docs/TASKS.md](docs/TASKS.md) | Backlog : tâches, statut, critères de validation |
 | [docs/adr/](docs/adr/) | Décisions d'architecture (format MADR) |

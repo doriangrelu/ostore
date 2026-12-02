@@ -7,6 +7,7 @@
 | [ci.yml](../../.github/workflows/ci.yml) — job `build` | push `main`, PR | `./mvnw verify` (format, licence, Enforcer, ArchUnit, tests, JaCoCo), rapport de tests, commentaire de couverture sur PR, analyse SonarCloud, archivage des rapports |
 | [ci.yml](../../.github/workflows/ci.yml) — job `dependency-review` | PR | Refuse les dépendances ajoutées avec vulnérabilité ≥ *high* ou licence incompatible Apache 2.0 (GPL/AGPL) |
 | [codeql.yml](../../.github/workflows/codeql.yml) | push `main`, PR, hebdomadaire | Analyse de sécurité statique CodeQL (`security-and-quality`) |
+| [docker.yml](../../.github/workflows/docker.yml) | push `main`, tag `v*.*.*`, manuel | Construit le jar, puis publie l'image multi-architecture (amd64, arm64) dans `ghcr.io/<propriétaire>/ostore` : `edge` et `sha-…` pour `main`, `x.y.z`, `x.y` et `latest` pour un tag. Aucun secret à créer : `GITHUB_TOKEN` avec `packages: write`. Voir [déploiement](../guide/deploiement.md) |
 | [dependabot.yml](../../.github/dependabot.yml) | hebdomadaire | PR de mise à jour Maven, npm (console) et Actions, groupées, préfixes Conventional Commits |
 
 ## Bonnes pratiques appliquées
