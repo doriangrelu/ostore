@@ -15,6 +15,19 @@ updates:
         patterns: ['org.apache.maven.plugins:*', 'com.diffplug.spotless:*', 'org.jacoco:*', 'org.sonarsource.scanner.maven:*']
     open-pull-requests-limit: 10
 
+  # Console d'administration (ADR-0017) : dépendances npm du front
+  - package-ecosystem: npm
+    directory: /ostore-console/src/main/frontend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      console:
+        patterns: ['*']
+    open-pull-requests-limit: 5
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

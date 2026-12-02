@@ -7,7 +7,7 @@
 | [ci.yml](../../.github/workflows/ci.yml) — job `build` | push `main`, PR | `./mvnw verify` (format, licence, Enforcer, ArchUnit, tests, JaCoCo), rapport de tests, commentaire de couverture sur PR, analyse SonarCloud, archivage des rapports |
 | [ci.yml](../../.github/workflows/ci.yml) — job `dependency-review` | PR | Refuse les dépendances ajoutées avec vulnérabilité ≥ *high* ou licence incompatible Apache 2.0 (GPL/AGPL) |
 | [codeql.yml](../../.github/workflows/codeql.yml) | push `main`, PR, hebdomadaire | Analyse de sécurité statique CodeQL (`security-and-quality`) |
-| [dependabot.yml](../../.github/dependabot.yml) | hebdomadaire | PR de mise à jour Maven et Actions, groupées, préfixes Conventional Commits |
+| [dependabot.yml](../../.github/dependabot.yml) | hebdomadaire | PR de mise à jour Maven, npm (console) et Actions, groupées, préfixes Conventional Commits |
 
 ## Bonnes pratiques appliquées
 - **Actions épinglées par SHA** (commentaire `# vX.Y.Z`) : protection contre la réécriture d'un tag ;
@@ -16,6 +16,9 @@
 - **Même commande en local et en CI** : `./mvnw -B -ntp verify`. La CI ne contient aucune règle
   qualité propre : tout est dans le POM.
 - Annulation des exécutions obsolètes d'une même branche (`concurrency`).
+- **Caches** : dépôt Maven (`setup-java`), qui contient aussi le Node téléchargé par `frontend-maven-plugin`, et
+  cache npm de la console (`~/.npm`, clé sur `package-lock.json`) ; le build de la console reste le même
+  qu'en local (`npm ci` lancé par Maven).
 
 ## Activer SonarCloud (action manuelle du mainteneur)
 1. Se connecter à <https://sonarcloud.io> avec GitHub et importer le dépôt `doriangrelu/ostore`

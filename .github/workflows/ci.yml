@@ -35,7 +35,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+          cache: maven   # couvre aussi Node, téléchargé par frontend-maven-plugin dans le dépôt Maven local
+
+      # Cache npm de la console (ADR-0017) : npm ci y reprend les paquets au lieu de les télécharger
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('ostore-console/src/main/frontend/package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
 
       # Format, licence, Enforcer, ArchUnit, tests unitaires et d'intégration, JaCoCo
       - name: Build and verify

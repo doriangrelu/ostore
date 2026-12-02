@@ -16,7 +16,7 @@
 
     <properties>
         <!-- Node local au projet, installé par le build : aucun Node requis sur le poste ni en CI (ADR-0017) -->
-        <node.version>v22.11.0</node.version>
+        <node.version>v22.23.5</node.version>
         <frontend.directory>${project.basedir}/src/main/frontend</frontend.directory>
     </properties>
 

@@ -23,6 +23,7 @@ entièrement supprimé.
 
 ## Documentation
 - [Plan directeur](docs/PLAN.md) · [Backlog](docs/TASKS.md) · [Décisions d'architecture](docs/adr/README.md)
+- [Console d'administration](docs/console.md) : activation, écrans, développement
 - Conventions : [code](docs/conventions/code.md) · [base de données](docs/conventions/database.md) ·
   [méthode](docs/conventions/workflow.md) · [CI](docs/conventions/ci.md)
 
