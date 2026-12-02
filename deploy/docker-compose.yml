@@ -1,0 +1,42 @@
+# OStore avec PostgreSQL et un volume pour les contenus (docs/guide/deploiement.md).
+#
+#   docker compose -f deploy/docker-compose.yml up -d
+#
+# API et console ne sont pas authentifiées avant le jalon M5 (ADR-0008) : les ports ne sont publiés que sur la boucle
+# locale. Changer le mot de passe avant tout usage autre que local.
+name: ostore
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ostore
+      POSTGRES_USER: ostore
+      POSTGRES_PASSWORD: ostore
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ostore -d ostore"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ostore:
+    # Image publiée par .github/workflows/docker.yml. Pour une release : ghcr.io/doriangrelu/ostore:<version>
+    image: ghcr.io/doriangrelu/ostore:edge
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/ostore
+      SPRING_DATASOURCE_USERNAME: ostore
+      SPRING_DATASOURCE_PASSWORD: ostore
+      OSTORE_CONSOLE_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - blobs:/app/data
+
+volumes:
+  db-data:
+  blobs:
