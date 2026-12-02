@@ -85,7 +85,7 @@ Packages de `ostore-server` (racine `io.github.doriangrelu.ostore`) :
 └── infrastructure/             # Adaptateurs sortants + configuration Spring
     ├── persistence/            #   Spring Data JDBC
     ├── storage/                #   chargement des drivers, adaptation SPI → ports
-    └── migration/              #   Flyway + rendu SQL DBA
+    └── migration/              #   Flyway + rendu SQL
 resources/db/migration/{postgresql,oracle}/
 ```
 
@@ -162,7 +162,7 @@ reste derrière un feature flag.
 | **M4 — Console** | Console d'administration Svelte désactivable (ADR-0017) : buckets, objets, transactions ; liste des transactions et statistiques de bucket dans le contrat | Console servie si activée, `404` sinon ; liste des transactions filtrée ; spécification OpenAPI à jour |
 | **M5 — Sécurité** | Authentification de l'API **et** de la console (ADR-0008) | Appels non authentifiés refusés ; console accessible après connexion |
 | **M6 — Multipart** | Endpoints multipart JSON (flag, ADR-0010) | Upload multipart parallèle et repris → lecture complète et par `Range` |
-| **M7 — Exploitation** | Rendu SQL DBA, tablespaces/synonymes Oracle | Migrations Oracle avec tablespaces et synonymes ; SQL rendu exécutable |
+| **M7 — Exploitation** | Rendu SQL des migrations, tablespaces/synonymes Oracle | Migrations Oracle avec tablespaces et synonymes ; SQL rendu exécutable |
 | **M8 — Release OSS** | CONTRIBUTING, image Docker, publication du contrat et des drivers | Tag `v0.1.0` |
 
 Le détail des tâches est dans [TASKS.md](TASKS.md).

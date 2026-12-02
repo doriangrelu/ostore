@@ -114,7 +114,7 @@ L'image est publiée dans le registre GitHub : `ghcr.io/doriangrelu/ostore`
 | Réglages de stockage par bucket, drivers décrits | Fait |
 | Authentification de l'API et de la console | À venir (M5) |
 | Multipart à l'initiative du client | À venir (M6) |
-| Exploitation : SQL rendu pour les DBA, tablespaces Oracle | À venir (M7) |
+| Exploitation : migrations rendues en SQL, tablespaces Oracle | À venir (M7) |
 | Première release publique | À venir (M8) |
 
 Détail : [plan directeur](docs/PLAN.md) et [backlog](docs/TASKS.md).

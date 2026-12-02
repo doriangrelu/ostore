@@ -3,7 +3,7 @@
 - Statut : **Accepté** (validé par l'utilisateur, 2026-09-25)
 
 ## Décision
-- **Flyway** (OSS, module `flyway-database-oracle`), scripts **SQL natifs** — lisibles par un DBA.
+- **Flyway** (OSS, module `flyway-database-oracle`), scripts **SQL natifs** — lisibles par tous.
 - Un répertoire par SGBD, **même numérotation** des deux côtés :
   `db/migration/{postgresql,oracle}/V<version>_<seq>__<description>.sql`.
 - Une migration « logique » = plusieurs fichiers séparés, dans cet ordre :
@@ -17,7 +17,7 @@
   (`db/optional/oracle/synonyms`, `.../grants`), scripts répétables `R__`, paramétrés par
   `${ostore_schema_owner}`, `${ostore_app_user}`, `${ostore_synonym_type}` (`PRIVATE`/`PUBLIC`).
   Cas couverts : schéma propriétaire ≠ utilisateur applicatif ; pas de synonyme (accès qualifié).
-- **Exécution** : soit par l'application au démarrage (`ostore.db.migrate=true`), soit par les DBA
+- **Exécution** : soit par l'application au démarrage (`ostore.db.migrate=true`), soit appliquées à part
   via l'outil de rendu SQL (T2.3), Flyway OSS n'offrant pas de *dry-run*.
 
 Détails de style : [conventions/database.md](../conventions/database.md).

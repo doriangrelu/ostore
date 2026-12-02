@@ -3,7 +3,7 @@
 - Statut : **Accepté** (directive utilisateur, 2026-09-25)
 
 ## Contexte
-Projet open source multi-module, public cible majoritairement « entreprise » (Oracle, DBA).
+Projet open source multi-module, public cible majoritairement « entreprise » (Oracle notamment).
 
 ## Décision
 - **Maven 3.9.x** via le wrapper `./mvnw` (wrapper 3.3.4, type `only-script` : aucun jar binaire

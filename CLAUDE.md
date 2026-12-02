@@ -136,7 +136,7 @@ Dépôt : `git@github.com:doriangrelu/ostore.git`.
 - **Contenu servi** toujours en `attachment`, avec `nosniff` et CSP `sandbox` : jamais affiché par le
   navigateur sur l'origine de l'API et de la console (ADR-0015 §3).
 - Transactions prolongeables (`/extend`) dans la limite de `max-ttl` (ADR-0006).
-- Migrations exécutables par l'application **ou** rendues en SQL pour les DBA (ADR-0005).
+- Migrations exécutables par l'application **ou** rendues en SQL pour être appliquées à part (ADR-0005).
 - La base est la source de vérité ; le stockage physique est nettoyé de façon asynchrone et idempotente.
 - Tout job doit être sûr en cluster : `FOR UPDATE SKIP LOCKED` ou réservation par mise à jour conditionnelle,
   sans I/O de stockage sous transaction SQL ; un blob neuf est couvert par une intention de purge (ADR-0006).

@@ -69,7 +69,7 @@ docker compose -f deploy/docker-compose.yml logs -f ostore
 
 - PostgreSQL ou Oracle : voir [Configuration](configuration.md#base-de-données).
 - Au démarrage, Flyway crée ou migre le schéma ; le compte JDBC doit donc pouvoir créer des objets de schéma.
-- Les migrations peuvent aussi être **rendues en SQL pour les DBA** au lieu d'être exécutées par l'application
+- Les migrations peuvent aussi être **rendues en SQL** pour être appliquées à part, au lieu d'être exécutées par l'application
   ([ADR-0005](../adr/0005-database-migrations.md), jalon M7).
 - Sauvegarder **la base et les contenus ensemble** : la base décrit ce que les contenus représentent.
 
