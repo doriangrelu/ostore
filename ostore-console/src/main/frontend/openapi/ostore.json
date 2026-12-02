@@ -247,6 +247,84 @@
         }
       }
     },
+    "/api/v1/buckets/{name}/storage" : {
+      "put" : {
+        "tags" : [ "Buckets" ],
+        "summary" : "Replace the storage settings of a bucket (path layout, location)",
+        "operationId" : "updateStorage",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "description" : "Bucket name",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateBucketStorageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Bucket with its new storage settings",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BucketResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_STORAGE_SETTINGS",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "BUCKET_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "CONCURRENT_UPDATE (settings changed meanwhile, retry)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/transactions" : {
       "get" : {
         "tags" : [ "Transactions" ],
@@ -1472,6 +1550,96 @@
           }
         }
       },
+      "UpdateBucketStorageRequest" : {
+        "type" : "object",
+        "description" : "New storage settings of a bucket, replacing the previous ones",
+        "properties" : {
+          "layout" : {
+            "type" : "string",
+            "description" : "Path layout, the driver's when absent",
+            "example" : "hashed"
+          },
+          "location" : {
+            "type" : "string",
+            "description" : "Relative location in the driver instance, the root when absent",
+            "maxLength" : 255
+          },
+          "migration" : {
+            "type" : "string",
+            "description" : "What happens to existing blobs, NEW_BLOBS_ONLY when absent",
+            "enum" : [ "NEW_BLOBS_ONLY" ]
+          }
+        }
+      },
+      "BucketResponse" : {
+        "type" : "object",
+        "description" : "Bucket",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Resource identifier"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Bucket name (unique key)",
+            "example" : "invoices-2026"
+          },
+          "driver" : {
+            "type" : "string",
+            "description" : "Storage driver instance of the bucket objects",
+            "example" : "local"
+          },
+          "driverType" : {
+            "type" : "string",
+            "description" : "Type of that driver, absent when it is no longer configured",
+            "example" : "filesystem"
+          },
+          "storage" : {
+            "$ref" : "#/components/schemas/BucketStorageResponse",
+            "description" : "Storage settings of the bucket"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Creation date"
+          },
+          "objectCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Number of committed objects, on the bucket detail only"
+          },
+          "totalSize" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Total size in bytes of the committed objects, on the bucket detail only"
+          }
+        }
+      },
+      "BucketStorageResponse" : {
+        "type" : "object",
+        "description" : "Storage settings of a bucket",
+        "properties" : {
+          "layout" : {
+            "type" : "string",
+            "description" : "Path layout of new blobs",
+            "example" : "date"
+          },
+          "layoutFromDriver" : {
+            "type" : "boolean",
+            "description" : "True when the bucket follows the layout of its driver instance"
+          },
+          "location" : {
+            "type" : "string",
+            "description" : "Relative location of new blobs in the driver instance, empty for its root"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Revision of the settings, increased on each change"
+          }
+        }
+      },
       "OpenTransactionRequest" : {
         "type" : "object",
         "description" : "Transaction opening request",
@@ -1549,6 +1717,23 @@
           }
         }
       },
+      "BucketStorageRequest" : {
+        "type" : "object",
+        "description" : "Storage settings of a new bucket",
+        "properties" : {
+          "layout" : {
+            "type" : "string",
+            "description" : "Path layout (see GET /api/v1/layouts), the driver's when absent",
+            "example" : "hashed"
+          },
+          "location" : {
+            "type" : "string",
+            "description" : "Relative location in the driver instance: lowercase segments [a-z0-9._-] separated by '/', no '.' or '..'; the root when absent",
+            "example" : "tenants/acme",
+            "maxLength" : 255
+          }
+        }
+      },
       "CreateBucketRequest" : {
         "type" : "object",
         "description" : "Bucket creation request",
@@ -1563,50 +1748,13 @@
           "driver" : {
             "type" : "string",
             "description" : "Storage driver instance (see GET /api/v1/drivers), default driver when absent or blank"
+          },
+          "storage" : {
+            "$ref" : "#/components/schemas/BucketStorageRequest",
+            "description" : "Storage settings (path layout, location), the driver's when absent"
           }
         },
         "required" : [ "name" ]
-      },
-      "BucketResponse" : {
-        "type" : "object",
-        "description" : "Bucket",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid",
-            "description" : "Resource identifier"
-          },
-          "name" : {
-            "type" : "string",
-            "description" : "Bucket name (unique key)",
-            "example" : "invoices-2026"
-          },
-          "driver" : {
-            "type" : "string",
-            "description" : "Storage driver instance of the bucket objects",
-            "example" : "local"
-          },
-          "driverType" : {
-            "type" : "string",
-            "description" : "Type of that driver, absent when it is no longer configured",
-            "example" : "filesystem"
-          },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time",
-            "description" : "Creation date"
-          },
-          "objectCount" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "Number of committed objects, on the bucket detail only"
-          },
-          "totalSize" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "Total size in bytes of the committed objects, on the bucket detail only"
-          }
-        }
       },
       "TransactionListResponse" : {
         "type" : "object",
@@ -1827,7 +1975,7 @@
           "code" : {
             "type" : "string",
             "description" : "OStore error code, absent on a request rejected by the framework",
-            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "UNKNOWN_STORAGE_DRIVER", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "STORAGE_DRIVER_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR" ]
+            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "UNKNOWN_STORAGE_DRIVER", "INVALID_STORAGE_SETTINGS", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "STORAGE_DRIVER_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR" ]
           },
           "transactionStatus" : {
             "type" : "string",

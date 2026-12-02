@@ -35,6 +35,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Instances de drivers créées au démarrage à partir de {@code ostore.storage}.
@@ -51,6 +54,8 @@ public final class ConfiguredStorageDrivers implements StorageDrivers, AutoClose
      */
     private static final Pattern SECRET_NAME =
             Pattern.compile("(?i).*(secret|password|passwd|token|credential|access-key|private-key).*");
+
+    private static final Logger LOG = LoggerFactory.getLogger(ConfiguredStorageDrivers.class);
 
     private final Map<String, Instance> instances;
     private final Map<String, BlobPathLayout> layouts;
@@ -88,6 +93,27 @@ public final class ConfiguredStorageDrivers implements StorageDrivers, AutoClose
                 .map(entry -> entry.getValue().describe(entry.getKey()))
                 .sorted(Comparator.comparing(DriverInstance::id))
                 .toList();
+    }
+
+    @Override
+    public BlobPathLayout layoutFor(String driverId, @Nullable String layout) {
+        if (layout == null) {
+            return layout(driverId);
+        }
+        var named = layouts.get(layout);
+        if (named == null) {
+            LOG.warn(
+                    "Path layout '{}' is no longer available, new blobs follow the layout of driver '{}'",
+                    layout,
+                    driverId);
+            return layout(driverId);
+        }
+        return named;
+    }
+
+    @Override
+    public Optional<BlobPathLayout> layoutNamed(String name) {
+        return Optional.ofNullable(layouts.get(name));
     }
 
     @Override

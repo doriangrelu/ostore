@@ -37,6 +37,8 @@ public enum ErrorCode {
     CONTENT_LENGTH_MISMATCH(400),
     /** Le driver demandé pour un nouveau bucket n'est pas configuré (voir {@code GET /api/v1/drivers}). */
     UNKNOWN_STORAGE_DRIVER(400),
+    /** Stratégie de chemins inconnue ou emplacement hors des règles (relatif, sans {@code ..}). */
+    INVALID_STORAGE_SETTINGS(400),
     BUCKET_NOT_FOUND(404),
     OBJECT_NOT_FOUND(404),
     TRANSACTION_NOT_FOUND(404),
@@ -44,7 +46,7 @@ public enum ErrorCode {
     STORAGE_DRIVER_NOT_FOUND(404),
     BUCKET_ALREADY_EXISTS(409),
     BUCKET_NOT_EMPTY(409),
-    /** Remplacement simultané du même objet : la requête peut être rejouée. */
+    /** Remplacement simultané du même objet, ou des réglages de stockage d'un bucket : la requête peut être rejouée. */
     CONCURRENT_UPDATE(409),
     /** La transaction n'est pas dans l'état requis ; propriété {@code transactionStatus} = statut réel. */
     TRANSACTION_CLOSED(409),

@@ -18,6 +18,8 @@ package io.github.doriangrelu.ostore.application.port.in;
 import io.github.doriangrelu.ostore.application.result.BucketDetails;
 import io.github.doriangrelu.ostore.domain.exception.BucketAlreadyExistsException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
+import io.github.doriangrelu.ostore.domain.exception.ConcurrentStorageUpdateException;
+import io.github.doriangrelu.ostore.domain.exception.InvalidStorageSettingsException;
 import io.github.doriangrelu.ostore.domain.exception.UnknownStorageDriverException;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
@@ -33,7 +35,7 @@ public interface BucketUseCases {
      * @throws BucketAlreadyExistsException si le nom est déjà pris
      */
     default Bucket create(BucketName name) {
-        return create(name, null);
+        return create(name, null, null, null);
     }
 
     /**
@@ -43,7 +45,31 @@ public interface BucketUseCases {
      * @throws BucketAlreadyExistsException si le nom est déjà pris
      * @throws UnknownStorageDriverException si le driver demandé n'est pas configuré
      */
-    Bucket create(BucketName name, @Nullable String driverId);
+    default Bucket create(BucketName name, @Nullable String driverId) {
+        return create(name, driverId, null, null);
+    }
+
+    /**
+     * Crée un bucket sur ce driver (celui par défaut si {@code driverId} est {@code null} ou blanc), avec ses
+     * réglages de stockage (ADR-0019 §2).
+     *
+     * @param layout stratégie de chemins ; {@code null} = celle du driver
+     * @param location emplacement relatif dans l'instance ; {@code null} ou vide = à sa racine
+     * @throws BucketAlreadyExistsException si le nom est déjà pris
+     * @throws UnknownStorageDriverException si le driver demandé n'est pas configuré
+     * @throws InvalidStorageSettingsException si la stratégie est inconnue ou l'emplacement hors des règles
+     */
+    Bucket create(BucketName name, @Nullable String driverId, @Nullable String layout, @Nullable String location);
+
+    /**
+     * Remplace les réglages de stockage d'un bucket : seuls ses nouveaux blobs les suivent (ADR-0019 §3,
+     * {@code NEW_BLOBS_ONLY}). La révision n'avance que si les réglages changent.
+     *
+     * @throws BucketNotFoundException s'il n'existe pas
+     * @throws InvalidStorageSettingsException si la stratégie est inconnue ou l'emplacement hors des règles
+     * @throws ConcurrentStorageUpdateException si un autre changement l'a emporté entre-temps
+     */
+    Bucket updateStorage(BucketName name, @Nullable String layout, @Nullable String location);
 
     /**
      * Retourne le bucket portant ce nom.

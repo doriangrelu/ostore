@@ -71,6 +71,19 @@ public final class DriverService implements DriverUseCases {
     }
 
     @Override
+    public Optional<String> layoutOf(String driverId) {
+        return drivers.instances().stream()
+                .filter(instance -> instance.id().equals(driverId))
+                .map(DriverInstance::layout)
+                .findFirst();
+    }
+
+    @Override
+    public boolean isLayoutAvailable(String name) {
+        return drivers.layoutNamed(name).isPresent();
+    }
+
+    @Override
     public List<PathLayout> layouts() {
         return drivers.layouts();
     }

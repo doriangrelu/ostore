@@ -18,6 +18,9 @@ package io.github.doriangrelu.ostore.infrastructure.persistence.repository;
 import io.github.doriangrelu.ostore.infrastructure.persistence.entity.BucketEntity;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.jdbc.repository.query.Modifying;
+import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.ListCrudRepository;
 import org.springframework.data.repository.ListPagingAndSortingRepository;
 
@@ -26,4 +29,17 @@ public interface BucketEntityRepository
         extends ListCrudRepository<BucketEntity, UUID>, ListPagingAndSortingRepository<BucketEntity, UUID> {
 
     Optional<BucketEntity> findByName(String name);
+
+    /**
+     * Nouveaux réglages de stockage, si la révision lue n'a pas changé entre-temps ; la version avance comme pour
+     * toute mise à jour de la ligne.
+     *
+     * @return nombre de lignes modifiées : 0 si un autre changement l'a emporté
+     */
+    @Modifying
+    @Query(
+            "UPDATE OST_BUCKET SET STORAGE_LAYOUT = :layout, STORAGE_LOCATION = :location,"
+                    + " STORAGE_REVISION = :revision, VERSION = VERSION + 1 WHERE ID = :id AND STORAGE_REVISION = :expectedRevision")
+    int updateStorage(
+            UUID id, @Nullable String layout, @Nullable String location, long revision, long expectedRevision);
 }

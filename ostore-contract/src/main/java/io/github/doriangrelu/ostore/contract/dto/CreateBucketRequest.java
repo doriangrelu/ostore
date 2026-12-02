@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param name nom du bucket
  * @param driver instance de driver qui stockera ses objets ; {@code null} ou vide = driver par défaut
+ * @param storage réglages de stockage (stratégie, emplacement) ; {@code null} = ceux du driver
  */
 @Schema(description = "Bucket creation request")
 public record CreateBucketRequest(
@@ -42,10 +43,18 @@ public record CreateBucketRequest(
 
         @Schema(description = "Storage driver instance (see GET /api/v1/drivers), default driver when absent or blank")
         @Nullable
-        String driver) {
+        String driver,
+
+        @Schema(description = "Storage settings (path layout, location), the driver's when absent") @Nullable
+        BucketStorageRequest storage) {
 
     /** Bucket sur le driver par défaut. */
     public CreateBucketRequest(String name) {
-        this(name, null);
+        this(name, null, null);
+    }
+
+    /** Bucket sur ce driver, avec les réglages de stockage du driver. */
+    public CreateBucketRequest(String name, @Nullable String driver) {
+        this(name, driver, null);
     }
 }

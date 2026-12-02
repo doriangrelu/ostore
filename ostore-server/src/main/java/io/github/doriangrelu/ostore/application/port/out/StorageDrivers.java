@@ -20,6 +20,7 @@ import io.github.doriangrelu.ostore.driver.spi.StorageDriver;
 import io.github.doriangrelu.ostore.driver.spi.layout.BlobPathLayout;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /** Instances de drivers configurées, avec leur stratégie de chemins. */
 public interface StorageDrivers {
@@ -40,6 +41,17 @@ public interface StorageDrivers {
 
     /** Instances configurées, triées par identifiant. */
     List<DriverInstance> instances();
+
+    /**
+     * Stratégie des nouveaux blobs d'un bucket : celle demandée, sinon celle de l'instance. Une stratégie demandée
+     * qui n'est plus disponible (retirée du classpath) cède la place à celle de l'instance.
+     *
+     * @param layout stratégie fixée sur le bucket ; {@code null} = celle de l'instance
+     */
+    BlobPathLayout layoutFor(String driverId, @Nullable String layout);
+
+    /** Stratégie de chemins de ce nom, vide si elle n'est pas disponible. */
+    Optional<BlobPathLayout> layoutNamed(String name);
 
     /** Stratégies de chemins disponibles, triées par nom. */
     List<PathLayout> layouts();

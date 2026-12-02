@@ -23,11 +23,16 @@ import io.github.doriangrelu.ostore.application.result.BucketDetails;
 import io.github.doriangrelu.ostore.domain.exception.BucketAlreadyExistsException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotEmptyException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
+import io.github.doriangrelu.ostore.domain.exception.ConcurrentStorageUpdateException;
+import io.github.doriangrelu.ostore.domain.exception.InvalidStorageSettingsException;
 import io.github.doriangrelu.ostore.domain.exception.UnknownStorageDriverException;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
+import io.github.doriangrelu.ostore.domain.model.BucketStorage;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
+import io.github.doriangrelu.ostore.domain.model.vo.StorageLocation;
 import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -68,15 +73,46 @@ public final class BucketService implements BucketUseCases {
     }
 
     @Override
-    public Bucket create(BucketName name, @Nullable String driverId) {
+    public Bucket create(
+            BucketName name, @Nullable String driverId, @Nullable String layout, @Nullable String location) {
         var driver = driverId == null || driverId.isBlank() ? defaultDriverId : driverId;
         if (drivers.typeOf(driver).isEmpty()) {
             throw new UnknownStorageDriverException(driver);
         }
+        var storage = new BucketStorage(checkedLayout(layout), StorageLocation.of(location), 0);
         if (buckets.findByName(name).isPresent()) {
             throw new BucketAlreadyExistsException(name);
         }
-        return buckets.insert(Bucket.create(name, driver, clock.instant()));
+        return buckets.insert(Bucket.create(name, driver, storage, clock.instant()));
+    }
+
+    @Override
+    public Bucket updateStorage(BucketName name, @Nullable String layout, @Nullable String location) {
+        var bucket = get(name);
+        var current = bucket.storage();
+        // La stratégie actuelle reste acceptée telle quelle, même si elle n'est plus disponible : changer
+        // l'emplacement seul ne doit pas exiger de la changer aussi.
+        var requested = Objects.equals(layout, current.layout()) ? layout : checkedLayout(layout);
+        var storage = current.change(requested, StorageLocation.of(location));
+        if (storage.equals(bucket.storage())) {
+            return bucket;
+        }
+        var updated = bucket.withStorage(storage);
+        if (!buckets.updateStorage(updated, current.revision())) {
+            throw new ConcurrentStorageUpdateException(name);
+        }
+        return updated;
+    }
+
+    /** Stratégie demandée, si elle est disponible ; {@code null} ou vide = celle du driver. */
+    private @Nullable String checkedLayout(@Nullable String layout) {
+        if (layout == null || layout.isBlank()) {
+            return null;
+        }
+        if (drivers.layoutNamed(layout).isEmpty()) {
+            throw new InvalidStorageSettingsException("unknown path layout '%s'".formatted(layout));
+        }
+        return layout;
     }
 
     @Override

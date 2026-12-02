@@ -23,6 +23,7 @@ import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
 import io.github.doriangrelu.ostore.contract.dto.DriverListResponse;
 import io.github.doriangrelu.ostore.contract.dto.DriverResponse;
 import io.github.doriangrelu.ostore.contract.dto.LayoutListResponse;
+import io.github.doriangrelu.ostore.contract.dto.UpdateBucketStorageRequest;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -69,6 +70,17 @@ public final class OStoreRestClient implements BucketApi {
     @Override
     public void delete(@NonNull String name) {
         http.delete().uri(ApiPaths.BUCKETS + "/{name}", name).retrieve().toBodilessEntity();
+    }
+
+    /** Nouveaux réglages de stockage d'un bucket ({@code BucketApi#updateStorage}). */
+    @Override
+    public @Nullable BucketResponse updateStorage(@NonNull String name, @NonNull UpdateBucketStorageRequest request) {
+        return http.put()
+                .uri(ApiPaths.BUCKET_STORAGE, name)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(BucketResponse.class);
     }
 
     /** Instances de drivers configurées ({@code DriverApi#list}, dont le nom croise celui de {@code BucketApi}). */

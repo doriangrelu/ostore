@@ -15,49 +15,59 @@
  */
 package io.github.doriangrelu.ostore.api.rest.mapper;
 
+import io.github.doriangrelu.ostore.application.port.in.DriverUseCases;
 import io.github.doriangrelu.ostore.application.result.BucketDetails;
 import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
+import io.github.doriangrelu.ostore.contract.dto.BucketStorageResponse;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
-/** Conversion des buckets du domaine en DTO du contrat. */
+/**
+ * Conversion des buckets du domaine en DTO du contrat. Le type et la stratégie du driver viennent de sa
+ * configuration : absents si l'instance n'est plus configurée.
+ */
 public final class BucketDtoMapper {
 
     private BucketDtoMapper() {}
 
-    /**
-     * Bucket sans usage (création, liste) : nombre et volume ne sont calculés que sur le détail.
-     *
-     * @param typeOf type d'une instance de driver, vide si elle n'est plus configurée
-     */
-    public static BucketResponse toResponse(Bucket bucket, Function<String, Optional<String>> typeOf) {
-        return new BucketResponse(
-                bucket.id(),
-                bucket.name().value(),
-                bucket.driverId(),
-                typeOf.apply(bucket.driverId()).orElse(null),
-                bucket.createdAt(),
-                null,
-                null);
+    /** Bucket sans usage (création, liste) : nombre et volume ne sont calculés que sur le détail. */
+    public static BucketResponse toResponse(Bucket bucket, DriverUseCases drivers) {
+        return toResponse(bucket, drivers, null, null);
     }
 
-    public static BucketResponse toResponse(BucketDetails details, Function<String, Optional<String>> typeOf) {
-        var bucket = details.bucket();
-        return new BucketResponse(
-                bucket.id(),
-                bucket.name().value(),
-                bucket.driverId(),
-                typeOf.apply(bucket.driverId()).orElse(null),
-                bucket.createdAt(),
-                details.usage().objectCount(),
-                details.usage().totalSize());
+    public static BucketResponse toResponse(BucketDetails details, DriverUseCases drivers) {
+        var usage = details.usage();
+        return toResponse(details.bucket(), drivers, usage.objectCount(), usage.totalSize());
     }
 
-    public static BucketListResponse toListResponse(List<Bucket> buckets, Function<String, Optional<String>> typeOf) {
+    public static BucketListResponse toListResponse(List<Bucket> buckets, DriverUseCases drivers) {
         return new BucketListResponse(
-                buckets.stream().map(bucket -> toResponse(bucket, typeOf)).toList());
+                buckets.stream().map(bucket -> toResponse(bucket, drivers)).toList());
+    }
+
+    private static BucketResponse toResponse(
+            Bucket bucket, DriverUseCases drivers, @Nullable Long objectCount, @Nullable Long totalSize) {
+        return new BucketResponse(
+                bucket.id(),
+                bucket.name().value(),
+                bucket.driverId(),
+                drivers.typeOf(bucket.driverId()).orElse(null),
+                toStorageResponse(bucket, drivers),
+                bucket.createdAt(),
+                objectCount,
+                totalSize);
+    }
+
+    /**
+     * Réglages effectifs : la stratégie du bucket, sinon celle de son driver (aussi quand la stratégie du bucket
+     * n'est plus disponible : c'est alors celle du driver qui range ses nouveaux blobs).
+     */
+    private static BucketStorageResponse toStorageResponse(Bucket bucket, DriverUseCases drivers) {
+        var storage = bucket.storage();
+        var fromDriver = storage.layout() == null || !drivers.isLayoutAvailable(storage.layout());
+        var layout = fromDriver ? drivers.layoutOf(bucket.driverId()).orElse("") : storage.layout();
+        return new BucketStorageResponse(layout, fromDriver, storage.location().value(), storage.revision());
     }
 }

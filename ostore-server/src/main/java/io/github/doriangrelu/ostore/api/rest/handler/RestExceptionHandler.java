@@ -21,6 +21,7 @@ import io.github.doriangrelu.ostore.domain.exception.BucketAlreadyExistsExceptio
 import io.github.doriangrelu.ostore.domain.exception.BucketNotEmptyException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.ConcurrentObjectUpdateException;
+import io.github.doriangrelu.ostore.domain.exception.ConcurrentStorageUpdateException;
 import io.github.doriangrelu.ostore.domain.exception.ConflictingTransactionOptionsException;
 import io.github.doriangrelu.ostore.domain.exception.ContentLengthMismatchException;
 import io.github.doriangrelu.ostore.domain.exception.DomainException;
@@ -30,6 +31,7 @@ import io.github.doriangrelu.ostore.domain.exception.InvalidContentTypeException
 import io.github.doriangrelu.ostore.domain.exception.InvalidContinuationTokenException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidMetadataException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidObjectNameException;
+import io.github.doriangrelu.ostore.domain.exception.InvalidStorageSettingsException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidTtlException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectLockedException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectNotFoundException;
@@ -103,6 +105,7 @@ public class RestExceptionHandler {
             case InvalidBucketNameException _ -> ErrorCode.INVALID_BUCKET_NAME;
             case InvalidObjectNameException _ -> ErrorCode.INVALID_OBJECT_NAME;
             case InvalidMetadataException _ -> ErrorCode.INVALID_METADATA;
+            case InvalidStorageSettingsException _ -> ErrorCode.INVALID_STORAGE_SETTINGS;
             case InvalidContentTypeException _ -> ErrorCode.INVALID_CONTENT_TYPE;
             case ObjectTooLargeException _ -> ErrorCode.OBJECT_TOO_LARGE;
             case ContentLengthMismatchException _ -> ErrorCode.CONTENT_LENGTH_MISMATCH;
@@ -111,6 +114,7 @@ public class RestExceptionHandler {
             case BucketAlreadyExistsException _ -> ErrorCode.BUCKET_ALREADY_EXISTS;
             case BucketNotEmptyException _ -> ErrorCode.BUCKET_NOT_EMPTY;
             case ConcurrentObjectUpdateException _ -> ErrorCode.CONCURRENT_UPDATE;
+            case ConcurrentStorageUpdateException _ -> ErrorCode.CONCURRENT_UPDATE;
             case RangeNotSatisfiableException _ -> ErrorCode.RANGE_NOT_SATISFIABLE;
             case InvalidTtlException _ -> ErrorCode.INVALID_TTL;
             case ConflictingTransactionOptionsException _ -> ErrorCode.CONFLICTING_TRANSACTION_HEADERS;

@@ -20,6 +20,7 @@ import io.github.doriangrelu.ostore.domain.model.Bucket;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Stockage des métadonnées de buckets. */
 public interface BucketRepository {
@@ -33,6 +34,15 @@ public interface BucketRepository {
     Bucket insert(Bucket bucket);
 
     Optional<Bucket> findByName(BucketName name);
+
+    Optional<Bucket> findById(UUID id);
+
+    /**
+     * Enregistre les réglages de stockage du bucket, si sa révision est encore {@code expectedRevision}.
+     *
+     * @return faux si un autre changement l'a emporté
+     */
+    boolean updateStorage(Bucket bucket, long expectedRevision);
 
     /** Tous les buckets, triés par nom. */
     List<Bucket> findAll();

@@ -21,6 +21,7 @@ import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
 import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
 import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
+import io.github.doriangrelu.ostore.contract.dto.UpdateBucketStorageRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -69,6 +71,17 @@ public interface BucketApi {
     @ApiResponse(responseCode = "404", description = "BUCKET_NOT_FOUND")
     @GetMapping("/{name}")
     BucketResponse get(@Parameter(description = "Bucket name") @PathVariable("name") String name);
+
+    /** Remplace les réglages de stockage d'un bucket (ADR-0019 §3). */
+    @Operation(summary = "Replace the storage settings of a bucket (path layout, location)")
+    @ApiResponse(responseCode = "200", description = "Bucket with its new storage settings")
+    @ApiResponse(responseCode = "400", description = "INVALID_STORAGE_SETTINGS")
+    @ApiResponse(responseCode = "404", description = "BUCKET_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "CONCURRENT_UPDATE (settings changed meanwhile, retry)")
+    @PutMapping(path = "/{name}/storage", consumes = APPLICATION_JSON_VALUE)
+    BucketResponse updateStorage(
+            @Parameter(description = "Bucket name") @PathVariable("name") String name,
+            @Valid @RequestBody UpdateBucketStorageRequest request);
 
     /** Supprime un bucket. */
     @Operation(summary = "Delete a bucket")

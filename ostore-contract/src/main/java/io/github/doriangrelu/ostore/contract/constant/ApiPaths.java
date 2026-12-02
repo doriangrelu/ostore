@@ -33,6 +33,9 @@ public final class ApiPaths {
     /** Stratégies de chemins des blobs. */
     public static final String LAYOUTS = API_V1 + "/layouts";
 
+    /** Réglages de stockage d'un bucket ({@code {name}} = nom du bucket). */
+    public static final String BUCKET_STORAGE = BUCKETS + "/{name}/storage";
+
     /** Objets d'un bucket : dépôt et liste ({@code {bucket}} = nom du bucket). */
     public static final String BUCKET_OBJECTS = BUCKETS + "/{bucket}/objects";
 

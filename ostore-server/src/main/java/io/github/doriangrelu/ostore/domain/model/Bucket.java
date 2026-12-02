@@ -28,20 +28,32 @@ import java.util.UUID;
  * @param id identifiant technique (UUID v7)
  * @param name nom unique
  * @param driverId driver de stockage physique des objets du bucket
+ * @param storage réglages de stockage de ses nouveaux blobs (ADR-0019 §2)
  * @param createdAt date de création, à la microseconde (précision commune à PostgreSQL et Oracle :
  *     la valeur renvoyée à la création est ainsi identique à celle relue ensuite)
  */
-public record Bucket(UUID id, BucketName name, String driverId, Instant createdAt) {
+public record Bucket(UUID id, BucketName name, String driverId, BucketStorage storage, Instant createdAt) {
 
     public Bucket {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(driverId, "driverId");
+        Objects.requireNonNull(storage, "storage");
         createdAt = Objects.requireNonNull(createdAt, "createdAt").truncatedTo(ChronoUnit.MICROS);
     }
 
-    /** Crée un nouveau bucket, stocké par le driver donné. */
+    /** Crée un nouveau bucket, stocké par le driver donné, avec les réglages de ce driver. */
     public static Bucket create(BucketName name, String driverId, Instant now) {
-        return new Bucket(Identifiers.newId(now), name, driverId, now);
+        return create(name, driverId, BucketStorage.DEFAULT, now);
+    }
+
+    /** Crée un nouveau bucket, stocké par le driver donné, avec ses réglages de stockage. */
+    public static Bucket create(BucketName name, String driverId, BucketStorage storage, Instant now) {
+        return new Bucket(Identifiers.newId(now), name, driverId, storage, now);
+    }
+
+    /** Le même bucket, avec ces réglages de stockage. */
+    public Bucket withStorage(BucketStorage newStorage) {
+        return new Bucket(id, name, driverId, newStorage, createdAt);
     }
 }

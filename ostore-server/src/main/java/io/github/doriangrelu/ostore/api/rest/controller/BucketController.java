@@ -24,6 +24,7 @@ import io.github.doriangrelu.ostore.contract.api.BucketApi;
 import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
 import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
+import io.github.doriangrelu.ostore.contract.dto.UpdateBucketStorageRequest;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,17 +42,29 @@ public class BucketController implements BucketApi {
 
     @Override
     public BucketResponse create(CreateBucketRequest request) {
-        return toResponse(buckets.create(new BucketName(request.name()), request.driver()), drivers::typeOf);
+        var storage = request.storage();
+        var bucket = buckets.create(
+                new BucketName(request.name()),
+                request.driver(),
+                storage == null ? null : storage.layout(),
+                storage == null ? null : storage.location());
+        return toResponse(bucket, drivers);
     }
 
     @Override
     public BucketListResponse list() {
-        return toListResponse(buckets.list(), drivers::typeOf);
+        return toListResponse(buckets.list(), drivers);
     }
 
     @Override
     public BucketResponse get(String name) {
-        return toResponse(buckets.details(new BucketName(name)), drivers::typeOf);
+        return toResponse(buckets.details(new BucketName(name)), drivers);
+    }
+
+    /** Seul le mode {@code NEW_BLOBS_ONLY} existe à ce jour (ADR-0019 §3) : l'existant reste en place. */
+    @Override
+    public BucketResponse updateStorage(String name, UpdateBucketStorageRequest request) {
+        return toResponse(buckets.updateStorage(new BucketName(name), request.layout(), request.location()), drivers);
     }
 
     @Override

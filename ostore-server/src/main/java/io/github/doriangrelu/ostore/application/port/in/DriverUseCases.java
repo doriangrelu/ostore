@@ -40,6 +40,12 @@ public interface DriverUseCases {
      */
     Optional<String> typeOf(String driverId);
 
+    /** Stratégie de chemins d'une instance ; vide si elle n'est plus configurée. */
+    Optional<String> layoutOf(String driverId);
+
+    /** Vrai si une stratégie de chemins de ce nom est disponible. */
+    boolean isLayoutAvailable(String name);
+
     /** Stratégies de chemins disponibles, triées par nom. */
     List<PathLayout> layouts();
 }

@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
  * @param driver instance de driver qui stocke les objets du bucket
  * @param driverType type de ce driver (ex. {@code filesystem}, {@code s3}) ; {@code null} si le driver n'est plus
  *     configuré
+ * @param storage réglages de stockage du bucket (stratégie, emplacement, révision)
  * @param createdAt date de création
  * @param objectCount nombre d'objets validés, sur le détail d'un bucket seulement ({@code null} dans une liste)
  * @param totalSize volume en octets des objets validés, sur le détail d'un bucket seulement ({@code null} dans une
@@ -46,6 +47,9 @@ public record BucketResponse(
         @Schema(description = "Type of that driver, absent when it is no longer configured", example = "filesystem")
         @Nullable
         String driverType,
+
+        @Schema(description = "Storage settings of the bucket")
+        BucketStorageResponse storage,
 
         @Schema(description = "Creation date") Instant createdAt,
 

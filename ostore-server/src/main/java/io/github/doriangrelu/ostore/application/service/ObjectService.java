@@ -109,7 +109,7 @@ public final class ObjectService implements ObjectUseCases {
         var contentType = checkContent(command.contentLength(), command.contentType());
         checkBeforeWriting(command.transaction());
         var now = clock.instant();
-        var content = writeContent(bucket.driverId(), command.content(), command.contentLength(), contentType, now);
+        var content = writeContent(bucket, command.content(), command.contentLength(), contentType, now);
         return persistOrPurge(content, () -> {
             var transactionId = join(command.transaction(), now);
             return objects.insert(
@@ -125,7 +125,7 @@ public final class ObjectService implements ObjectUseCases {
         checkBeforeWriting(command.transaction());
         var now = clock.instant();
         var content =
-                writeContent(target.blob().driverId(), command.content(), command.contentLength(), contentType, now);
+                writeContent(bucketOf(target.bucketId()), command.content(), command.contentLength(), contentType, now);
         return persistOrPurge(content, () -> replaceLocked(command, content, now));
     }
 
@@ -136,16 +136,17 @@ public final class ObjectService implements ObjectUseCases {
         ensureOwnedBy(source, command.transaction());
         // La limite a pu baisser depuis le dépôt de la source : vérifiée avant de lire son contenu.
         sizeLimit.check(source.size());
-        var target = Optional.ofNullable(command.targetBucket()).map(this::bucketOf);
-        var bucketId = target.map(Bucket::id).orElse(source.bucketId());
-        var driverId = target.map(Bucket::driverId).orElse(source.blob().driverId());
+        var target = Optional.ofNullable(command.targetBucket())
+                .map(this::bucketOf)
+                .orElseGet(() -> bucketOf(source.bucketId()));
         checkBeforeWriting(command.transaction());
         var now = clock.instant();
-        var content = copyContent(source, driverId, now);
+        var content = copyContent(source, target, now);
         var name = command.name() != null ? command.name() : source.name();
         return persistOrPurge(content, () -> {
             var transactionId = join(command.transaction(), now);
-            return objects.insert(StoredObject.create(bucketId, name, content, source.metadata(), transactionId, now));
+            return objects.insert(
+                    StoredObject.create(target.id(), name, content, source.metadata(), transactionId, now));
         });
     }
 
@@ -321,6 +322,12 @@ public final class ObjectService implements ObjectUseCases {
         return buckets.findByName(name).orElseThrow(() -> new BucketNotFoundException(name));
     }
 
+    /** Bucket d'un objet existant : il ne peut être supprimé tant qu'il contient l'objet. */
+    private Bucket bucketOf(UUID bucketId) {
+        return buckets.findById(bucketId)
+                .orElseThrow(() -> new IllegalStateException("Bucket %s of an object is missing".formatted(bucketId)));
+    }
+
     private InputStream read(BlobLocation location, Optional<ByteRange> range) {
         return drivers.driver(location.driverId()).read(new BlobPath(location.path()), range);
     }
@@ -330,8 +337,9 @@ public final class ObjectService implements ObjectUseCases {
      * En cas d'échec, le blob éventuellement écrit est planifié pour purge.
      */
     private StoredObject.Content writeContent(
-            String driverId, InputStream content, long expectedSize, String contentType, Instant now) {
-        var location = newLocation(driverId, now);
+            Bucket bucket, InputStream content, long expectedSize, String contentType, Instant now) {
+        var driverId = bucket.driverId();
+        var location = newLocation(bucket, now);
         purgeQueue.reserve(location);
         var metered = new MeteredInputStream(content);
         try {
@@ -345,13 +353,14 @@ public final class ObjectService implements ObjectUseCases {
     }
 
     /**
-     * Copie le contenu d'une source vers un blob neuf de l'instance {@code driverId}. Sur la même instance, le driver
+     * Copie le contenu d'une source vers un blob neuf du bucket cible. Sur la même instance, le driver
      * copie lui-même s'il le sait (ADR-0018 §3) : le contenu ne transite pas par le serveur, et sa taille et son ETag
      * sont repris de la source. Sinon, ou entre deux instances, la copie se fait en flux.
      */
-    private StoredObject.Content copyContent(StoredObject source, String driverId, Instant now) {
+    private StoredObject.Content copyContent(StoredObject source, Bucket target, Instant now) {
+        var driverId = target.driverId();
         if (driverId.equals(source.blob().driverId())) {
-            var location = newLocation(driverId, now);
+            var location = newLocation(target, now);
             purgeQueue.reserve(location);
             boolean copied;
             try {
@@ -368,7 +377,7 @@ public final class ObjectService implements ObjectUseCases {
             purgeQueue.cancel(location);
         }
         try (var sourceContent = read(source.blob(), Optional.empty())) {
-            return writeContent(driverId, sourceContent, source.size(), source.contentType(), now);
+            return writeContent(target, sourceContent, source.size(), source.contentType(), now);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -386,11 +395,16 @@ public final class ObjectService implements ObjectUseCases {
         }
     }
 
-    /** Emplacement d'un blob neuf, rangé selon la stratégie de chemins de l'instance. */
-    private BlobLocation newLocation(String driverId, Instant now) {
-        return new BlobLocation(
-                driverId,
-                drivers.layout(driverId).pathOf(Identifiers.newId(now), now).value());
+    /**
+     * Emplacement d'un blob neuf, selon les réglages de stockage du bucket (ADR-0019 §2) : sa stratégie de chemins,
+     * sinon celle de l'instance (aussi si sa stratégie n'est plus disponible), sous son emplacement relatif.
+     */
+    private BlobLocation newLocation(Bucket bucket, Instant now) {
+        var driverId = bucket.driverId();
+        var storage = bucket.storage();
+        var layout = drivers.layoutFor(driverId, storage.layout());
+        var path = layout.pathOf(Identifiers.newId(now), now).value();
+        return new BlobLocation(driverId, storage.location().resolve(path));
     }
 
     /** Enregistre les métadonnées dans une unité de travail ; en cas d'échec, le blob écrit est purgé. */

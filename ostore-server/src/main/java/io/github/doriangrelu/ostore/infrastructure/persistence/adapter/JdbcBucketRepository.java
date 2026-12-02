@@ -23,6 +23,7 @@ import io.github.doriangrelu.ostore.infrastructure.persistence.entity.BucketEnti
 import io.github.doriangrelu.ostore.infrastructure.persistence.repository.BucketEntityRepository;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.relational.core.conversion.DbActionExecutionException;
@@ -56,6 +57,24 @@ public class JdbcBucketRepository implements BucketRepository {
     @Override
     public Optional<Bucket> findByName(BucketName name) {
         return entities.findByName(name.value()).map(BucketEntity::toDomain);
+    }
+
+    @Override
+    public Optional<Bucket> findById(UUID id) {
+        return entities.findById(id).map(BucketEntity::toDomain);
+    }
+
+    @Override
+    public boolean updateStorage(Bucket bucket, long expectedRevision) {
+        var storage = bucket.storage();
+        var location = storage.location().value();
+        return entities.updateStorage(
+                        bucket.id(),
+                        storage.layout(),
+                        location.isEmpty() ? null : location,
+                        storage.revision(),
+                        expectedRevision)
+                == 1;
     }
 
     @Override
