@@ -21,14 +21,16 @@
 <Sidebar.Provider>
   <AppSidebar />
   <Sidebar.Inset>
-    <header class="flex h-12 items-center gap-2 border-b px-4">
+    <header
+      class="bg-background/80 sticky top-0 z-10 flex h-14 items-center gap-2 border-b px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+    >
       <Sidebar.Trigger aria-label={i18n.t.nav.toggleSidebar} />
       <div class="ml-auto flex items-center gap-1">
         <LocaleSwitch />
         <ThemeToggle />
       </div>
     </header>
-    <main class="flex flex-1 flex-col gap-4 p-4 md:p-6">
+    <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 p-4 md:p-8">
       {@render children()}
     </main>
   </Sidebar.Inset>

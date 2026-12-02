@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import DatabaseIcon from '@lucide/svelte/icons/database';
   import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
+  import BoxesIcon from '@lucide/svelte/icons/boxes';
   import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
   import { i18n } from '$lib/i18n/i18n.svelte';
@@ -25,10 +26,17 @@
 
 <Sidebar.Root collapsible="icon">
   <Sidebar.Header>
-    <div class="flex flex-col px-2 py-1 group-data-[collapsible=icon]:hidden">
-      <span class="font-semibold">{i18n.t.app.title}</span>
-      <span class="text-muted-foreground text-xs">{i18n.t.app.subtitle}</span>
-    </div>
+    <a href={dashboard} class="flex items-center gap-2.5 rounded-lg p-1.5">
+      <div
+        class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm"
+      >
+        <BoxesIcon class="size-4" />
+      </div>
+      <div class="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
+        <span class="font-semibold">{i18n.t.app.title}</span>
+        <span class="text-muted-foreground truncate text-xs">{i18n.t.app.subtitle}</span>
+      </div>
+    </a>
   </Sidebar.Header>
   <Sidebar.Content>
     <Sidebar.Group>

@@ -3,6 +3,11 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+  import CalendarIcon from '@lucide/svelte/icons/calendar';
+  import DatabaseIcon from '@lucide/svelte/icons/database';
+  import FileIcon from '@lucide/svelte/icons/file';
+  import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
+  import SearchIcon from '@lucide/svelte/icons/search';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UploadIcon from '@lucide/svelte/icons/upload';
   import { untrack } from 'svelte';
@@ -12,13 +17,15 @@
   import { attempt, notifyProblem } from '$lib/api/problem';
   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
   import ContentDialog from '$lib/components/content-dialog.svelte';
-  import { Badge } from '$lib/components/ui/badge/index.js';
+  import EmptyState from '$lib/components/empty-state.svelte';
+  import ObjectsTable from '$lib/components/objects-table.svelte';
+  import PageHeader from '$lib/components/page-header.svelte';
+  import ResourceId from '$lib/components/resource-id.svelte';
+  import StatCard from '$lib/components/stat-card.svelte';
   import { Button } from '$lib/components/ui/button/index.js';
-  import * as Card from '$lib/components/ui/card/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
-  import * as Table from '$lib/components/ui/table/index.js';
   import { formatDateTime, formatSize } from '$lib/format';
-  import { i18n, statusLabel } from '$lib/i18n/i18n.svelte';
+  import { i18n } from '$lib/i18n/i18n.svelte';
 
   /** Taille d'une page d'objets. */
   const PAGE_SIZE = 50;
@@ -83,6 +90,10 @@
     loadObjects(true);
   }
 
+  function objectHref(objectId: string): string {
+    return `${resolve('/objects/[id]', { id: objectId })}?bucket=${encodeURIComponent(name)}`;
+  }
+
   async function upload(content: ContentUpload): Promise<boolean> {
     const result = await attempt(() => uploadObject(name, content));
     if (!result) {
@@ -125,83 +136,47 @@
   });
 </script>
 
-<div class="flex flex-wrap items-center gap-2">
-  <Button variant="ghost" size="icon" href={resolve('/buckets')} aria-label={i18n.t.common.back}>
-    <ArrowLeftIcon />
-  </Button>
-  <h1 class="text-2xl font-semibold break-all">{name}</h1>
-  <div class="ml-auto flex gap-2">
+<PageHeader icon={DatabaseIcon} title={name} description={i18n.t.buckets.title}>
+  {#snippet back()}
+    <Button variant="ghost" size="icon" href={resolve('/buckets')} aria-label={i18n.t.common.back}>
+      <ArrowLeftIcon />
+    </Button>
+  {/snippet}
+  {#snippet badge()}
+    {#if bucket}<ResourceId id={bucket.id} />{/if}
+  {/snippet}
+  {#snippet actions()}
     <Button onclick={() => (uploading = true)}><UploadIcon />{i18n.t.objects.upload}</Button>
     <Button variant="destructive" onclick={() => (confirmDelete = true)}><Trash2Icon />{i18n.t.common.delete}</Button>
-  </div>
-</div>
+  {/snippet}
+</PageHeader>
 
 {#if bucket}
   <div class="grid gap-4 sm:grid-cols-3">
-    <Card.Root>
-      <Card.Header>
-        <Card.Description>{i18n.t.buckets.objectCount}</Card.Description>
-        <Card.Title class="text-2xl">{bucket.objectCount ?? 0}</Card.Title>
-      </Card.Header>
-    </Card.Root>
-    <Card.Root>
-      <Card.Header>
-        <Card.Description>{i18n.t.buckets.totalSize}</Card.Description>
-        <Card.Title class="text-2xl">{formatSize(bucket.totalSize ?? 0, i18n.locale)}</Card.Title>
-      </Card.Header>
-    </Card.Root>
-    <Card.Root>
-      <Card.Header>
-        <Card.Description>{i18n.t.common.createdAt}</Card.Description>
-        <Card.Title>{formatDateTime(bucket.createdAt, i18n.locale)}</Card.Title>
-      </Card.Header>
-    </Card.Root>
+    <StatCard icon={FileIcon} label={i18n.t.buckets.objectCount} value={bucket.objectCount ?? 0} />
+    <StatCard icon={HardDriveIcon} label={i18n.t.buckets.totalSize} value={formatSize(bucket.totalSize ?? 0, i18n.locale)} />
+    <StatCard icon={CalendarIcon} label={i18n.t.common.createdAt} value={formatDateTime(bucket.createdAt, i18n.locale)} />
   </div>
 {/if}
 
-<h2 class="text-lg font-semibold">{i18n.t.objects.title}</h2>
-<form class="flex max-w-md gap-2" onsubmit={filter}>
-  <Input placeholder={i18n.t.objects.filter} aria-label={i18n.t.objects.filter} bind:value={prefix} />
-</form>
+<div class="flex flex-wrap items-center justify-between gap-2">
+  <h2 class="text-lg font-semibold">{i18n.t.objects.title}</h2>
+  <form class="relative w-full max-w-sm" onsubmit={filter}>
+    <SearchIcon class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+    <Input class="pl-8" placeholder={i18n.t.objects.filter} aria-label={i18n.t.objects.filter} bind:value={prefix} />
+  </form>
+</div>
 
 {#if objects === undefined}
   <p class="text-muted-foreground">{i18n.t.common.loading}</p>
 {:else if objects.length === 0}
-  <p class="text-muted-foreground">{i18n.t.objects.empty}</p>
+  <EmptyState icon={FileIcon} text={i18n.t.objects.empty} />
 {:else}
-  <Table.Root>
-    <Table.Header>
-      <Table.Row>
-        <Table.Head>{i18n.t.common.name}</Table.Head>
-        <Table.Head>{i18n.t.common.size}</Table.Head>
-        <Table.Head>{i18n.t.objects.contentType}</Table.Head>
-        <Table.Head>{i18n.t.common.status}</Table.Head>
-        <Table.Head>{i18n.t.common.updatedAt}</Table.Head>
-      </Table.Row>
-    </Table.Header>
-    <Table.Body>
-      {#each objects as object (object.id)}
-        <Table.Row>
-          <Table.Cell class="max-w-xs truncate">
-            <a
-              class="font-medium hover:underline"
-              href={`${resolve('/objects/[id]', { id: object.id ?? '' })}?bucket=${encodeURIComponent(name)}`}
-            >
-              {object.name || i18n.t.common.noName}
-            </a>
-          </Table.Cell>
-          <Table.Cell>{formatSize(object.size ?? 0, i18n.locale)}</Table.Cell>
-          <Table.Cell>{object.contentType}</Table.Cell>
-          <Table.Cell>
-            <Badge variant={object.status === 'ACTIVE' ? 'secondary' : 'outline'}>{statusLabel(object.status)}</Badge>
-          </Table.Cell>
-          <Table.Cell>{formatDateTime(object.updatedAt, i18n.locale)}</Table.Cell>
-        </Table.Row>
-      {/each}
-    </Table.Body>
-  </Table.Root>
+  <ObjectsTable {objects} href={objectHref} />
   {#if nextToken}
-    <Button variant="outline" class="self-start" disabled={loadingObjects} onclick={() => loadObjects(false)}>{i18n.t.common.loadMore}</Button>
+    <Button variant="outline" class="self-start" disabled={loadingObjects} onclick={() => loadObjects(false)}>
+      {i18n.t.common.loadMore}
+    </Button>
   {/if}
 {/if}
 

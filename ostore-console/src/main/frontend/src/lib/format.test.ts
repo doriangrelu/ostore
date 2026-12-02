@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatSize } from './format';
+import { formatSize, shortId } from './format';
 
 describe('formatSize', () => {
   it('shows bytes below one kibibyte', () => {
@@ -18,5 +18,16 @@ describe('formatSize', () => {
 
   it('stops at the largest unit', () => {
     expect(formatSize(2 * 1024 ** 5, 'en')).toBe('2,048 TiB');
+  });
+});
+
+describe('shortId', () => {
+  it('keeps the last eight characters: random in a UUID v7, unlike the leading timestamp', () => {
+    expect(shortId('01a23606-b76c-72f0-a9b5-f1f38ce173c6')).toBe('8ce173c6');
+    expect(shortId('01a23606-b77d-7aaa-8f00-0123456789ab')).toBe('456789ab');
+  });
+
+  it('shows a dash when there is no identifier', () => {
+    expect(shortId(undefined)).toBe('—');
   });
 });

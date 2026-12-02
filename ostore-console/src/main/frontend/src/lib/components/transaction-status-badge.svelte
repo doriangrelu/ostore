@@ -4,11 +4,11 @@
 
   let { status }: { status: string | undefined } = $props();
 
-  /** Une transaction ouverte attend une action : elle ressort ; une transaction close est en retrait. */
+  /** Ouverte : accent (une action est attendue) ; validée : vert ; abandonnée : en retrait ; expirée : rouge. */
   const VARIANTS: Record<string, BadgeVariant> = {
-    OPEN: 'default',
-    COMMITTED: 'secondary',
-    ROLLED_BACK: 'outline',
+    OPEN: 'info',
+    COMMITTED: 'success',
+    ROLLED_BACK: 'muted',
     EXPIRED: 'destructive',
   };
 </script>

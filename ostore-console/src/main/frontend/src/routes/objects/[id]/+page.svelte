@@ -5,7 +5,9 @@
   import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
   import CopyIcon from '@lucide/svelte/icons/copy';
   import DownloadIcon from '@lucide/svelte/icons/download';
+  import FileIcon from '@lucide/svelte/icons/file';
   import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
+  import TagIcon from '@lucide/svelte/icons/tag';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
@@ -15,12 +17,15 @@
   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
   import ContentDialog from '$lib/components/content-dialog.svelte';
   import CopyDialog from '$lib/components/copy-dialog.svelte';
-  import { Badge } from '$lib/components/ui/badge/index.js';
+  import EmptyState from '$lib/components/empty-state.svelte';
+  import ObjectStatusBadge from '$lib/components/object-status-badge.svelte';
+  import PageHeader from '$lib/components/page-header.svelte';
+  import TableCard from '$lib/components/table-card.svelte';
   import { Button } from '$lib/components/ui/button/index.js';
   import * as Card from '$lib/components/ui/card/index.js';
   import * as Table from '$lib/components/ui/table/index.js';
   import { formatDateTime, formatSize } from '$lib/format';
-  import { i18n, statusLabel } from '$lib/i18n/i18n.svelte';
+  import { i18n } from '$lib/i18n/i18n.svelte';
 
   const id = $derived(page.params.id ?? '');
   // L'objet ne connaît pas son bucket : la liste d'où l'on vient le passe dans l'adresse, pour y revenir.
@@ -28,7 +33,7 @@
   // Venue d'une transaction : on lit la version en attente de cette transaction, en lecture seule (son contenu ne se
   // lit qu'avec l'en-tête de transaction, qu'un lien de téléchargement ne peut pas envoyer).
   const transactionId = $derived(page.url.searchParams.get('transaction') ?? undefined);
-  const back = $derived.by(() => {
+  const backHref = $derived.by(() => {
     if (transactionId) {
       return resolve('/transactions/[id]', { id: transactionId });
     }
@@ -82,7 +87,7 @@
       notifyProblem(result.error, result.response);
     } else if (result) {
       toast.success(i18n.t.objects.deleted);
-      await goto(back);
+      await goto(backHref);
     }
   }
 
@@ -99,13 +104,17 @@
   });
 </script>
 
-<div class="flex flex-wrap items-center gap-2">
-  <Button variant="ghost" size="icon" href={back} aria-label={i18n.t.common.back}>
-    <ArrowLeftIcon />
-  </Button>
-  <h1 class="text-2xl font-semibold break-all">{object?.name || i18n.t.common.noName}</h1>
-  {#if object && !readOnly}
-    <div class="ml-auto flex flex-wrap gap-2">
+<PageHeader icon={FileIcon} title={object?.name || i18n.t.common.noName} description={i18n.t.objects.details}>
+  {#snippet back()}
+    <Button variant="ghost" size="icon" href={backHref} aria-label={i18n.t.common.back}>
+      <ArrowLeftIcon />
+    </Button>
+  {/snippet}
+  {#snippet badge()}
+    {#if object}<ObjectStatusBadge status={object.status} />{/if}
+  {/snippet}
+  {#snippet actions()}
+    {#if object && !readOnly}
       <!-- Pièce jointe : le navigateur enregistre le fichier, la console ne l'affiche pas (ADR-0017 §4). -->
       <Button variant="outline" href={contentUrl(id)} download={object.name || id}>
         <DownloadIcon />{i18n.t.objects.download}
@@ -115,39 +124,41 @@
       <Button variant="destructive" onclick={() => (confirmDelete = true)}>
         <Trash2Icon />{i18n.t.common.delete}
       </Button>
-    </div>
-  {/if}
-</div>
+    {/if}
+  {/snippet}
+</PageHeader>
 
 {#if !object}
   <p class="text-muted-foreground">{i18n.t.common.loading}</p>
 {:else}
   {#if readOnly}
-    <p class="text-muted-foreground">{i18n.t.objects.pendingVersion}</p>
+    <p class="border-warning/30 bg-warning/10 text-warning rounded-lg border px-3 py-2 text-sm">
+      {i18n.t.objects.pendingVersion}
+    </p>
   {/if}
-  <Card.Root>
+  <Card.Root class="shadow-sm">
     <Card.Header>
       <Card.Title>{i18n.t.objects.details}</Card.Title>
     </Card.Header>
     <Card.Content>
       <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
         <dt class="text-muted-foreground">{i18n.t.objects.identifier}</dt>
-        <dd class="font-mono break-all">{object.id}</dd>
+        <dd class="font-mono text-sm break-all">{object.id}</dd>
         <dt class="text-muted-foreground">{i18n.t.common.status}</dt>
-        <dd><Badge variant={object.status === 'ACTIVE' ? 'secondary' : 'outline'}>{statusLabel(object.status)}</Badge></dd>
+        <dd><ObjectStatusBadge status={object.status} /></dd>
         <dt class="text-muted-foreground">{i18n.t.common.size}</dt>
         <dd>{formatSize(object.size ?? 0, i18n.locale)}</dd>
         <dt class="text-muted-foreground">{i18n.t.objects.contentType}</dt>
         <dd>{object.contentType}</dd>
         <dt class="text-muted-foreground">{i18n.t.objects.etag}</dt>
-        <dd class="font-mono break-all">{object.etag}</dd>
+        <dd class="font-mono text-sm break-all">{object.etag}</dd>
         <dt class="text-muted-foreground">{i18n.t.common.createdAt}</dt>
         <dd>{formatDateTime(object.createdAt, i18n.locale)}</dd>
         <dt class="text-muted-foreground">{i18n.t.common.updatedAt}</dt>
         <dd>{formatDateTime(object.updatedAt, i18n.locale)}</dd>
         {#if object.transactionId}
           <dt class="text-muted-foreground">{i18n.t.objects.transaction}</dt>
-          <dd class="font-mono break-all">{object.transactionId}</dd>
+          <dd class="font-mono text-sm break-all">{object.transactionId}</dd>
         {/if}
       </dl>
     </Card.Content>
@@ -155,18 +166,20 @@
 
   <h2 class="text-lg font-semibold">{i18n.t.objects.metadata}</h2>
   {#if Object.keys(object.metadata ?? {}).length === 0}
-    <p class="text-muted-foreground">{i18n.t.objects.noMetadata}</p>
+    <EmptyState icon={TagIcon} text={i18n.t.objects.noMetadata} />
   {:else}
-    <Table.Root>
-      <Table.Body>
-        {#each Object.entries(object.metadata ?? {}) as [key, value] (key)}
-          <Table.Row>
-            <Table.Cell class="font-mono">{key}</Table.Cell>
-            <Table.Cell class="break-all">{value}</Table.Cell>
-          </Table.Row>
-        {/each}
-      </Table.Body>
-    </Table.Root>
+    <TableCard>
+      <Table.Root>
+        <Table.Body>
+          {#each Object.entries(object.metadata ?? {}) as [key, value] (key)}
+            <Table.Row>
+              <Table.Cell class="text-primary w-0 font-mono text-sm whitespace-nowrap">{key}</Table.Cell>
+              <Table.Cell class="break-all">{value}</Table.Cell>
+            </Table.Row>
+          {/each}
+        </Table.Body>
+      </Table.Root>
+    </TableCard>
   {/if}
 
   <ContentDialog

@@ -28,3 +28,11 @@ export function formatDateTime(iso: string | undefined, locale: Locale): string 
   }
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(iso));
 }
+
+/**
+ * Forme courte d'un identifiant pour les tableaux : ses huit derniers caractères. Un UUID v7 commence par l'horodatage,
+ * commun aux ressources créées dans la même minute ; sa fin est aléatoire. L'identifiant complet reste au survol.
+ */
+export function shortId(id: string | undefined): string {
+  return id ? id.slice(-8) : '—';
+}

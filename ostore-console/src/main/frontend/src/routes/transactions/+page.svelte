@@ -1,8 +1,13 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
   import { onMount } from 'svelte';
   import { type TransactionStatus, type TransactionSummary, api } from '$lib/api/client';
   import { attempt, notifyProblem } from '$lib/api/problem';
+  import EmptyState from '$lib/components/empty-state.svelte';
+  import PageHeader from '$lib/components/page-header.svelte';
+  import ResourceId from '$lib/components/resource-id.svelte';
+  import TableCard from '$lib/components/table-card.svelte';
   import TransactionStatusBadge from '$lib/components/transaction-status-badge.svelte';
   import { Button } from '$lib/components/ui/button/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
@@ -74,9 +79,9 @@
   onMount(() => load(true));
 </script>
 
-<h1 class="text-2xl font-semibold">{i18n.t.transactions.title}</h1>
+<PageHeader icon={ArrowLeftRightIcon} title={i18n.t.transactions.title} description={i18n.t.transactions.subtitle} />
 
-<form class="flex flex-wrap items-end gap-2" onsubmit={filter}>
+<form class="bg-card flex flex-wrap items-end gap-3 rounded-xl border p-3 shadow-sm" onsubmit={filter}>
   <div class="grid gap-1">
     <Label for="filter-status">{i18n.t.transactions.statusFilter}</Label>
     <Select.Root type="single" bind:value={status}>
@@ -120,37 +125,41 @@
 {#if transactions === undefined}
   <p class="text-muted-foreground">{i18n.t.common.loading}</p>
 {:else if transactions.length === 0}
-  <p class="text-muted-foreground">{i18n.t.transactions.empty}</p>
+  <EmptyState icon={ArrowLeftRightIcon} text={i18n.t.transactions.empty} />
 {:else}
-  <Table.Root>
-    <Table.Header>
-      <Table.Row>
-        <Table.Head>{i18n.t.transactions.reference}</Table.Head>
-        <Table.Head>{i18n.t.common.status}</Table.Head>
-        <Table.Head>{i18n.t.common.createdAt}</Table.Head>
-        <Table.Head>{i18n.t.transactions.expiresAt}</Table.Head>
-        <Table.Head>{i18n.t.transactions.closedAt}</Table.Head>
-      </Table.Row>
-    </Table.Header>
-    <Table.Body>
-      {#each transactions as transaction (transaction.id)}
+  <TableCard>
+    <Table.Root>
+      <Table.Header>
         <Table.Row>
-          <Table.Cell class="max-w-xs truncate">
-            <a
-              class="font-medium hover:underline"
-              href={resolve('/transactions/[id]', { id: transaction.id ?? '' })}
-            >
-              {transaction.reference || i18n.t.transactions.noReference}
-            </a>
-          </Table.Cell>
-          <Table.Cell><TransactionStatusBadge status={transaction.status} /></Table.Cell>
-          <Table.Cell>{formatDateTime(transaction.createdAt, i18n.locale)}</Table.Cell>
-          <Table.Cell>{formatDateTime(transaction.expiresAt, i18n.locale)}</Table.Cell>
-          <Table.Cell>{formatDateTime(transaction.closedAt, i18n.locale)}</Table.Cell>
+          <Table.Head>{i18n.t.transactions.reference}</Table.Head>
+          <Table.Head>{i18n.t.common.id}</Table.Head>
+          <Table.Head>{i18n.t.common.status}</Table.Head>
+          <Table.Head>{i18n.t.common.createdAt}</Table.Head>
+          <Table.Head>{i18n.t.transactions.expiresAt}</Table.Head>
+          <Table.Head>{i18n.t.transactions.closedAt}</Table.Head>
         </Table.Row>
-      {/each}
-    </Table.Body>
-  </Table.Root>
+      </Table.Header>
+      <Table.Body>
+        {#each transactions as transaction (transaction.id)}
+          <Table.Row>
+            <Table.Cell class="max-w-xs truncate">
+              <a
+                class="text-primary font-medium hover:underline"
+                href={resolve('/transactions/[id]', { id: transaction.id ?? '' })}
+              >
+                {transaction.reference || i18n.t.transactions.noReference}
+              </a>
+            </Table.Cell>
+            <Table.Cell><ResourceId id={transaction.id} /></Table.Cell>
+            <Table.Cell><TransactionStatusBadge status={transaction.status} /></Table.Cell>
+            <Table.Cell>{formatDateTime(transaction.createdAt, i18n.locale)}</Table.Cell>
+            <Table.Cell>{formatDateTime(transaction.expiresAt, i18n.locale)}</Table.Cell>
+            <Table.Cell>{formatDateTime(transaction.closedAt, i18n.locale)}</Table.Cell>
+          </Table.Row>
+        {/each}
+      </Table.Body>
+    </Table.Root>
+  </TableCard>
   {#if nextToken}
     <Button variant="outline" class="self-start" disabled={loading} onclick={() => load(false)}>
       {i18n.t.common.loadMore}

@@ -1,7 +1,8 @@
 <script lang="ts">
+  import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
+  import PageHeader from '$lib/components/page-header.svelte';
   import { i18n } from '$lib/i18n/i18n.svelte';
 </script>
 
 <!-- Tableau de bord : indicateurs ajoutés en T4.7. -->
-<h1 class="text-2xl font-semibold">{i18n.t.dashboard.title}</h1>
-<p class="text-muted-foreground">{i18n.t.dashboard.intro}</p>
+<PageHeader icon={LayoutDashboardIcon} title={i18n.t.dashboard.title} description={i18n.t.dashboard.intro} />

@@ -37,6 +37,10 @@ const en = {
     actions: 'Actions',
     noName: '(no name)',
     back: 'Back',
+    id: 'ID',
+    copyId: 'Copy the full identifier',
+    idCopied: 'Identifier copied',
+    copyFailed: 'The clipboard is not available.',
   },
   dashboard: {
     title: 'Dashboard',
@@ -44,6 +48,7 @@ const en = {
   },
   buckets: {
     title: 'Buckets',
+    subtitle: 'Containers of objects, each on a storage driver.',
     empty: 'No bucket yet.',
     create: 'New bucket',
     createTitle: 'Create a bucket',
@@ -90,6 +95,7 @@ const en = {
   },
   transactions: {
     title: 'Transactions',
+    subtitle: 'Groups of writes committed or rolled back together.',
     empty: 'No transaction.',
     reference: 'Reference',
     referenceFilter: 'Filter by reference',
@@ -163,6 +169,10 @@ const fr: Messages = {
     actions: 'Actions',
     noName: '(sans nom)',
     back: 'Retour',
+    id: 'ID',
+    copyId: "Copier l'identifiant complet",
+    idCopied: 'Identifiant copié',
+    copyFailed: "Le presse-papiers n'est pas disponible.",
   },
   dashboard: {
     title: 'Tableau de bord',
@@ -170,6 +180,7 @@ const fr: Messages = {
   },
   buckets: {
     title: 'Buckets',
+    subtitle: "Conteneurs d'objets, chacun sur un driver de stockage.",
     empty: 'Aucun bucket pour le moment.',
     create: 'Nouveau bucket',
     createTitle: 'Créer un bucket',
@@ -217,6 +228,7 @@ const fr: Messages = {
   },
   transactions: {
     title: 'Transactions',
+    subtitle: "Groupes d'écritures validées ou abandonnées ensemble.",
     empty: 'Aucune transaction.',
     reference: 'Référence',
     referenceFilter: 'Filtrer par référence',

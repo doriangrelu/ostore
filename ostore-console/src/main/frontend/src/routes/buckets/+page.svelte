@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import DatabaseIcon from '@lucide/svelte/icons/database';
   import PlusIcon from '@lucide/svelte/icons/plus';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { onMount } from 'svelte';
@@ -7,6 +8,10 @@
   import { type Bucket, api } from '$lib/api/client';
   import { attempt, notifyProblem } from '$lib/api/problem';
   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
+  import EmptyState from '$lib/components/empty-state.svelte';
+  import PageHeader from '$lib/components/page-header.svelte';
+  import ResourceId from '$lib/components/resource-id.svelte';
+  import TableCard from '$lib/components/table-card.svelte';
   import { Button } from '$lib/components/ui/button/index.js';
   import * as Dialog from '$lib/components/ui/dialog/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
@@ -71,48 +76,53 @@
   onMount(load);
 </script>
 
-<div class="flex items-center justify-between gap-2">
-  <h1 class="text-2xl font-semibold">{i18n.t.buckets.title}</h1>
-  <Button onclick={() => (creating = true)}><PlusIcon />{i18n.t.buckets.create}</Button>
-</div>
+<PageHeader icon={DatabaseIcon} title={i18n.t.buckets.title} description={i18n.t.buckets.subtitle}>
+  {#snippet actions()}
+    <Button onclick={() => (creating = true)}><PlusIcon />{i18n.t.buckets.create}</Button>
+  {/snippet}
+</PageHeader>
 
 {#if buckets === undefined}
   <p class="text-muted-foreground">{i18n.t.common.loading}</p>
 {:else if buckets.length === 0}
-  <p class="text-muted-foreground">{i18n.t.buckets.empty}</p>
+  <EmptyState icon={DatabaseIcon} text={i18n.t.buckets.empty} />
 {:else}
-  <Table.Root>
-    <Table.Header>
-      <Table.Row>
-        <Table.Head>{i18n.t.common.name}</Table.Head>
-        <Table.Head>{i18n.t.common.createdAt}</Table.Head>
-        <Table.Head class="w-0 text-right">{i18n.t.common.actions}</Table.Head>
-      </Table.Row>
-    </Table.Header>
-    <Table.Body>
-      {#each buckets as bucket (bucket.id)}
+  <TableCard>
+    <Table.Root>
+      <Table.Header>
         <Table.Row>
-          <Table.Cell>
-            <a class="font-medium hover:underline" href={resolve('/buckets/[name]', { name: bucket.name ?? '' })}>
-              {bucket.name}
-            </a>
-          </Table.Cell>
-          <Table.Cell>{formatDateTime(bucket.createdAt, i18n.locale)}</Table.Cell>
-          <Table.Cell class="text-right">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={i18n.t.common.delete}
-              title={i18n.t.common.delete}
-              onclick={() => askDelete(bucket.name ?? '')}
-            >
-              <Trash2Icon />
-            </Button>
-          </Table.Cell>
+          <Table.Head>{i18n.t.common.name}</Table.Head>
+          <Table.Head>{i18n.t.common.id}</Table.Head>
+          <Table.Head>{i18n.t.common.createdAt}</Table.Head>
+          <Table.Head class="w-0 text-right">{i18n.t.common.actions}</Table.Head>
         </Table.Row>
-      {/each}
-    </Table.Body>
-  </Table.Root>
+      </Table.Header>
+      <Table.Body>
+        {#each buckets as bucket (bucket.id)}
+          <Table.Row>
+            <Table.Cell>
+              <a class="text-primary font-medium hover:underline" href={resolve('/buckets/[name]', { name: bucket.name ?? '' })}>
+                {bucket.name}
+              </a>
+            </Table.Cell>
+            <Table.Cell><ResourceId id={bucket.id} /></Table.Cell>
+            <Table.Cell>{formatDateTime(bucket.createdAt, i18n.locale)}</Table.Cell>
+            <Table.Cell class="text-right">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={i18n.t.common.delete}
+                title={i18n.t.common.delete}
+                onclick={() => askDelete(bucket.name ?? '')}
+              >
+                <Trash2Icon />
+              </Button>
+            </Table.Cell>
+          </Table.Row>
+        {/each}
+      </Table.Body>
+    </Table.Root>
+  </TableCard>
 {/if}
 
 <Dialog.Root bind:open={creating}>

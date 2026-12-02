@@ -11,6 +11,11 @@
 				outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
 				ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
 				link: "text-primary underline-offset-4 hover:underline",
+				// Ajouts OStore : statuts des objets et des transactions.
+				success: "bg-success/15 text-success border-success/25",
+				warning: "bg-warning/15 text-warning border-warning/30",
+				info: "bg-primary/10 text-primary border-primary/25",
+				muted: "bg-muted text-muted-foreground border-border",
 			},
 		},
 		defaultVariants: {
