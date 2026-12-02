@@ -87,7 +87,7 @@ du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 | T4.9 | Driver des buckets : `driver` et `driverType` dans `BucketResponse`, `GET /api/v1/drivers`, choix du driver à la création ; affichage dans la liste, le détail et le tableau de bord (volume par driver) | ✅ | TI buckets (drivers listés, driver par défaut ou choisi, driver inconnu) ; vérification manuelle |
 | T4.10 | Drivers décrits (ADR-0019 §1) : `description`, propriétés non secrètes et réglages de bucket dans la SPI ; `GET /api/v1/drivers` enrichi, `GET /api/v1/drivers/{id}`, `GET /api/v1/layouts` ; page Drivers de la console | ✅ | TI drivers (aucun secret exposé) ; vérification manuelle |
 | T4.11 | Réglages de stockage du bucket (ADR-0019 §2) : stratégie et emplacement relatif, à la création et modifiables (`NEW_BLOBS_ONLY`), révision de stockage ; onglet Stockage de la console | ⬜ | TI : chemin des nouveaux blobs, emplacement hors racine refusé, existant inchangé |
-| T4.12 | Migration `FULL` des blobs (ADR-0019 §3) : file, tâche de fond sûre en cluster, suivi de progression | ⬜ | TI : déplacement, remplacement concurrent, objet en attente, reprise après échec, S3 |
+| T4.12 | Migration `FULL` des blobs (ADR-0019 §3) : révision de stockage de chaque objet (`OST_OBJECT.STORAGE_REVISION`), file, tâche de fond sûre en cluster, suivi de progression | ⬜ | TI : déplacement, remplacement concurrent, objet en attente, reprise après échec, S3 |
 | T4.13 | Migration `ON_ACCESS` (ADR-0019 §3) : mise en file à la lecture ; progression dans la console | ⬜ | TI : lecture inchangée, objet déplacé après lecture, jamais lu = en place |
 
 ## M5 — Sécurité · M6 — Multipart · M7 — Exploitation · M8 — Release

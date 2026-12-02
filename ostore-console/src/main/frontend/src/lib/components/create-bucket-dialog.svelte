@@ -1,8 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { type Driver, api } from '$lib/api/client';
+  import { type Driver, type Layout, api } from '$lib/api/client';
   import { attempt, notifyProblem } from '$lib/api/problem';
+  import StorageFields from '$lib/components/storage-fields.svelte';
   import { Button } from '$lib/components/ui/button/index.js';
   import * as Dialog from '$lib/components/ui/dialog/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
@@ -16,6 +17,10 @@
   let name = $state('');
   let driver = $state('');
   let drivers = $state<Driver[]>([]);
+  let layouts = $state<Layout[]>([]);
+  let layout = $state('');
+  let location = $state('');
+  let locationValid = $state(true);
   let busy = $state(false);
 
   function label(candidate: Driver): string {
@@ -25,8 +30,17 @@
 
   const selected = $derived(drivers.find((candidate) => candidate.id === driver));
 
-  async function loadDrivers(): Promise<void> {
-    const result = await attempt(() => api.GET('/api/v1/drivers'));
+  /** Drivers configurés et stratégies de chemins disponibles. */
+  async function loadChoices(): Promise<void> {
+    const [result, available] = await Promise.all([
+      attempt(() => api.GET('/api/v1/drivers')),
+      attempt(() => api.GET('/api/v1/layouts')),
+    ]);
+    if (available?.data) {
+      layouts = available.data.layouts ?? [];
+    } else if (available) {
+      notifyProblem(available.error, available.response);
+    }
     if (result?.data) {
       drivers = result.data.drivers ?? [];
       // Le driver par défaut n'est présélectionné que si aucun n'a été choisi pendant le chargement.
@@ -44,7 +58,8 @@
 
     busy = true;
     try {
-      const body = { name: bucket, driver: driver || undefined };
+      const storage = { layout: layout || undefined, location: location.trim() || undefined };
+      const body = { name: bucket, driver: driver || undefined, storage };
       const result = await attempt(() => api.POST('/api/v1/buckets', { body }));
       if (!result) {
         return;
@@ -68,7 +83,9 @@
       untrack(() => {
         name = '';
         driver = '';
-        loadDrivers();
+        layout = '';
+        location = '';
+        loadChoices();
       });
     }
   });
@@ -97,9 +114,10 @@
         </Select.Root>
         <p class="text-muted-foreground text-sm">{i18n.t.buckets.driverHint}</p>
       </div>
+      <StorageFields bind:layout bind:location bind:valid={locationValid} {layouts} driverLayout={selected?.defaultLayout} />
       <Dialog.Footer>
         <Button variant="outline" onclick={() => (open = false)} disabled={busy}>{i18n.t.common.cancel}</Button>
-        <Button type="submit" disabled={busy}>{i18n.t.common.create}</Button>
+        <Button type="submit" disabled={busy || !locationValid}>{i18n.t.common.create}</Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>
