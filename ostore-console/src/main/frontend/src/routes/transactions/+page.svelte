@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
-  import { onMount } from 'svelte';
   import { type TransactionStatus, type TransactionSummary, api } from '$lib/api/client';
   import { attempt, notifyProblem } from '$lib/api/problem';
   import EmptyState from '$lib/components/empty-state.svelte';
@@ -63,6 +64,11 @@
 
   function filter(event: SubmitEvent): void {
     event.preventDefault();
+    apply();
+  }
+
+  /** Applique les filtres saisis et recharge la première page. */
+  function apply(): void {
     if (expiry && !status) {
       // Une échéance n'a de sens que pour une transaction ouverte ; l'API filtre la date quel que soit le statut.
       status = 'OPEN';
@@ -76,7 +82,25 @@
     load(true);
   }
 
-  onMount(() => load(true));
+  /**
+   * Filtres de départ lus dans l'adresse (lien « voir tout » du tableau de bord) : ?status=OPEN&expiresWithin=60.
+   * Une valeur inconnue est ignorée.
+   */
+  function filtersFromUrl(): void {
+    const params = page.url.searchParams;
+    const fromUrl = params.get('status') ?? '';
+    const windowParam = params.get('expiresWithin') ?? '';
+    status = STATUSES.includes(fromUrl as TransactionStatus) ? fromUrl : '';
+    expiry = EXPIRY_WINDOWS.some((minutes) => String(minutes) === windowParam) ? windowParam : '';
+    reference = params.get('reference') ?? '';
+  }
+
+  // À l'arrivée sur la page, et à chaque navigation vers elle (lien du menu ou du tableau de bord), les filtres
+  // reprennent ceux de l'adresse.
+  afterNavigate(() => {
+    filtersFromUrl();
+    apply();
+  });
 </script>
 
 <PageHeader icon={ArrowLeftRightIcon} title={i18n.t.transactions.title} description={i18n.t.transactions.subtitle} />

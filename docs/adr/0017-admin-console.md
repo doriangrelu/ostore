@@ -3,7 +3,8 @@
 - Statut : **Accepté** (validé par l'utilisateur le 2026-11-30, tâche T4.1). Historique : choix du 2026-09-30
   (console avant la sécurité, consultation et actions) ; 2026-10-12 : composants façon shadcn, pas de PrimeVue ;
   2026-11-30 : **Svelte** à la place de Vue 3, statistiques de bucket à la demande, filtre `expiresBefore`, pas
-  d'aperçu des contenus ; 2026-12-01 : dérogation de licence pour les outils de build, étendue à la MPL-2.0 (T4.5).
+  d'aperçu des contenus ; 2026-12-01 : dérogation de licence pour les outils de build, étendue à la MPL-2.0 (T4.5) ; 2026-12-02 : contenu
+  du tableau de bord (T4.7).
 
 ## Contexte
 Les exploitants veulent consulter et administrer les buckets, les objets et les transactions sans écrire
@@ -51,12 +52,16 @@ d'appels HTTP. OStore n'expose qu'une API JSON (ADR-0014) et n'est pas authentif
 
 | Écran | Contenu |
 |---|---|
-| Tableau de bord | Nombre de buckets, transactions ouvertes, transactions proches de l'échéance |
+| Tableau de bord | Nombre de buckets, transactions ouvertes, transactions proches de l'échéance (fenêtre de 15 min, 1 h ou 24 h) avec les 10 plus proches ; volume par bucket ; actualisation toutes les 30 s |
 | Buckets | Liste, création, suppression ; volume et nombre d'objets sur le détail |
 | Objets d'un bucket | Liste paginée filtrable par nom, détail (métadonnées, statut), téléchargement, dépôt, remplacement, copie, suppression |
 | Transactions | Liste paginée filtrable par statut, par référence et par échéance ; détail avec ses objets ; commit, rollback, prolongation |
 
 - Toute action irréversible (suppression, commit, rollback) passe par une confirmation.
+- Tableau de bord, sans comptage dans l'API (§5) : chaque indicateur lit une page de 1 000 au plus et affiche
+  « 1 000+ » au-delà ; le volume par bucket appelle le détail de chacun des 50 premiers buckets (quatre appels à la
+  fois), au chargement et sur le bouton Actualiser seulement ; l'actualisation automatique ne relit que les
+  indicateurs, et seulement quand la page est visible.
 - **Pas d'aperçu des contenus** : le contenu d'un objet est toujours servi en pièce jointe, avec une CSP
   `sandbox` (ADR-0015 §3) ; la console propose de le télécharger.
 
