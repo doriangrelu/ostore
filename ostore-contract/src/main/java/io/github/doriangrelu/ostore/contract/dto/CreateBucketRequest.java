@@ -18,6 +18,7 @@ package io.github.doriangrelu.ostore.contract.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Demande de création d'un bucket.
@@ -26,6 +27,7 @@ import jakarta.validation.constraints.Size;
  * appliquées par le serveur (erreur {@code INVALID_BUCKET_NAME}).
  *
  * @param name nom du bucket
+ * @param driver instance de driver qui stockera ses objets ; {@code null} ou vide = driver par défaut
  */
 @Schema(description = "Bucket creation request")
 public record CreateBucketRequest(
@@ -36,4 +38,14 @@ public record CreateBucketRequest(
                 maxLength = 63)
         @NotBlank
         @Size(min = 3, max = 63)
-        String name) {}
+        String name,
+
+        @Schema(description = "Storage driver instance (see GET /api/v1/drivers), default driver when absent or blank")
+        @Nullable
+        String driver) {
+
+    /** Bucket sur le driver par défaut. */
+    public CreateBucketRequest(String name) {
+        this(name, null);
+    }
+}

@@ -24,6 +24,9 @@ public final class ApiPaths {
     /** Collection des buckets. */
     public static final String BUCKETS = API_V1 + "/buckets";
 
+    /** Instances de drivers de stockage configurées. */
+    public static final String DRIVERS = API_V1 + "/drivers";
+
     /** Objets d'un bucket : dépôt et liste ({@code {bucket}} = nom du bucket). */
     public static final String BUCKET_OBJECTS = BUCKETS + "/{bucket}/objects";
 

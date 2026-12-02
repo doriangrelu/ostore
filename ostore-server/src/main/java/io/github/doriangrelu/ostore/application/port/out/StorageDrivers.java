@@ -18,6 +18,8 @@ package io.github.doriangrelu.ostore.application.port.out;
 import io.github.doriangrelu.ostore.domain.exception.StorageDriverNotFoundException;
 import io.github.doriangrelu.ostore.driver.spi.StorageDriver;
 import io.github.doriangrelu.ostore.driver.spi.layout.BlobPathLayout;
+import java.util.List;
+import java.util.Optional;
 
 /** Instances de drivers configurées, avec leur stratégie de chemins. */
 public interface StorageDrivers {
@@ -35,4 +37,10 @@ public interface StorageDrivers {
      * @throws StorageDriverNotFoundException si l'instance n'est pas configurée
      */
     BlobPathLayout layout(String driverId);
+
+    /** Instances configurées, triées par identifiant. */
+    List<DriverInstance> instances();
+
+    /** Type d'une instance, vide si elle n'est pas configurée. */
+    Optional<String> typeOf(String driverId);
 }

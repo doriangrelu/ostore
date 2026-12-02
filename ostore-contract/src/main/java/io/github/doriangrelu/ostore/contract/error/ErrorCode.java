@@ -35,6 +35,8 @@ public enum ErrorCode {
     INVALID_CONTINUATION_TOKEN(400),
     /** Le nombre d'octets reçus diffère du {@code Content-Length} annoncé ; rien n'est enregistré. */
     CONTENT_LENGTH_MISMATCH(400),
+    /** Le driver demandé pour un nouveau bucket n'est pas configuré (voir {@code GET /api/v1/drivers}). */
+    UNKNOWN_STORAGE_DRIVER(400),
     BUCKET_NOT_FOUND(404),
     OBJECT_NOT_FOUND(404),
     TRANSACTION_NOT_FOUND(404),

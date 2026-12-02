@@ -18,14 +18,17 @@ package io.github.doriangrelu.ostore.application.service;
 import io.github.doriangrelu.ostore.application.port.in.BucketUseCases;
 import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
+import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
 import io.github.doriangrelu.ostore.application.result.BucketDetails;
 import io.github.doriangrelu.ostore.domain.exception.BucketAlreadyExistsException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotEmptyException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
+import io.github.doriangrelu.ostore.domain.exception.UnknownStorageDriverException;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import java.time.Clock;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Implémentation des cas d'usage des buckets.
@@ -41,27 +44,39 @@ public final class BucketService implements BucketUseCases {
     private final BucketRepository buckets;
     private final ObjectRepository objects;
     private final Clock clock;
+    private final StorageDrivers drivers;
     private final String defaultDriverId;
 
     /**
      * @param buckets stockage des métadonnées de buckets
      * @param objects stockage des métadonnées d'objets (contrôle « bucket vide »)
      * @param clock horloge (injectée pour rester testable)
-     * @param defaultDriverId instance de driver attribuée aux nouveaux buckets
+     * @param drivers instances de drivers configurées (contrôle du driver demandé)
+     * @param defaultDriverId instance de driver attribuée aux buckets créés sans driver
      */
-    public BucketService(BucketRepository buckets, ObjectRepository objects, Clock clock, String defaultDriverId) {
+    public BucketService(
+            BucketRepository buckets,
+            ObjectRepository objects,
+            Clock clock,
+            StorageDrivers drivers,
+            String defaultDriverId) {
         this.buckets = buckets;
         this.objects = objects;
         this.clock = clock;
+        this.drivers = drivers;
         this.defaultDriverId = defaultDriverId;
     }
 
     @Override
-    public Bucket create(BucketName name) {
+    public Bucket create(BucketName name, @Nullable String driverId) {
+        var driver = driverId == null || driverId.isBlank() ? defaultDriverId : driverId;
+        if (drivers.typeOf(driver).isEmpty()) {
+            throw new UnknownStorageDriverException(driver);
+        }
         if (buckets.findByName(name).isPresent()) {
             throw new BucketAlreadyExistsException(name);
         }
-        return buckets.insert(Bucket.create(name, defaultDriverId, clock.instant()));
+        return buckets.insert(Bucket.create(name, driver, clock.instant()));
     }
 
     @Override

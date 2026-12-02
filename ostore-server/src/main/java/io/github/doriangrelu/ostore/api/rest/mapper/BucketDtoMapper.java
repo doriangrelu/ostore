@@ -20,29 +20,44 @@ import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 
 /** Conversion des buckets du domaine en DTO du contrat. */
 public final class BucketDtoMapper {
 
     private BucketDtoMapper() {}
 
-    /** Bucket sans usage (création, liste) : nombre et volume ne sont calculés que sur le détail. */
-    public static BucketResponse toResponse(Bucket bucket) {
-        return new BucketResponse(bucket.id(), bucket.name().value(), bucket.createdAt(), null, null);
+    /**
+     * Bucket sans usage (création, liste) : nombre et volume ne sont calculés que sur le détail.
+     *
+     * @param typeOf type d'une instance de driver, vide si elle n'est plus configurée
+     */
+    public static BucketResponse toResponse(Bucket bucket, Function<String, Optional<String>> typeOf) {
+        return new BucketResponse(
+                bucket.id(),
+                bucket.name().value(),
+                bucket.driverId(),
+                typeOf.apply(bucket.driverId()).orElse(null),
+                bucket.createdAt(),
+                null,
+                null);
     }
 
-    public static BucketResponse toResponse(BucketDetails details) {
+    public static BucketResponse toResponse(BucketDetails details, Function<String, Optional<String>> typeOf) {
         var bucket = details.bucket();
         return new BucketResponse(
                 bucket.id(),
                 bucket.name().value(),
+                bucket.driverId(),
+                typeOf.apply(bucket.driverId()).orElse(null),
                 bucket.createdAt(),
                 details.usage().objectCount(),
                 details.usage().totalSize());
     }
 
-    public static BucketListResponse toListResponse(List<Bucket> buckets) {
+    public static BucketListResponse toListResponse(List<Bucket> buckets, Function<String, Optional<String>> typeOf) {
         return new BucketListResponse(
-                buckets.stream().map(BucketDtoMapper::toResponse).toList());
+                buckets.stream().map(bucket -> toResponse(bucket, typeOf)).toList());
     }
 }

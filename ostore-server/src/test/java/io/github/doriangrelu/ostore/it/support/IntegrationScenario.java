@@ -54,6 +54,12 @@ public interface IntegrationScenario {
      */
     UncommittedStaging stageWithoutCommitting(UUID objectId, UUID transactionId, byte[] content);
 
+    /**
+     * Bucket enregistré directement en base sur ce driver, sans contrôle : simule un driver retiré de la
+     * configuration après la création de ses buckets.
+     */
+    void insertBucket(String name, String driverId);
+
     /** Nom de bucket unique : isole les scénarios sans nettoyer la base. */
     default String uniqueBucketName() {
         return "it-" + UUID.randomUUID().toString().substring(0, 18);

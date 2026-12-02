@@ -13,6 +13,9 @@
   }, {
     "name" : "Transactions",
     "description" : "Pending writes, committed or discarded as a whole"
+  }, {
+    "name" : "Drivers",
+    "description" : "Configured storage driver instances"
   } ],
   "paths" : {
     "/api/v1/objects/{id}/content" : {
@@ -1213,6 +1216,35 @@
         }
       }
     },
+    "/api/v1/drivers" : {
+      "get" : {
+        "tags" : [ "Drivers" ],
+        "summary" : "List the configured storage driver instances",
+        "operationId" : "list_3",
+        "responses" : {
+          "200" : {
+            "description" : "Driver instances, sorted by identifier",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverListResponse"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/buckets/{name}" : {
       "get" : {
         "tags" : [ "Buckets" ],
@@ -1447,6 +1479,10 @@
             "example" : "invoices-2026",
             "maxLength" : 63,
             "minLength" : 3
+          },
+          "driver" : {
+            "type" : "string",
+            "description" : "Storage driver instance (see GET /api/v1/drivers), default driver when absent or blank"
           }
         },
         "required" : [ "name" ]
@@ -1464,6 +1500,16 @@
             "type" : "string",
             "description" : "Bucket name (unique key)",
             "example" : "invoices-2026"
+          },
+          "driver" : {
+            "type" : "string",
+            "description" : "Storage driver instance of the bucket objects",
+            "example" : "local"
+          },
+          "driverType" : {
+            "type" : "string",
+            "description" : "Type of that driver, absent when it is no longer configured",
+            "example" : "filesystem"
           },
           "createdAt" : {
             "type" : "string",
@@ -1581,6 +1627,38 @@
           }
         }
       },
+      "DriverListResponse" : {
+        "type" : "object",
+        "description" : "Configured storage driver instances, sorted by identifier",
+        "properties" : {
+          "drivers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DriverResponse"
+            }
+          }
+        }
+      },
+      "DriverResponse" : {
+        "type" : "object",
+        "description" : "Configured storage driver instance",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Instance identifier, to choose it when creating a bucket",
+            "example" : "local"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "Driver type",
+            "example" : "filesystem"
+          },
+          "isDefault" : {
+            "type" : "boolean",
+            "description" : "True for the instance used by buckets created without a driver"
+          }
+        }
+      },
       "BucketListResponse" : {
         "type" : "object",
         "description" : "Buckets sorted by name",
@@ -1621,7 +1699,7 @@
           "code" : {
             "type" : "string",
             "description" : "OStore error code, absent on a request rejected by the framework",
-            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR" ]
+            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "UNKNOWN_STORAGE_DRIVER", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR" ]
           },
           "transactionStatus" : {
             "type" : "string",

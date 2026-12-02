@@ -41,7 +41,8 @@ public abstract sealed class DomainException extends RuntimeException
                 RangeNotSatisfiableException,
                 StorageDriverNotFoundException,
                 TransactionClosedException,
-                TransactionNotFoundException {
+                TransactionNotFoundException,
+                UnknownStorageDriverException {
 
     protected DomainException(String message) {
         super(message);

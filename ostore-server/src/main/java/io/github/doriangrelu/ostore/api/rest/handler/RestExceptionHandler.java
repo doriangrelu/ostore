@@ -37,6 +37,7 @@ import io.github.doriangrelu.ostore.domain.exception.RangeNotSatisfiableExceptio
 import io.github.doriangrelu.ostore.domain.exception.StorageDriverNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionClosedException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
+import io.github.doriangrelu.ostore.domain.exception.UnknownStorageDriverException;
 import io.github.doriangrelu.ostore.driver.spi.exception.StorageException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -116,6 +117,7 @@ public class RestExceptionHandler {
             case TransactionClosedException _ -> ErrorCode.TRANSACTION_CLOSED;
             case ObjectLockedException _ -> ErrorCode.OBJECT_LOCKED;
             case InvalidContinuationTokenException _ -> ErrorCode.INVALID_CONTINUATION_TOKEN;
+            case UnknownStorageDriverException _ -> ErrorCode.UNKNOWN_STORAGE_DRIVER;
             case StorageDriverNotFoundException _ -> ErrorCode.INTERNAL_ERROR;
         };
     }

@@ -16,11 +16,15 @@
 package io.github.doriangrelu.ostore.it.support;
 
 import io.github.doriangrelu.ostore.application.port.in.ObjectUseCases;
+import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
+import io.github.doriangrelu.ostore.domain.model.Bucket;
+import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import io.github.doriangrelu.ostore.it.client.OStoreRestClient;
 import io.github.doriangrelu.ostore.it.client.ObjectRestClient;
 import io.github.doriangrelu.ostore.it.client.TransactionRestClient;
+import java.time.Instant;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,12 +36,15 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Application OStore complète démarrée sur un port aléatoire, appelée par de vrais clients HTTP.
  *
  * <p>Le contexte Spring et les conteneurs sont partagés entre toutes les classes d'un même SGBD. Les blobs
- * vont dans {@code target/it-storage} ; la purge et l'expiration des transactions tournent toutes les 500 ms pour être observables.
+ * vont dans {@code target/it-storage}, ou {@code target/it-archive} pour les buckets du second driver {@code archive}
+ * (choix du driver à la création) ; la purge et l'expiration des transactions tournent toutes les 500 ms pour être observables.
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "ostore.storage.drivers.local.properties.root=target/it-storage",
+            "ostore.storage.drivers.archive.type=filesystem",
+            "ostore.storage.drivers.archive.properties.root=target/it-archive",
             "ostore.purge.interval=PT0.5S",
             "ostore.purge.delay=PT0S",
             "ostore.transactions.expiration-interval=PT0.5S"
@@ -58,6 +65,9 @@ abstract class IntegrationTest implements IntegrationScenario {
 
     @Autowired
     private ObjectUseCases objectUseCases;
+
+    @Autowired
+    private BucketRepository bucketRepository;
 
     @Override
     public OStoreRestClient rest() {
@@ -83,6 +93,11 @@ abstract class IntegrationTest implements IntegrationScenario {
     public UncommittedStaging stageWithoutCommitting(UUID objectId, UUID transactionId, byte[] content) {
         return UncommittedStaging.start(
                 new TransactionTemplate(transactionManager), objectUseCases, objectId, transactionId, content);
+    }
+
+    @Override
+    public void insertBucket(String name, String driverId) {
+        bucketRepository.insert(Bucket.create(new BucketName(name), driverId, Instant.now()));
     }
 
     private String baseUrl() {

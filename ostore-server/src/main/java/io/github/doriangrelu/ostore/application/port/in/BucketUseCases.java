@@ -18,9 +18,11 @@ package io.github.doriangrelu.ostore.application.port.in;
 import io.github.doriangrelu.ostore.application.result.BucketDetails;
 import io.github.doriangrelu.ostore.domain.exception.BucketAlreadyExistsException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
+import io.github.doriangrelu.ostore.domain.exception.UnknownStorageDriverException;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /** Cas d'usage des buckets, appelés par l'API REST. */
 public interface BucketUseCases {
@@ -30,7 +32,18 @@ public interface BucketUseCases {
      *
      * @throws BucketAlreadyExistsException si le nom est déjà pris
      */
-    Bucket create(BucketName name);
+    default Bucket create(BucketName name) {
+        return create(name, null);
+    }
+
+    /**
+     * Crée un bucket, stocké par le driver donné, ou par le driver par défaut si {@code driverId} est
+     * {@code null} ou blanc.
+     *
+     * @throws BucketAlreadyExistsException si le nom est déjà pris
+     * @throws UnknownStorageDriverException si le driver demandé n'est pas configuré
+     */
+    Bucket create(BucketName name, @Nullable String driverId);
 
     /**
      * Retourne le bucket portant ce nom.

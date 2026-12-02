@@ -18,12 +18,15 @@ package io.github.doriangrelu.ostore.infrastructure.storage.adapter;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toMap;
 
+import io.github.doriangrelu.ostore.application.port.out.DriverInstance;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
 import io.github.doriangrelu.ostore.domain.exception.StorageDriverNotFoundException;
 import io.github.doriangrelu.ostore.driver.spi.StorageDriver;
 import io.github.doriangrelu.ostore.driver.spi.StorageDriverFactory;
 import io.github.doriangrelu.ostore.driver.spi.layout.BlobPathLayout;
 import io.github.doriangrelu.ostore.infrastructure.properties.StorageProperties;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceLoader;
@@ -67,6 +70,20 @@ public final class ConfiguredStorageDrivers implements StorageDrivers, AutoClose
     }
 
     @Override
+    public List<DriverInstance> instances() {
+        return instances.entrySet().stream()
+                .map(entry ->
+                        new DriverInstance(entry.getKey(), entry.getValue().type()))
+                .sorted(Comparator.comparing(DriverInstance::id))
+                .toList();
+    }
+
+    @Override
+    public Optional<String> typeOf(String driverId) {
+        return Optional.ofNullable(instances.get(driverId)).map(Instance::type);
+    }
+
+    @Override
     public void close() throws Exception {
         for (var instance : instances.values()) {
             if (instance.driver() instanceof AutoCloseable closeable) {
@@ -93,9 +110,9 @@ public final class ConfiguredStorageDrivers implements StorageDrivers, AutoClose
         var layout = Optional.ofNullable(layouts.get(layoutName))
                 .orElseThrow(() -> new IllegalStateException("Storage driver '%s': unknown layout '%s' (available: %s)"
                         .formatted(id, layoutName, layouts.keySet())));
-        return new Instance(driver, layout);
+        return new Instance(config.type(), driver, layout);
     }
 
-    /** Driver configuré et sa stratégie de chemins. */
-    private record Instance(StorageDriver driver, BlobPathLayout layout) {}
+    /** Driver configuré, son type et sa stratégie de chemins. */
+    private record Instance(String type, StorageDriver driver, BlobPathLayout layout) {}
 }

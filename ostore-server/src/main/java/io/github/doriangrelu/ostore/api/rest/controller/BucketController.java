@@ -19,6 +19,7 @@ import static io.github.doriangrelu.ostore.api.rest.mapper.BucketDtoMapper.toLis
 import static io.github.doriangrelu.ostore.api.rest.mapper.BucketDtoMapper.toResponse;
 
 import io.github.doriangrelu.ostore.application.port.in.BucketUseCases;
+import io.github.doriangrelu.ostore.application.port.in.DriverUseCases;
 import io.github.doriangrelu.ostore.contract.api.BucketApi;
 import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
@@ -31,24 +32,26 @@ import org.springframework.web.bind.annotation.RestController;
 public class BucketController implements BucketApi {
 
     private final BucketUseCases buckets;
+    private final DriverUseCases drivers;
 
-    public BucketController(BucketUseCases buckets) {
+    public BucketController(BucketUseCases buckets, DriverUseCases drivers) {
         this.buckets = buckets;
+        this.drivers = drivers;
     }
 
     @Override
     public BucketResponse create(CreateBucketRequest request) {
-        return toResponse(buckets.create(new BucketName(request.name())));
+        return toResponse(buckets.create(new BucketName(request.name()), request.driver()), drivers::typeOf);
     }
 
     @Override
     public BucketListResponse list() {
-        return toListResponse(buckets.list());
+        return toListResponse(buckets.list(), drivers::typeOf);
     }
 
     @Override
     public BucketResponse get(String name) {
-        return toResponse(buckets.details(new BucketName(name)));
+        return toResponse(buckets.details(new BucketName(name)), drivers::typeOf);
     }
 
     @Override
