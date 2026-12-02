@@ -19,12 +19,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
 import io.github.doriangrelu.ostore.it.scenario.BucketScenarios;
+import io.github.doriangrelu.ostore.it.scenario.DriverScenarios;
 import io.github.doriangrelu.ostore.it.support.OracleIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-class BucketOracleIT extends OracleIntegrationTest implements BucketScenarios {
+class BucketOracleIT extends OracleIntegrationTest implements BucketScenarios, DriverScenarios {
 
     @Autowired
     private JdbcClient jdbc;

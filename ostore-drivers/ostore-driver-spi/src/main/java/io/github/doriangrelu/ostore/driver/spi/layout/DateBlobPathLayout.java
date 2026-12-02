@@ -39,6 +39,11 @@ public final class DateBlobPathLayout implements BlobPathLayout {
     }
 
     @Override
+    public String description() {
+        return "One directory per deposit day, year/month/day/<id>: easy to browse and to archive by date.";
+    }
+
+    @Override
     public BlobPath pathOf(UUID blobId, Instant createdAt) {
         return new BlobPath(DAY.format(createdAt) + "/" + blobId);
     }

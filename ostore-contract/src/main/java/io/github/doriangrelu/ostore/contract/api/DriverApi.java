@@ -19,10 +19,13 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
 import io.github.doriangrelu.ostore.contract.dto.DriverListResponse;
+import io.github.doriangrelu.ostore.contract.dto.DriverResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 /** Instances de drivers de stockage configurées, pour choisir celle d'un nouveau bucket. */
@@ -35,4 +38,11 @@ public interface DriverApi {
     @ApiResponse(responseCode = "200", description = "Driver instances, sorted by identifier")
     @GetMapping
     DriverListResponse list();
+
+    /** Détail d'une instance de driver. */
+    @Operation(summary = "Get a storage driver instance, with the number of buckets it stores")
+    @ApiResponse(responseCode = "200", description = "Driver instance")
+    @ApiResponse(responseCode = "404", description = "STORAGE_DRIVER_NOT_FOUND")
+    @GetMapping("/{id}")
+    DriverResponse get(@Parameter(description = "Driver instance identifier") @PathVariable("id") String id);
 }

@@ -19,17 +19,22 @@ import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toMap;
 
 import io.github.doriangrelu.ostore.application.port.out.DriverInstance;
+import io.github.doriangrelu.ostore.application.port.out.PathLayout;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
 import io.github.doriangrelu.ostore.domain.exception.StorageDriverNotFoundException;
 import io.github.doriangrelu.ostore.driver.spi.StorageDriver;
 import io.github.doriangrelu.ostore.driver.spi.StorageDriverFactory;
 import io.github.doriangrelu.ostore.driver.spi.layout.BlobPathLayout;
 import io.github.doriangrelu.ostore.infrastructure.properties.StorageProperties;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.ServiceLoader;
+import java.util.regex.Pattern;
 
 /**
  * Instances de drivers créées au démarrage à partir de {@code ostore.storage}.
@@ -40,14 +45,22 @@ import java.util.ServiceLoader;
  */
 public final class ConfiguredStorageDrivers implements StorageDrivers, AutoCloseable {
 
+    /**
+     * Garde-fou si un driver tiers déclare montrable une propriété au nom de secret : elle est retirée (ADR-0019
+     * §1).
+     */
+    private static final Pattern SECRET_NAME =
+            Pattern.compile("(?i).*(secret|password|passwd|token|credential|access-key|private-key).*");
+
     private final Map<String, Instance> instances;
+    private final Map<String, BlobPathLayout> layouts;
 
     public ConfiguredStorageDrivers(StorageProperties properties) {
         var classLoader = getClass().getClassLoader();
         var factories = ServiceLoader.load(StorageDriverFactory.class, classLoader).stream()
                 .map(ServiceLoader.Provider::get)
                 .collect(toMap(StorageDriverFactory::type, identity()));
-        var layouts = ServiceLoader.load(BlobPathLayout.class, classLoader).stream()
+        this.layouts = ServiceLoader.load(BlobPathLayout.class, classLoader).stream()
                 .map(ServiceLoader.Provider::get)
                 .collect(toMap(BlobPathLayout::name, identity()));
         this.instances = properties.drivers().entrySet().stream()
@@ -72,9 +85,16 @@ public final class ConfiguredStorageDrivers implements StorageDrivers, AutoClose
     @Override
     public List<DriverInstance> instances() {
         return instances.entrySet().stream()
-                .map(entry ->
-                        new DriverInstance(entry.getKey(), entry.getValue().type()))
+                .map(entry -> entry.getValue().describe(entry.getKey()))
                 .sorted(Comparator.comparing(DriverInstance::id))
+                .toList();
+    }
+
+    @Override
+    public List<PathLayout> layouts() {
+        return layouts.values().stream()
+                .map(layout -> new PathLayout(layout.name(), layout.description()))
+                .sorted(Comparator.comparing(PathLayout::name))
                 .toList();
     }
 
@@ -110,9 +130,37 @@ public final class ConfiguredStorageDrivers implements StorageDrivers, AutoClose
         var layout = Optional.ofNullable(layouts.get(layoutName))
                 .orElseThrow(() -> new IllegalStateException("Storage driver '%s': unknown layout '%s' (available: %s)"
                         .formatted(id, layoutName, layouts.keySet())));
-        return new Instance(config.type(), driver, layout);
+        return new Instance(
+                config.type(),
+                Objects.requireNonNullElse(factory.description(), ""),
+                publicProperties(factory, config),
+                driver,
+                layout);
     }
 
-    /** Driver configuré, son type et sa stratégie de chemins. */
-    private record Instance(String type, StorageDriver driver, BlobPathLayout layout) {}
+    /** Propriétés montrables déclarées par le driver, sans valeur vide ni nom de secret. */
+    private static Map<String, String> publicProperties(StorageDriverFactory factory, StorageProperties.Driver config) {
+        var declared =
+                Objects.requireNonNullElse(factory.publicProperties(config.properties()), Map.<String, String>of());
+        var shown = new LinkedHashMap<String, String>();
+        declared.forEach((name, value) -> {
+            if (value != null && !SECRET_NAME.matcher(name).matches()) {
+                shown.put(name, value);
+            }
+        });
+        return Collections.unmodifiableMap(shown);
+    }
+
+    /** Driver configuré, son type, sa description, ses propriétés montrables et sa stratégie de chemins. */
+    private record Instance(
+            String type,
+            String description,
+            Map<String, String> publicProperties,
+            StorageDriver driver,
+            BlobPathLayout layout) {
+
+        DriverInstance describe(String id) {
+            return new DriverInstance(id, type, description, layout.name(), publicProperties);
+        }
+    }
 }

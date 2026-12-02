@@ -24,6 +24,7 @@ import io.github.doriangrelu.ostore.domain.exception.ConcurrentObjectUpdateExcep
 import io.github.doriangrelu.ostore.domain.exception.ConflictingTransactionOptionsException;
 import io.github.doriangrelu.ostore.domain.exception.ContentLengthMismatchException;
 import io.github.doriangrelu.ostore.domain.exception.DomainException;
+import io.github.doriangrelu.ostore.domain.exception.DriverNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidBucketNameException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidContentTypeException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidContinuationTokenException;
@@ -118,6 +119,7 @@ public class RestExceptionHandler {
             case ObjectLockedException _ -> ErrorCode.OBJECT_LOCKED;
             case InvalidContinuationTokenException _ -> ErrorCode.INVALID_CONTINUATION_TOKEN;
             case UnknownStorageDriverException _ -> ErrorCode.UNKNOWN_STORAGE_DRIVER;
+            case DriverNotFoundException _ -> ErrorCode.STORAGE_DRIVER_NOT_FOUND;
             case StorageDriverNotFoundException _ -> ErrorCode.INTERNAL_ERROR;
         };
     }

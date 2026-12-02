@@ -27,6 +27,12 @@ public final class ApiPaths {
     /** Instances de drivers de stockage configurées. */
     public static final String DRIVERS = API_V1 + "/drivers";
 
+    /** Une instance de driver, désignée par son identifiant ({@code {id}}). */
+    public static final String DRIVER = DRIVERS + "/{id}";
+
+    /** Stratégies de chemins des blobs. */
+    public static final String LAYOUTS = API_V1 + "/layouts";
+
     /** Objets d'un bucket : dépôt et liste ({@code {bucket}} = nom du bucket). */
     public static final String BUCKET_OBJECTS = BUCKETS + "/{bucket}/objects";
 

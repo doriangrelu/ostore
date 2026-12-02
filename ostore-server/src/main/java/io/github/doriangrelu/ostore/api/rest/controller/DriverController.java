@@ -15,13 +15,16 @@
  */
 package io.github.doriangrelu.ostore.api.rest.controller;
 
+import static io.github.doriangrelu.ostore.api.rest.mapper.DriverDtoMapper.toListResponse;
+import static io.github.doriangrelu.ostore.api.rest.mapper.DriverDtoMapper.toResponse;
+
 import io.github.doriangrelu.ostore.application.port.in.DriverUseCases;
 import io.github.doriangrelu.ostore.contract.api.DriverApi;
 import io.github.doriangrelu.ostore.contract.dto.DriverListResponse;
 import io.github.doriangrelu.ostore.contract.dto.DriverResponse;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Instances de drivers de stockage configurées, pour choisir celle d'un nouveau bucket. */
+/** Instances de drivers de stockage configurées (ADR-0019 §1). */
 @RestController
 public class DriverController implements DriverApi {
 
@@ -33,8 +36,11 @@ public class DriverController implements DriverApi {
 
     @Override
     public DriverListResponse list() {
-        return new DriverListResponse(drivers.list().stream()
-                .map(driver -> new DriverResponse(driver.id(), driver.type(), driver.isDefault()))
-                .toList());
+        return toListResponse(drivers.list());
+    }
+
+    @Override
+    public DriverResponse get(String id) {
+        return toResponse(drivers.get(id));
     }
 }

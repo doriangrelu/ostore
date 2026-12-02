@@ -41,6 +41,9 @@ public interface StorageDrivers {
     /** Instances configurées, triées par identifiant. */
     List<DriverInstance> instances();
 
+    /** Stratégies de chemins disponibles, triées par nom. */
+    List<PathLayout> layouts();
+
     /** Type d'une instance, vide si elle n'est pas configurée. */
     Optional<String> typeOf(String driverId);
 }

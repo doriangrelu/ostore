@@ -44,4 +44,15 @@ public final class FilesystemStorageDriverFactory implements StorageDriverFactor
                         "Driver '%s' (filesystem): property 'root' is required".formatted(id)));
         return new FilesystemStorageDriver(id, Path.of(root));
     }
+
+    @Override
+    public String description() {
+        return "Stores each blob as a file under a root directory of the server; a blob is written to a temporary"
+                + " file, then moved into place atomically.";
+    }
+
+    @Override
+    public Map<String, String> publicProperties(Map<String, String> properties) {
+        return StorageDriverFactory.shown(properties, "root");
+    }
 }

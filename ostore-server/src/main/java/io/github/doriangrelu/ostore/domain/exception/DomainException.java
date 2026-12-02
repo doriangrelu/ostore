@@ -29,6 +29,7 @@ public abstract sealed class DomainException extends RuntimeException
                 ConcurrentObjectUpdateException,
                 ConflictingTransactionOptionsException,
                 ContentLengthMismatchException,
+                DriverNotFoundException,
                 InvalidBucketNameException,
                 InvalidContentTypeException,
                 InvalidContinuationTokenException,

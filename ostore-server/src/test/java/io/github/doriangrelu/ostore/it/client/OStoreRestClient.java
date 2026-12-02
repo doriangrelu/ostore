@@ -21,6 +21,8 @@ import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
 import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
 import io.github.doriangrelu.ostore.contract.dto.DriverListResponse;
+import io.github.doriangrelu.ostore.contract.dto.DriverResponse;
+import io.github.doriangrelu.ostore.contract.dto.LayoutListResponse;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -72,6 +74,16 @@ public final class OStoreRestClient implements BucketApi {
     /** Instances de drivers configurées ({@code DriverApi#list}, dont le nom croise celui de {@code BucketApi}). */
     public @Nullable DriverListResponse drivers() {
         return http.get().uri(ApiPaths.DRIVERS).retrieve().body(DriverListResponse.class);
+    }
+
+    /** Détail d'une instance de driver. */
+    public @Nullable DriverResponse driver(String id) {
+        return http.get().uri(ApiPaths.DRIVER, id).retrieve().body(DriverResponse.class);
+    }
+
+    /** Stratégies de chemins disponibles. */
+    public @Nullable LayoutListResponse layouts() {
+        return http.get().uri(ApiPaths.LAYOUTS).retrieve().body(LayoutListResponse.class);
     }
 
     /**

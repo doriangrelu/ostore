@@ -16,6 +16,9 @@
   }, {
     "name" : "Drivers",
     "description" : "Configured storage driver instances"
+  }, {
+    "name" : "Layouts",
+    "description" : "Blob path layouts"
   } ],
   "paths" : {
     "/api/v1/objects/{id}/content" : {
@@ -1216,6 +1219,35 @@
         }
       }
     },
+    "/api/v1/layouts" : {
+      "get" : {
+        "tags" : [ "Layouts" ],
+        "summary" : "List the available blob path layouts",
+        "operationId" : "layouts",
+        "responses" : {
+          "200" : {
+            "description" : "Layouts, sorted by name",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LayoutListResponse"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/drivers" : {
       "get" : {
         "tags" : [ "Drivers" ],
@@ -1245,11 +1277,59 @@
         }
       }
     },
+    "/api/v1/drivers/{id}" : {
+      "get" : {
+        "tags" : [ "Drivers" ],
+        "summary" : "Get a storage driver instance, with the number of buckets it stores",
+        "operationId" : "get_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "description" : "Driver instance identifier",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Driver instance",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "STORAGE_DRIVER_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/buckets/{name}" : {
       "get" : {
         "tags" : [ "Buckets" ],
         "summary" : "Get a bucket, with the count and total size of its committed objects",
-        "operationId" : "get_1",
+        "operationId" : "get_2",
         "parameters" : [ {
           "name" : "name",
           "in" : "path",
@@ -1627,6 +1707,33 @@
           }
         }
       },
+      "LayoutListResponse" : {
+        "type" : "object",
+        "description" : "Available blob path layouts, sorted by name",
+        "properties" : {
+          "layouts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LayoutResponse"
+            }
+          }
+        }
+      },
+      "LayoutResponse" : {
+        "type" : "object",
+        "description" : "Blob path layout",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "Layout name",
+            "example" : "date"
+          },
+          "description" : {
+            "type" : "string",
+            "description" : "How it organises blob paths"
+          }
+        }
+      },
       "DriverListResponse" : {
         "type" : "object",
         "description" : "Configured storage driver instances, sorted by identifier",
@@ -1656,6 +1763,27 @@
           "isDefault" : {
             "type" : "boolean",
             "description" : "True for the instance used by buckets created without a driver"
+          },
+          "description" : {
+            "type" : "string",
+            "description" : "What this type of driver does"
+          },
+          "defaultLayout" : {
+            "type" : "string",
+            "description" : "Path layout of the instance",
+            "example" : "date"
+          },
+          "publicProperties" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Instance settings that can be shown (never credentials)"
+          },
+          "bucketCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Number of buckets stored by this instance"
           }
         }
       },
@@ -1699,7 +1827,7 @@
           "code" : {
             "type" : "string",
             "description" : "OStore error code, absent on a request rejected by the framework",
-            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "UNKNOWN_STORAGE_DRIVER", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR" ]
+            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "UNKNOWN_STORAGE_DRIVER", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "STORAGE_DRIVER_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR" ]
           },
           "transactionStatus" : {
             "type" : "string",

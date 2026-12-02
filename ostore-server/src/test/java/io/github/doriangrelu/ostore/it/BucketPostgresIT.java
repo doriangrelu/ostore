@@ -16,6 +16,7 @@
 package io.github.doriangrelu.ostore.it;
 
 import io.github.doriangrelu.ostore.it.scenario.BucketScenarios;
+import io.github.doriangrelu.ostore.it.scenario.DriverScenarios;
 import io.github.doriangrelu.ostore.it.support.PostgresIntegrationTest;
 
-class BucketPostgresIT extends PostgresIntegrationTest implements BucketScenarios {}
+class BucketPostgresIT extends PostgresIntegrationTest implements BucketScenarios, DriverScenarios {}

@@ -40,6 +40,8 @@ public enum ErrorCode {
     BUCKET_NOT_FOUND(404),
     OBJECT_NOT_FOUND(404),
     TRANSACTION_NOT_FOUND(404),
+    /** Aucune instance de driver configurée ne porte cet identifiant. */
+    STORAGE_DRIVER_NOT_FOUND(404),
     BUCKET_ALREADY_EXISTS(409),
     BUCKET_NOT_EMPTY(409),
     /** Remplacement simultané du même objet : la requête peut être rejouée. */

@@ -22,6 +22,8 @@ import io.github.doriangrelu.ostore.driver.spi.StorageDriverFactory;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -76,9 +78,28 @@ public final class S3StorageDriverFactory implements StorageDriverFactory {
 
     private static final long MIB = 1024L * 1024;
 
+    /** Propriétés montrables : jamais {@code access-key} ni {@code secret-key} (ADR-0019 §1). */
+    private static final List<String> PUBLIC_PROPERTIES =
+            List.of("endpoint", "region", "bucket", "prefix", "path-style", "multipart-threshold-mb", "part-size-mb");
+
     @Override
     public String type() {
         return TYPE;
+    }
+
+    @Override
+    public String description() {
+        return "Stores each blob as an object in an S3-compatible bucket (AWS, MinIO, Ceph…); large blobs use native"
+                + " multipart uploads and copies stay inside the backend.";
+    }
+
+    @Override
+    public Map<String, String> publicProperties(Map<String, String> properties) {
+        var shown =
+                new LinkedHashMap<>(StorageDriverFactory.shown(properties, PUBLIC_PROPERTIES.toArray(String[]::new)));
+        // Une adresse peut porter des identifiants (user:pass@host) : jamais montrés.
+        shown.computeIfPresent("endpoint", (name, endpoint) -> StorageDriverFactory.withoutUserInfo(endpoint));
+        return shown;
     }
 
     @Override

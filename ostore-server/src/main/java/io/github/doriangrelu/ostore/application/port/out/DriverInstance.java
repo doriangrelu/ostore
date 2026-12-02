@@ -15,10 +15,16 @@
  */
 package io.github.doriangrelu.ostore.application.port.out;
 
+import java.util.Map;
+
 /**
- * Instance de driver configurée, désignée sans ses propriétés.
+ * Instance de driver configurée, décrite sans ses secrets (ADR-0019 §1).
  *
  * @param id identifiant de l'instance ({@code ostore.storage.drivers.<id>})
  * @param type type de driver (ex. {@code filesystem}, {@code s3})
+ * @param description ce que fait ce type de driver
+ * @param layout stratégie de chemins de l'instance
+ * @param publicProperties propriétés montrables, déclarées par le driver
  */
-public record DriverInstance(String id, String type) {}
+public record DriverInstance(
+        String id, String type, String description, String layout, Map<String, String> publicProperties) {}

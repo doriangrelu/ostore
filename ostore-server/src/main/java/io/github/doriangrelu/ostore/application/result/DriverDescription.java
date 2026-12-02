@@ -15,11 +15,24 @@
  */
 package io.github.doriangrelu.ostore.application.result;
 
+import java.util.Map;
+
 /**
- * Instance de driver proposée à la création d'un bucket.
+ * Instance de driver décrite pour la page Drivers et la création d'un bucket (ADR-0019 §1).
  *
  * @param id identifiant de l'instance
  * @param type type de driver
  * @param isDefault vrai pour l'instance attribuée aux buckets créés sans driver
+ * @param description ce que fait ce type de driver
+ * @param defaultLayout stratégie de chemins de l'instance
+ * @param publicProperties propriétés montrables, jamais de secret
+ * @param bucketCount nombre de buckets stockés par cette instance
  */
-public record DriverDescription(String id, String type, boolean isDefault) {}
+public record DriverDescription(
+        String id,
+        String type,
+        boolean isDefault,
+        String description,
+        String defaultLayout,
+        Map<String, String> publicProperties,
+        long bucketCount) {}

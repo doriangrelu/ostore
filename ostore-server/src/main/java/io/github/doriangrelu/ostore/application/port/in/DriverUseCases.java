@@ -15,19 +15,31 @@
  */
 package io.github.doriangrelu.ostore.application.port.in;
 
+import io.github.doriangrelu.ostore.application.port.out.PathLayout;
 import io.github.doriangrelu.ostore.application.result.DriverDescription;
+import io.github.doriangrelu.ostore.domain.exception.DriverNotFoundException;
 import java.util.List;
 import java.util.Optional;
 
-/** Instances de drivers de stockage configurées. */
+/** Instances de drivers de stockage configurées et stratégies de chemins disponibles (ADR-0019 §1). */
 public interface DriverUseCases {
 
     /** Instances configurées, triées par identifiant. */
     List<DriverDescription> list();
 
     /**
+     * Une instance configurée.
+     *
+     * @throws DriverNotFoundException si aucune instance ne porte cet identifiant
+     */
+    DriverDescription get(String driverId);
+
+    /**
      * Type d'une instance ; vide si elle n'est plus configurée (driver retiré de la configuration après la
      * création de ses buckets) : ces buckets restent listés, seules leurs opérations sur les objets échouent.
      */
     Optional<String> typeOf(String driverId);
+
+    /** Stratégies de chemins disponibles, triées par nom. */
+    List<PathLayout> layouts();
 }

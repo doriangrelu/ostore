@@ -15,6 +15,10 @@
  */
 package io.github.doriangrelu.ostore.driver.spi;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -37,4 +41,61 @@ public interface StorageDriverFactory {
      * @throws IllegalArgumentException si une propriété est absente ou invalide
      */
     StorageDriver create(String id, Map<String, String> properties);
+
+    /** Ce que fait ce type de driver, en une ou deux phrases (anglais, comme l'API), pour la console. */
+    default String description() {
+        return "";
+    }
+
+    /**
+     * Propriétés d'une instance que l'on peut montrer (ADR-0019 §1) : liste blanche explicite, jamais
+     * d'identifiant ni de secret. Par défaut, aucune.
+     *
+     * @param properties propriétés de l'instance, telles que configurées
+     */
+    default Map<String, String> publicProperties(Map<String, String> properties) {
+        return Map.of();
+    }
+
+    /**
+     * Aide pour {@link #publicProperties} : les propriétés nommées qui sont renseignées, dans l'ordre donné.
+     *
+     * @param properties propriétés de l'instance
+     * @param names noms des propriétés montrables
+     */
+    static Map<String, String> shown(Map<String, String> properties, String... names) {
+        var shown = new LinkedHashMap<String, String>();
+        for (var name : names) {
+            var value = properties.get(name);
+            if (value != null && !value.isBlank()) {
+                shown.put(name, value);
+            }
+        }
+        return Collections.unmodifiableMap(shown);
+    }
+
+    /**
+     * Aide pour {@link #publicProperties} : une adresse sans sa partie utilisateur ({@code user:pass@}), qui peut
+     * porter des identifiants. Une valeur qui n'est pas une URI est rendue telle quelle.
+     */
+    static String withoutUserInfo(String address) {
+        try {
+            var uri = new URI(address);
+            if (uri.getUserInfo() == null) {
+                return address;
+            }
+            return new URI(
+                            uri.getScheme(),
+                            null,
+                            uri.getHost(),
+                            uri.getPort(),
+                            uri.getPath(),
+                            uri.getQuery(),
+                            uri.getFragment())
+                    .toString();
+        } catch (URISyntaxException e) {
+            // Pas une URI : rien à retirer, le driver la refusera de toute façon au démarrage.
+            return address;
+        }
+    }
 }

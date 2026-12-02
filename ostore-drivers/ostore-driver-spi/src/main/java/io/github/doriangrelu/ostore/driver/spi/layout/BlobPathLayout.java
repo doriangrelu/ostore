@@ -42,4 +42,9 @@ public interface BlobPathLayout {
      * @param createdAt date de dépôt
      */
     BlobPath pathOf(UUID blobId, Instant createdAt);
+
+    /** Organisation des chemins produite, en une phrase (anglais, comme l'API), pour la console. */
+    default String description() {
+        return "";
+    }
 }

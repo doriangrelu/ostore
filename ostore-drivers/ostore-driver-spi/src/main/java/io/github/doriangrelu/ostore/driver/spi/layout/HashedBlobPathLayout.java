@@ -34,6 +34,11 @@ public final class HashedBlobPathLayout implements BlobPathLayout {
     }
 
     @Override
+    public String description() {
+        return "Two levels of directories taken from the end of the identifier, ab/cd/<id>: blobs spread evenly, for file systems that handle crowded directories badly.";
+    }
+
+    @Override
     public BlobPath pathOf(UUID blobId, Instant createdAt) {
         var id = blobId.toString();
         int length = id.length();

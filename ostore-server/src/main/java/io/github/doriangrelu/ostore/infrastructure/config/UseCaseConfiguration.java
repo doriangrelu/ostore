@@ -73,8 +73,8 @@ class UseCaseConfiguration {
     }
 
     @Bean
-    DriverUseCases driverUseCases(StorageDrivers drivers, StorageProperties storage) {
-        return new DriverService(drivers, storage.defaultDriver());
+    DriverUseCases driverUseCases(StorageDrivers drivers, BucketRepository buckets, StorageProperties storage) {
+        return new DriverService(drivers, buckets, storage.defaultDriver());
     }
 
     @Bean

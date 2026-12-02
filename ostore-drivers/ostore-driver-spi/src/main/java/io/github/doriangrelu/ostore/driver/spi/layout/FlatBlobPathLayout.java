@@ -30,6 +30,11 @@ public final class FlatBlobPathLayout implements BlobPathLayout {
     }
 
     @Override
+    public String description() {
+        return "Every blob directly under the root, <id>: simplest, for object stores that have no real directories.";
+    }
+
+    @Override
     public BlobPath pathOf(UUID blobId, Instant createdAt) {
         return new BlobPath(blobId.toString());
     }
