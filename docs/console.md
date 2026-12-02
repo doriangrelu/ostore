@@ -29,6 +29,7 @@ Le module `ostore-console` peut aussi être retiré de la distribution : sans lu
 | Buckets | Liste avec le driver de chacun, création (choix du driver), suppression ; détail avec driver, nombre d'objets et volume, objets filtrés par nom |
 | Objets | Détail et métadonnées, dépôt en flux, téléchargement (toujours en pièce jointe), remplacement, copie, suppression |
 | Transactions | Liste filtrée par statut, référence et échéance ; détail et objets ; validation, abandon, prolongation |
+| Drivers | Instances configurées : description, type, stratégie de chemins, réglages non secrets (jamais les identifiants), buckets qui les utilisent |
 
 Toute action définitive passe par une confirmation. L'interface existe en anglais et en français, en thème clair ou
 sombre (celui du système par défaut).

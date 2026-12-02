@@ -11,6 +11,7 @@ export const api = createClient<paths>({ baseUrl: '' });
 type Schemas = components['schemas'];
 export type Bucket = Schemas['BucketResponse'];
 export type Driver = Schemas['DriverResponse'];
+export type Layout = Schemas['LayoutResponse'];
 export type ObjectDetails = Schemas['ObjectResponse'];
 export type ObjectSummary = Schemas['ObjectSummaryResponse'];
 export type Problem = Schemas['ProblemDetail'];

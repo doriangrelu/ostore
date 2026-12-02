@@ -5,12 +5,15 @@
   import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
   import BoxesIcon from '@lucide/svelte/icons/boxes';
   import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
+  import ServerIcon from '@lucide/svelte/icons/server';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
   import { i18n } from '$lib/i18n/i18n.svelte';
 
   const dashboard = resolve('/');
   const buckets = resolve('/buckets');
   const transactions = resolve('/transactions');
+  const drivers = resolve('/drivers');
+  const onDrivers = $derived(page.route.id?.startsWith('/drivers') === true);
 
   // Un objet est rangé sous les buckets, sauf s'il est ouvert depuis une transaction.
   const fromTransaction = $derived(page.url.searchParams.has('transaction'));
@@ -60,6 +63,15 @@
             {#snippet child({ props })}
               <a href={transactions} aria-current={onTransactions ? 'page' : undefined} {...props}>
                 <ArrowLeftRightIcon /><span>{i18n.t.nav.transactions}</span>
+              </a>
+            {/snippet}
+          </Sidebar.MenuButton>
+        </Sidebar.MenuItem>
+        <Sidebar.MenuItem>
+          <Sidebar.MenuButton isActive={onDrivers} tooltipContent={i18n.t.nav.drivers}>
+            {#snippet child({ props })}
+              <a href={drivers} aria-current={onDrivers ? 'page' : undefined} {...props}>
+                <ServerIcon /><span>{i18n.t.nav.drivers}</span>
               </a>
             {/snippet}
           </Sidebar.MenuButton>
