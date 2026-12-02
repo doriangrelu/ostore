@@ -82,7 +82,7 @@ du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 | T4.4 | Spécification OpenAPI versionnée dans la console, client TypeScript généré | ✅ | `OpenApiIT` : échec si `openapi/ostore.json` diverge de la spécification publiée (régénération par `OSTORE_OPENAPI_UPDATE=true`) ; types générés par `openapi-typescript`, client `openapi-fetch` ; `svelte-check` vert dans le build Maven, et rouge sur un appel hors contrat ; CI verte sous Linux (149 tests) |
 | T4.5 | Écrans buckets et objets (liste, détail, dépôt en flux, téléchargement, remplacement, copie, suppression) | ✅ | Vérification manuelle ; confirmation avant toute suppression |
 | T4.6 | Écrans transactions (liste filtrée, détail et objets, commit, rollback, prolongation) | ✅ | Vérification manuelle |
-| T4.7 | Tableau de bord | ⬜ | Vérification manuelle |
+| T4.7 | Tableau de bord | ✅ | Vérification manuelle |
 | T4.8 | CI (cache Node) et documentation (activation, mode développement, avertissement sécurité) | ⬜ | CI verte |
 
 ## M5 — Sécurité · M6 — Multipart · M7 — Exploitation · M8 — Release
