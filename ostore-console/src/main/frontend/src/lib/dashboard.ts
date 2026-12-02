@@ -44,3 +44,28 @@ export async function mapWithLimit<T, R>(items: readonly T[], limit: number, fn:
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return results;
 }
+
+/** Usage cumulé des buckets d'un même driver. */
+export interface DriverUsage {
+  driver: string;
+  driverType: string;
+  buckets: number;
+  objects: number;
+  size: number;
+}
+
+/** Buckets, objets et volume par driver, du plus gros volume au plus petit. */
+export function usageByDriver(
+  buckets: readonly { driver?: string; driverType?: string; objectCount?: number; totalSize?: number }[],
+): DriverUsage[] {
+  const usage = new Map<string, DriverUsage>();
+  for (const bucket of buckets) {
+    const driver = bucket.driver ?? '—';
+    const current = usage.get(driver) ?? { driver, driverType: bucket.driverType ?? '—', buckets: 0, objects: 0, size: 0 };
+    current.buckets++;
+    current.objects += bucket.objectCount ?? 0;
+    current.size += bucket.totalSize ?? 0;
+    usage.set(driver, current);
+  }
+  return [...usage.values()].sort((a, b) => b.size - a.size);
+}

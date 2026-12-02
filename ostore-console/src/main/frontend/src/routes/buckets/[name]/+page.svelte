@@ -8,6 +8,7 @@
   import FileIcon from '@lucide/svelte/icons/file';
   import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
   import SearchIcon from '@lucide/svelte/icons/search';
+  import ServerIcon from '@lucide/svelte/icons/server';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UploadIcon from '@lucide/svelte/icons/upload';
   import { untrack } from 'svelte';
@@ -17,6 +18,7 @@
   import { attempt, notifyProblem } from '$lib/api/problem';
   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
   import ContentDialog from '$lib/components/content-dialog.svelte';
+  import DriverBadge from '$lib/components/driver-badge.svelte';
   import EmptyState from '$lib/components/empty-state.svelte';
   import ObjectsTable from '$lib/components/objects-table.svelte';
   import PageHeader from '$lib/components/page-header.svelte';
@@ -143,7 +145,10 @@
     </Button>
   {/snippet}
   {#snippet badge()}
-    {#if bucket}<ResourceId id={bucket.id} />{/if}
+    {#if bucket}
+      <DriverBadge driver={bucket.driver} type={bucket.driverType} />
+      <ResourceId id={bucket.id} />
+    {/if}
   {/snippet}
   {#snippet actions()}
     <Button onclick={() => (uploading = true)}><UploadIcon />{i18n.t.objects.upload}</Button>
@@ -152,9 +157,10 @@
 </PageHeader>
 
 {#if bucket}
-  <div class="grid gap-4 sm:grid-cols-3">
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <StatCard icon={FileIcon} label={i18n.t.buckets.objectCount} value={bucket.objectCount ?? 0} />
     <StatCard icon={HardDriveIcon} label={i18n.t.buckets.totalSize} value={formatSize(bucket.totalSize ?? 0, i18n.locale)} />
+    <StatCard icon={ServerIcon} label={i18n.t.buckets.driver} value={`${bucket.driver} · ${bucket.driverType ?? '—'}`} />
     <StatCard icon={CalendarIcon} label={i18n.t.common.createdAt} value={formatDateTime(bucket.createdAt, i18n.locale)} />
   </div>
 {/if}

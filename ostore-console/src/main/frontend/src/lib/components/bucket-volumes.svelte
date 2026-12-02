@@ -8,7 +8,8 @@
   import TableCard from '$lib/components/table-card.svelte';
   import * as Card from '$lib/components/ui/card/index.js';
   import * as Table from '$lib/components/ui/table/index.js';
-  import { mapWithLimit } from '$lib/dashboard';
+  import DriverBadge from '$lib/components/driver-badge.svelte';
+  import { mapWithLimit, usageByDriver } from '$lib/dashboard';
   import { formatSize } from '$lib/format';
   import { i18n } from '$lib/i18n/i18n.svelte';
 
@@ -25,6 +26,8 @@
   let details = $state<Bucket[] | undefined>();
   let allFailed = $state(false);
   let generation = 0;
+
+  const byDriver = $derived(usageByDriver(details ?? []));
 
   const total = $derived((details ?? []).reduce((sum, bucket) => sum + (bucket.totalSize ?? 0), 0));
 
@@ -85,6 +88,7 @@
           <Table.Header>
             <Table.Row>
               <Table.Head>{i18n.t.common.name}</Table.Head>
+              <Table.Head>{i18n.t.buckets.driver}</Table.Head>
               <Table.Head class="text-right">{i18n.t.buckets.objectCount}</Table.Head>
               <Table.Head class="text-right">{i18n.t.buckets.totalSize}</Table.Head>
               <Table.Head class="w-1/3">{i18n.t.dashboard.share}</Table.Head>
@@ -101,6 +105,7 @@
                     {bucket.name}
                   </a>
                 </Table.Cell>
+                <Table.Cell><DriverBadge driver={bucket.driver} type={bucket.driverType} /></Table.Cell>
                 <Table.Cell class="text-right tabular-nums">{bucket.objectCount ?? 0}</Table.Cell>
                 <Table.Cell class="text-right tabular-nums">{formatSize(bucket.totalSize ?? 0, i18n.locale)}</Table.Cell>
                 <Table.Cell>
@@ -121,3 +126,41 @@
     {/if}
   </Card.Content>
 </Card.Root>
+
+{#if details && !allFailed && byDriver.length > 0}
+  <Card.Root class="shadow-sm">
+    <Card.Header>
+      <Card.Title>{i18n.t.dashboard.byDriverTitle}</Card.Title>
+      {#if names.length > MAX_BUCKETS}
+        <Card.Description>{i18n.t.dashboard.volumesLimited(MAX_BUCKETS, names.length)}</Card.Description>
+      {/if}
+    </Card.Header>
+    <Card.Content class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {#each byDriver as usage (usage.driver)}
+        <div class="bg-muted/40 grid gap-2 rounded-lg border p-3">
+          <div class="flex items-center justify-between gap-2">
+            <DriverBadge driver={usage.driver} type={usage.driverType} />
+            <span class="text-muted-foreground text-xs">{usage.driverType}</span>
+          </div>
+          <dl class="grid grid-cols-3 gap-2 text-sm">
+            <div>
+              <dt class="text-muted-foreground text-xs">{i18n.t.dashboard.buckets}</dt>
+              <dd class="font-semibold tabular-nums">{usage.buckets}</dd>
+            </div>
+            <div>
+              <dt class="text-muted-foreground text-xs">{i18n.t.buckets.objectCount}</dt>
+              <dd class="font-semibold tabular-nums">{usage.objects}</dd>
+            </div>
+            <div>
+              <dt class="text-muted-foreground text-xs">{i18n.t.buckets.totalSize}</dt>
+              <dd class="font-semibold tabular-nums">{formatSize(usage.size, i18n.locale)}</dd>
+            </div>
+          </dl>
+          <div class="bg-muted h-1.5 overflow-hidden rounded-full">
+            <div class="bg-primary h-full rounded-full" style:width="{total === 0 ? 0 : (usage.size / total) * 100}%"></div>
+          </div>
+        </div>
+      {/each}
+    </Card.Content>
+  </Card.Root>
+{/if}

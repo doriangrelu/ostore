@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countLabel, formatRemaining, mapWithLimit, soonest } from './dashboard';
+import { countLabel, formatRemaining, mapWithLimit, soonest, usageByDriver } from './dashboard';
 
 describe('countLabel', () => {
   it('shows the exact count of a last page', () => {
@@ -59,5 +59,19 @@ describe('mapWithLimit', () => {
 
     expect(results).toEqual([60, 20, 40, 10, 30]);
     expect(peak).toBe(2);
+  });
+});
+
+describe('usageByDriver', () => {
+  it('adds up buckets, objects and volume per driver, largest volume first', () => {
+    const buckets = [
+      { driver: 'local', driverType: 'filesystem', objectCount: 2, totalSize: 100 },
+      { driver: 's3-archives', driverType: 's3', objectCount: 5, totalSize: 900 },
+      { driver: 'local', driverType: 'filesystem', objectCount: 1, totalSize: 50 },
+    ];
+    expect(usageByDriver(buckets)).toEqual([
+      { driver: 's3-archives', driverType: 's3', buckets: 1, objects: 5, size: 900 },
+      { driver: 'local', driverType: 'filesystem', buckets: 2, objects: 3, size: 150 },
+    ]);
   });
 });

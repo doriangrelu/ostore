@@ -25,8 +25,8 @@ Le module `ostore-console` peut aussi être retiré de la distribution : sans lu
 
 | Écran | Contenu |
 |---|---|
-| Tableau de bord | Nombre de buckets, de transactions ouvertes et proches de l'échéance, prochaines échéances, volume par bucket ; actualisé toutes les 30 s |
-| Buckets | Liste, création, suppression ; détail avec nombre d'objets et volume, objets filtrés par nom |
+| Tableau de bord | Nombre de buckets, de transactions ouvertes et proches de l'échéance, prochaines échéances, volume par bucket et par driver ; actualisé toutes les 30 s |
+| Buckets | Liste avec le driver de chacun, création (choix du driver), suppression ; détail avec driver, nombre d'objets et volume, objets filtrés par nom |
 | Objets | Détail et métadonnées, dépôt en flux, téléchargement (toujours en pièce jointe), remplacement, copie, suppression |
 | Transactions | Liste filtrée par statut, référence et échéance ; détail et objets ; validation, abandon, prolongation |
 

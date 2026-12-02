@@ -4,7 +4,7 @@
   (console avant la sécurité, consultation et actions) ; 2026-10-12 : composants façon shadcn, pas de PrimeVue ;
   2026-11-30 : **Svelte** à la place de Vue 3, statistiques de bucket à la demande, filtre `expiresBefore`, pas
   d'aperçu des contenus ; 2026-12-01 : dérogation de licence pour les outils de build, étendue à la MPL-2.0 (T4.5) ; 2026-12-02 : contenu
-  du tableau de bord (T4.7).
+  du tableau de bord (T4.7), driver des buckets (T4.9).
 
 ## Contexte
 Les exploitants veulent consulter et administrer les buckets, les objets et les transactions sans écrire
@@ -53,7 +53,7 @@ d'appels HTTP. OStore n'expose qu'une API JSON (ADR-0014) et n'est pas authentif
 | Écran | Contenu |
 |---|---|
 | Tableau de bord | Nombre de buckets, transactions ouvertes, transactions proches de l'échéance (fenêtre de 15 min, 1 h ou 24 h) avec les 10 plus proches ; volume par bucket ; actualisation toutes les 30 s |
-| Buckets | Liste, création, suppression ; volume et nombre d'objets sur le détail |
+| Buckets | Liste avec leur driver, création (choix du driver), suppression ; volume et nombre d'objets sur le détail |
 | Objets d'un bucket | Liste paginée filtrable par nom, détail (métadonnées, statut), téléchargement, dépôt, remplacement, copie, suppression |
 | Transactions | Liste paginée filtrable par statut, par référence et par échéance ; détail avec ses objets ; commit, rollback, prolongation |
 
@@ -73,6 +73,11 @@ Ils servent à tous les clients, pas seulement à la console :
 - `GET /api/v1/buckets/{name}` renvoie `objectCount` et `totalSize` des objets actifs, **calculés à la demande**
   (`COUNT` / `SUM`, index `(BUCKET_ID, STATUS)`) et absents de la liste des buckets, pour qu'elle reste peu
   coûteuse. Le coût sur de très gros buckets est à revoir au jalon M7 si besoin.
+- Driver des buckets (2026-12-02, T4.9) : `BucketResponse` porte `driver` (instance configurée, ex. `local`) et
+  `driverType` (`filesystem`, `s3`…) ; `GET /api/v1/drivers` liste les instances (identifiant, type, celle par
+  défaut), **jamais leurs propriétés** (racine, endpoint, identifiants) ; `CreateBucketRequest.driver`, facultatif,
+  choisit l'instance d'un nouveau bucket (driver par défaut sinon, `400 UNKNOWN_STORAGE_DRIVER` s'il n'est pas
+  configuré). Aucun endpoint ne change ensuite le driver d'un bucket : ses blobs restent sur leur backend.
 
 ### 6. Tests (ADR-0011)
 - Un TI Java traversant : console servie quand elle est activée, `404` sinon, repli sur `index.html` ;

@@ -8,21 +8,19 @@
   import { type Bucket, api } from '$lib/api/client';
   import { attempt, notifyProblem } from '$lib/api/problem';
   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
+  import CreateBucketDialog from '$lib/components/create-bucket-dialog.svelte';
+  import DriverBadge from '$lib/components/driver-badge.svelte';
   import EmptyState from '$lib/components/empty-state.svelte';
   import PageHeader from '$lib/components/page-header.svelte';
   import ResourceId from '$lib/components/resource-id.svelte';
   import TableCard from '$lib/components/table-card.svelte';
   import { Button } from '$lib/components/ui/button/index.js';
-  import * as Dialog from '$lib/components/ui/dialog/index.js';
-  import { Input } from '$lib/components/ui/input/index.js';
-  import { Label } from '$lib/components/ui/label/index.js';
   import * as Table from '$lib/components/ui/table/index.js';
   import { formatDateTime } from '$lib/format';
   import { i18n } from '$lib/i18n/i18n.svelte';
 
   let buckets = $state<Bucket[] | undefined>();
   let creating = $state(false);
-  let newName = $state('');
   let toDelete = $state<string | undefined>();
   let confirmOpen = $state(false);
 
@@ -33,24 +31,6 @@
     } else if (result) {
       notifyProblem(result.error, result.response);
     }
-  }
-
-  async function create(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    const name = newName.trim();
-    const result = await attempt(() => api.POST('/api/v1/buckets', { body: { name } }));
-    if (!result) {
-      return;
-    }
-    if (result.error) {
-      notifyProblem(result.error, result.response);
-      return;
-    }
-
-    toast.success(i18n.t.buckets.created(name));
-    creating = false;
-    newName = '';
-    await load();
   }
 
   function askDelete(name: string): void {
@@ -93,6 +73,7 @@
         <Table.Row>
           <Table.Head>{i18n.t.common.name}</Table.Head>
           <Table.Head>{i18n.t.common.id}</Table.Head>
+          <Table.Head>{i18n.t.buckets.driver}</Table.Head>
           <Table.Head>{i18n.t.common.createdAt}</Table.Head>
           <Table.Head class="w-0 text-right">{i18n.t.common.actions}</Table.Head>
         </Table.Row>
@@ -106,6 +87,7 @@
               </a>
             </Table.Cell>
             <Table.Cell><ResourceId id={bucket.id} /></Table.Cell>
+            <Table.Cell><DriverBadge driver={bucket.driver} type={bucket.driverType} /></Table.Cell>
             <Table.Cell>{formatDateTime(bucket.createdAt, i18n.locale)}</Table.Cell>
             <Table.Cell class="text-right">
               <Button
@@ -125,24 +107,7 @@
   </TableCard>
 {/if}
 
-<Dialog.Root bind:open={creating}>
-  <Dialog.Content>
-    <Dialog.Header>
-      <Dialog.Title>{i18n.t.buckets.createTitle}</Dialog.Title>
-    </Dialog.Header>
-    <form class="grid gap-4" onsubmit={create}>
-      <div class="grid gap-2">
-        <Label for="bucket-name">{i18n.t.common.name}</Label>
-        <Input id="bucket-name" required minlength={3} maxlength={63} bind:value={newName} />
-        <p class="text-muted-foreground text-sm">{i18n.t.buckets.nameHint}</p>
-      </div>
-      <Dialog.Footer>
-        <Button variant="outline" onclick={() => (creating = false)}>{i18n.t.common.cancel}</Button>
-        <Button type="submit">{i18n.t.common.create}</Button>
-      </Dialog.Footer>
-    </form>
-  </Dialog.Content>
-</Dialog.Root>
+<CreateBucketDialog bind:open={creating} oncreated={load} />
 
 <ConfirmDialog
   bind:open={confirmOpen}
