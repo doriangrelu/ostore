@@ -13,6 +13,9 @@ export type Bucket = Schemas['BucketResponse'];
 export type ObjectDetails = Schemas['ObjectResponse'];
 export type ObjectSummary = Schemas['ObjectSummaryResponse'];
 export type Problem = Schemas['ProblemDetail'];
+export type Transaction = Schemas['TransactionResponse'];
+export type TransactionSummary = Schemas['TransactionSummaryResponse'];
+export type TransactionStatus = NonNullable<Transaction['status']>;
 
 /** Adresse du contenu d'un objet : servi en pièce jointe, la console ne l'affiche jamais (ADR-0017 §4). */
 export function contentUrl(id: string): string {

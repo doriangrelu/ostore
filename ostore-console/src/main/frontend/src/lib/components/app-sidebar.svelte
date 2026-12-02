@@ -2,16 +2,24 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import DatabaseIcon from '@lucide/svelte/icons/database';
+  import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
   import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
   import { i18n } from '$lib/i18n/i18n.svelte';
 
   const dashboard = resolve('/');
   const buckets = resolve('/buckets');
+  const transactions = resolve('/transactions');
 
-  // Un objet est rangé sous les buckets : son écran garde « Buckets » actif.
+  // Un objet est rangé sous les buckets, sauf s'il est ouvert depuis une transaction.
+  const fromTransaction = $derived(page.url.searchParams.has('transaction'));
+  const onTransactions = $derived(
+    page.route.id?.startsWith('/transactions') === true ||
+      (page.route.id?.startsWith('/objects') === true && fromTransaction),
+  );
   const onBuckets = $derived(
-    page.route.id?.startsWith('/buckets') === true || page.route.id?.startsWith('/objects') === true,
+    page.route.id?.startsWith('/buckets') === true ||
+      (page.route.id?.startsWith('/objects') === true && !fromTransaction),
   );
 </script>
 
@@ -36,6 +44,15 @@
           <Sidebar.MenuButton isActive={onBuckets} tooltipContent={i18n.t.nav.buckets}>
             {#snippet child({ props })}
               <a href={buckets} aria-current={onBuckets ? 'page' : undefined} {...props}><DatabaseIcon /><span>{i18n.t.nav.buckets}</span></a>
+            {/snippet}
+          </Sidebar.MenuButton>
+        </Sidebar.MenuItem>
+        <Sidebar.MenuItem>
+          <Sidebar.MenuButton isActive={onTransactions} tooltipContent={i18n.t.nav.transactions}>
+            {#snippet child({ props })}
+              <a href={transactions} aria-current={onTransactions ? 'page' : undefined} {...props}>
+                <ArrowLeftRightIcon /><span>{i18n.t.nav.transactions}</span>
+              </a>
             {/snippet}
           </Sidebar.MenuButton>
         </Sidebar.MenuItem>

@@ -25,18 +25,33 @@
   const id = $derived(page.params.id ?? '');
   // L'objet ne connaît pas son bucket : la liste d'où l'on vient le passe dans l'adresse, pour y revenir.
   const bucket = $derived(page.url.searchParams.get('bucket') ?? undefined);
-  const back = $derived(bucket ? resolve('/buckets/[name]', { name: bucket }) : resolve('/buckets'));
+  // Venue d'une transaction : on lit la version en attente de cette transaction, en lecture seule (son contenu ne se
+  // lit qu'avec l'en-tête de transaction, qu'un lien de téléchargement ne peut pas envoyer).
+  const transactionId = $derived(page.url.searchParams.get('transaction') ?? undefined);
+  const back = $derived.by(() => {
+    if (transactionId) {
+      return resolve('/transactions/[id]', { id: transactionId });
+    }
+    return bucket ? resolve('/buckets/[name]', { name: bucket }) : resolve('/buckets');
+  });
 
   let object = $state<ObjectDetails | undefined>();
+  // Version en attente lue dans sa transaction : rien à télécharger ni à modifier hors de la transaction ; une fois
+  // validée, la fiche redevient complète. Hors transaction, un objet nouveau en attente reste téléchargeable.
+  const readOnly = $derived(transactionId !== undefined && object?.status === 'PENDING');
   let replacing = $state(false);
   let copying = $state(false);
   let confirmDelete = $state(false);
 
   async function load(): Promise<void> {
     const requested = id;
-    const result = await attempt(() => api.GET('/api/v1/objects/{id}', { params: { path: { id: requested } } }));
-    if (requested !== id) {
-      // Réponse d'un objet quitté entre-temps : ignorée.
+    const requestedTransaction = transactionId;
+    const header = { 'X-OStore-Transaction-Id': requestedTransaction };
+    const result = await attempt(() =>
+      api.GET('/api/v1/objects/{id}', { params: { path: { id: requested }, header } }),
+    );
+    if (requested !== id || requestedTransaction !== transactionId) {
+      // Réponse d'un objet (ou d'une version) quitté entre-temps : ignorée.
       return;
     }
     if (result?.data) {
@@ -71,10 +86,12 @@
     }
   }
 
+  // Rechargement quand l'objet ou la transaction de lecture change dans l'adresse.
   $effect(() => {
     if (!id) {
       return;
     }
+    void transactionId;
     untrack(() => {
       object = undefined;
       load();
@@ -87,7 +104,7 @@
     <ArrowLeftIcon />
   </Button>
   <h1 class="text-2xl font-semibold break-all">{object?.name || i18n.t.common.noName}</h1>
-  {#if object}
+  {#if object && !readOnly}
     <div class="ml-auto flex flex-wrap gap-2">
       <!-- Pièce jointe : le navigateur enregistre le fichier, la console ne l'affiche pas (ADR-0017 §4). -->
       <Button variant="outline" href={contentUrl(id)} download={object.name || id}>
@@ -105,6 +122,9 @@
 {#if !object}
   <p class="text-muted-foreground">{i18n.t.common.loading}</p>
 {:else}
+  {#if readOnly}
+    <p class="text-muted-foreground">{i18n.t.objects.pendingVersion}</p>
+  {/if}
   <Card.Root>
     <Card.Header>
       <Card.Title>{i18n.t.objects.details}</Card.Title>

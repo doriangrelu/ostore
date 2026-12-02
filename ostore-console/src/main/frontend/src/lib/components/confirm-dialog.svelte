@@ -9,13 +9,16 @@
     title,
     description,
     confirmLabel,
+    destructive = true,
     onconfirm,
   }: {
     open?: boolean;
     title: string;
     description: string;
     confirmLabel: string;
-    onconfirm: () => void | Promise<void>;
+    /** Faux pour une action définitive mais attendue (commit) : bouton principal plutôt que rouge. */
+    destructive?: boolean;
+    onconfirm: () => unknown;
   } = $props();
 
   let busy = $state(false);
@@ -39,7 +42,7 @@
     </AlertDialog.Header>
     <AlertDialog.Footer>
       <AlertDialog.Cancel disabled={busy}>{i18n.t.common.cancel}</AlertDialog.Cancel>
-      <AlertDialog.Action class={buttonVariants({ variant: 'destructive' })} disabled={busy} onclick={confirm}>
+      <AlertDialog.Action class={buttonVariants({ variant: destructive ? 'destructive' : 'default' })} disabled={busy} onclick={confirm}>
         {confirmLabel}
       </AlertDialog.Action>
     </AlertDialog.Footer>

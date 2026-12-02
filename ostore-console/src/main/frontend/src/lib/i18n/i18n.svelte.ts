@@ -48,3 +48,9 @@ export function statusLabel(status: string | undefined): string {
   const labels: Record<string, string> = i18n.t.objects.statuses;
   return status ? (labels[status] ?? status) : '—';
 }
+
+/** Statut d'une transaction dans la langue de l'interface ; un statut inconnu de la console s'affiche tel quel. */
+export function transactionStatusLabel(status: string | undefined): string {
+  const labels: Record<string, string> = i18n.t.transactions.statuses;
+  return status ? (labels[status] ?? status) : '—';
+}
