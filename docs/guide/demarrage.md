@@ -1,7 +1,8 @@
 # Démarrage rapide
 
-> ⚠️ L'API et la console ne sont **pas authentifiées** avant le jalon M5
-> ([ADR-0008](../adr/0008-api-authentication.md)). Ne jamais exposer OStore sur Internet : voir
+> 🔐 La sécurité est **active par défaut** : sans émetteur de jetons configuré, OStore refuse de démarrer
+> ([ADR-0008](../adr/0008-api-authentication.md), [configuration](configuration.md)). Les exemples de cette page la
+> coupent (`OSTORE_SECURITY_ENABLED=false`) pour un essai local : ne jamais exposer OStore ainsi, voir
 > [Déploiement](deploiement.md#sécurité).
 
 ## Avec Docker Compose (le plus rapide)
@@ -24,6 +25,7 @@ docker run --rm -p 127.0.0.1:8080:8080 \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5432/ostore \
   -e SPRING_DATASOURCE_USERNAME=ostore \
   -e SPRING_DATASOURCE_PASSWORD=ostore \
+  -e OSTORE_SECURITY_ENABLED=false \
   -v ostore-data:/app/data \
   ghcr.io/doriangrelu/ostore:edge
 ```
@@ -35,7 +37,8 @@ wrapper.
 
 ```bash
 ./mvnw -B verify                              # build complet et tests
-./mvnw -B spring-boot:run -pl ostore-server   # lancement (base à configurer, voir ci-dessous)
+./mvnw -B spring-boot:run -pl ostore-server -Dspring-boot.run.arguments=--ostore.security.enabled=false
+                                              # lancement local sans sécurité (base à configurer, voir ci-dessous)
 ```
 
 Le serveur a besoin d'une base : renseigner `spring.datasource.*` (voir [Configuration](configuration.md#base-de-données)),

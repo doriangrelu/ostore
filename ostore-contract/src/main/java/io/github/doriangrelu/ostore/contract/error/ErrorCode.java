@@ -39,6 +39,10 @@ public enum ErrorCode {
     UNKNOWN_STORAGE_DRIVER(400),
     /** Stratégie de chemins inconnue ou emplacement hors des règles (relatif, sans {@code ..}). */
     INVALID_STORAGE_SETTINGS(400),
+    /** Jeton absent, invalide, expiré ou d'un émetteur inconnu (sécurité active, ADR-0008). */
+    UNAUTHENTICATED(401),
+    /** Le jeton est valide mais ne porte pas le droit requis par l'opération (ADR-0008 §3). */
+    ACCESS_DENIED(403),
     BUCKET_NOT_FOUND(404),
     OBJECT_NOT_FOUND(404),
     TRANSACTION_NOT_FOUND(404),

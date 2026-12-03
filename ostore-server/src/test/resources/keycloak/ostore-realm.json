@@ -1,0 +1,214 @@
+{
+  "realm": "ostore",
+  "enabled": true,
+  "clientScopes": [
+    {
+      "name": "ostore.read",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "ostore.write",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "ostore.admin",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "basic",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "roles",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "profile",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ostore-audience",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "ostore audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "ostore-server",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "ostore-admin"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ostore-reader",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "ostore-reader",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile",
+        "ostore.read",
+        "ostore-audience"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "ostore-writer",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "ostore-writer",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile",
+        "ostore.write",
+        "ostore-audience"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "ostore-admin",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "ostore-admin",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile",
+        "ostore.admin",
+        "ostore-audience"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "ostore-nobody",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "ostore-nobody",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile",
+        "ostore-audience"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "ostore-server",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "ostore-server",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ],
+      "optionalClientScopes": []
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-ostore-admin",
+      "enabled": true,
+      "serviceAccountClientId": "ostore-admin",
+      "realmRoles": [
+        "ostore-admin"
+      ]
+    }
+  ]
+}

@@ -2,8 +2,8 @@
 #
 #   docker compose -f deploy/docker-compose.yml up -d
 #
-# API et console ne sont pas authentifiées avant le jalon M5 (ADR-0008) : les ports ne sont publiés que sur la boucle
-# locale. Changer le mot de passe avant tout usage autre que local.
+# Exemple local, sécurité coupée (ADR-0008) : les ports ne sont publiés que sur la boucle locale. Pour un autre usage,
+# activer la sécurité (docs/guide/configuration.md) et changer le mot de passe de la base.
 name: ostore
 
 services:
@@ -32,6 +32,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ostore
       SPRING_DATASOURCE_PASSWORD: ostore
       OSTORE_CONSOLE_ENABLED: "true"
+      # Sans fournisseur d'identité dans cet exemple : API et console ouvertes.
+      OSTORE_SECURITY_ENABLED: "false"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

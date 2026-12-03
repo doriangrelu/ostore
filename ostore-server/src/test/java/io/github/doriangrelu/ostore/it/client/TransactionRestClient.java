@@ -39,9 +39,19 @@ public final class TransactionRestClient implements TransactionApi {
     private final RestClient http;
 
     public TransactionRestClient(String baseUrl) {
+        this(baseUrl, null);
+    }
+
+    /** Client qui présente {@code bearerToken} en {@code Authorization: Bearer} (aucun en-tête s'il est nul). */
+    public TransactionRestClient(String baseUrl, @Nullable String bearerToken) {
         this.http = RestClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
+                .defaultHeaders(headers -> {
+                    if (bearerToken != null) {
+                        headers.setBearerAuth(bearerToken);
+                    }
+                })
                 .build();
     }
 

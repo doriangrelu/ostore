@@ -57,10 +57,20 @@ public final class ObjectRestClient implements ObjectApi {
     private final RestClient http;
 
     public ObjectRestClient(String baseUrl) {
+        this(baseUrl, null);
+    }
+
+    /** Client qui présente {@code bearerToken} en {@code Authorization: Bearer} (aucun en-tête s'il est nul). */
+    public ObjectRestClient(String baseUrl, @Nullable String bearerToken) {
         var jdk = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
         this.http = RestClient.builder()
                 .baseUrl(baseUrl)
                 .requestFactory(new JdkClientHttpRequestFactory(jdk))
+                .defaultHeaders(headers -> {
+                    if (bearerToken != null) {
+                        headers.setBearerAuth(bearerToken);
+                    }
+                })
                 .build();
     }
 

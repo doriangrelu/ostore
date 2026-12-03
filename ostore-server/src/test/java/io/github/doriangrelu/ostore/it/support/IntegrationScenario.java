@@ -45,6 +45,15 @@ public interface IntegrationScenario {
     /** Client REST des transactions, construit sur l'interface {@code TransactionApi} du contrat. */
     TransactionRestClient transactions();
 
+    /** Client REST des buckets qui présente ce jeton d'accès (sécurité active, ADR-0008). */
+    OStoreRestClient rest(String bearerToken);
+
+    /** Client REST des objets qui présente ce jeton d'accès. */
+    ObjectRestClient objects(String bearerToken);
+
+    /** Client REST des transactions qui présente ce jeton d'accès. */
+    TransactionRestClient transactions(String bearerToken);
+
     /** Accès au stockage physique (chemins enregistrés, présence des blobs). */
     StorageProbe storage();
 

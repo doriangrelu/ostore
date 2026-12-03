@@ -18,9 +18,10 @@ COPY --chown=ostore:ostore ostore-server/target/ostore-server-*.jar /app/ostore.
 
 USER ostore
 
-# L'API n'est pas authentifiée avant le jalon M5 (ADR-0008) : OStore n'écoute que sur 127.0.0.1 par défaut, ce qui
-# rendrait le conteneur injoignable. Le port n'est donc ouvert à l'intérieur du conteneur que pour être publié :
-# toujours le lier à une interface de confiance (-p 127.0.0.1:8080:8080), jamais à Internet.
+# Écoute sur toutes les interfaces du conteneur, même sécurité coupée (OStore se replierait sinon sur 127.0.0.1 et
+# deviendrait injoignable). Sécurité active par défaut (ADR-0008) : fournir l'émetteur des jetons
+# (SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI) ; coupée (OSTORE_SECURITY_ENABLED=false), ne publier le port
+# que sur une interface de confiance (-p 127.0.0.1:8080:8080).
 ENV SERVER_ADDRESS=0.0.0.0
 
 EXPOSE 8080

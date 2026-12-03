@@ -28,6 +28,7 @@ import io.github.doriangrelu.ostore.contract.dto.UpdateBucketStorageRequest;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
@@ -42,9 +43,19 @@ public final class OStoreRestClient implements BucketApi {
     private final RestClient http;
 
     public OStoreRestClient(String baseUrl) {
+        this(baseUrl, null);
+    }
+
+    /** Client qui présente {@code bearerToken} en {@code Authorization: Bearer} (aucun en-tête s'il est nul). */
+    public OStoreRestClient(String baseUrl, @Nullable String bearerToken) {
         this.http = RestClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
+                .defaultHeaders(headers -> {
+                    if (bearerToken != null) {
+                        headers.setBearerAuth(bearerToken);
+                    }
+                })
                 .build();
     }
 
@@ -121,5 +132,19 @@ public final class OStoreRestClient implements BucketApi {
     /** Document OpenAPI publié par le serveur. */
     public String openApiDocument() {
         return http.get().uri("/v3/api-docs").retrieve().body(String.class);
+    }
+
+    /**
+     * Appel brut de l'API, sans lever d'erreur sur un statut 4xx : statut, en-têtes et corps (JSON éventuel) rendus
+     * tels quels. Sert aux scénarios de sécurité, qui regardent les refus eux-mêmes.
+     */
+    public ResponseEntity<String> exchange(HttpMethod method, String path, @Nullable String jsonBody) {
+        var request = http.method(method).uri(path);
+        if (jsonBody != null) {
+            request.contentType(MediaType.APPLICATION_JSON).body(jsonBody);
+        }
+        return request.exchange((ignored, response) -> ResponseEntity.status(response.getStatusCode())
+                .headers(response.getHeaders())
+                .body(new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8)));
     }
 }

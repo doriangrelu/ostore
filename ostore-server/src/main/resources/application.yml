@@ -1,11 +1,16 @@
-server:
-  # API non authentifiée jusqu'au jalon M5 (ADR-0008) : écoute locale par défaut (décision du 2026-11-30). Pour
-  # exposer OStore (conteneur, réseau interne), surcharger server.address, en connaissance de cause.
-  address: 127.0.0.1
+# server.address : toutes les interfaces quand la sécurité est active, 127.0.0.1 quand elle est coupée (ADR-0008 §1) ;
+# une valeur explicite l'emporte.
 
 spring:
   application:
     name: ostore
+  autoconfigure:
+    # Pas d'utilisateur ni de mot de passe générés : OStore n'authentifie que par jeton OAuth2 (ADR-0008).
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  # Fournisseur des jetons (ADR-0008 §2), sous spring.security.oauth2.resourceserver, selon ostore.security.token-type :
+  # - jwt : jwt.issuer-uri (ou jwt.jwk-set-uri), et facultativement jwt.audiences ;
+  # - opaque : opaquetoken.introspection-uri, opaquetoken.client-id, opaquetoken.client-secret.
+  # Sécurité active sans ces réglages : OStore refuse de démarrer.
   threads:
     virtual:
       # Directive projet : toutes les requêtes et tâches planifiées s'exécutent sur des virtual threads.
@@ -31,6 +36,20 @@ springdoc:
   paths-to-match: /api/**
 
 ostore:
+  security:
+    # Authentification de l'API par jeton OAuth2 (ADR-0008). false : API ouverte à quiconque l'atteint, pour le
+    # développement seulement (avertissement au démarrage).
+    enabled: true
+    # jwt (signature vérifiée par les clés de l'émetteur) | opaque (introspection auprès du fournisseur).
+    token-type: jwt
+    authorities:
+      # Claim qui porte les droits, chemin à points (ex. realm_access.roles pour les rôles de realm Keycloak) ;
+      # liste séparée par des espaces ou tableau.
+      claim: scope
+      # Valeurs qui donnent chaque droit ; administration ⊃ écriture ⊃ lecture.
+      read: ostore.read
+      write: ostore.write
+      admin: ostore.admin
   storage:
     # Instance de driver attribuée aux nouveaux buckets.
     default-driver: local
@@ -42,8 +61,8 @@ ostore:
         properties:
           root: ./data/blobs
   console:
-    # Console d'administration sous /console (ADR-0017). Désactivée par défaut : tant que l'API n'est pas
-    # authentifiée (ADR-0008), ne l'activer qu'en développement ou sur un réseau de confiance.
+    # Console d'administration sous /console (ADR-0017). Désactivée par défaut ; sa connexion OIDC arrive avec T5.4
+    # (ADR-0008 §4) : d'ici là, ne l'activer que sécurité coupée, en développement.
     enabled: false
   limits:
     # Taille maximale d'un objet (ADR-0018), en unités binaires (10GB = 10 Gio) : au-delà, 413 avant d'écrire.

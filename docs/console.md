@@ -4,9 +4,10 @@ Interface web pour consulter et administrer les buckets, les objets et les trans
 ([ADR-0017](adr/0017-admin-console.md)). C'est une application Svelte servie par OStore lui-même, sous `/console`,
 qui n'appelle que l'API publique `/api/v1` : tout ce qu'elle fait, un client de l'API peut le faire.
 
-> ⚠️ **Sécurité.** L'API et la console ne sont pas authentifiées avant le jalon M5 ([ADR-0008](adr/0008-api-authentication.md)).
-> La console est **désactivée par défaut** et OStore n'écoute que sur `127.0.0.1`. Ne l'activer qu'en développement
-> ou sur un réseau de confiance : quiconque l'atteint peut lire, remplacer et supprimer tous les objets.
+> ⚠️ **Sécurité.** La connexion à la console (code d'autorisation OIDC, [ADR-0008](adr/0008-api-authentication.md) §4)
+> arrive avec T5.4 : d'ici là, la console ne fonctionne que sécurité coupée (`ostore.security.enabled=false`, écoute sur
+> `127.0.0.1`). Elle est **désactivée par défaut** ; ne l'activer qu'en développement : quiconque l'atteint peut lire,
+> remplacer et supprimer tous les objets.
 
 ## Activer la console
 

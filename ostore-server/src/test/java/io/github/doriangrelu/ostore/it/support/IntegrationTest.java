@@ -49,7 +49,9 @@ import org.springframework.transaction.support.TransactionTemplate;
             "ostore.migration.interval=PT0.5S",
             "ostore.migration.postpone-delay=PT1S",
             "ostore.purge.delay=PT0S",
-            "ostore.transactions.expiration-interval=PT0.5S"
+            "ostore.transactions.expiration-interval=PT0.5S",
+            // Scénarios métier sans authentification ; les scénarios de sécurité la réactivent (ADR-0008).
+            "ostore.security.enabled=false"
         })
 abstract class IntegrationTest implements IntegrationScenario {
 
@@ -87,6 +89,21 @@ abstract class IntegrationTest implements IntegrationScenario {
     }
 
     @Override
+    public OStoreRestClient rest(String bearerToken) {
+        return new OStoreRestClient(baseUrl(), bearerToken);
+    }
+
+    @Override
+    public ObjectRestClient objects(String bearerToken) {
+        return new ObjectRestClient(baseUrl(), bearerToken);
+    }
+
+    @Override
+    public TransactionRestClient transactions(String bearerToken) {
+        return new TransactionRestClient(baseUrl(), bearerToken);
+    }
+
+    @Override
     public StorageProbe storage() {
         return new StorageProbe(objectRepository, drivers);
     }
@@ -103,7 +120,8 @@ abstract class IntegrationTest implements IntegrationScenario {
     }
 
     private String baseUrl() {
-        // Adresse IPv4 explicite : le serveur n'écoute que sur 127.0.0.1, et « localhost » peut se résoudre en ::1.
+        // Adresse IPv4 explicite : sans sécurité, le serveur n'écoute que sur 127.0.0.1, et « localhost » peut se
+        // résoudre en ::1.
         return "http://127.0.0.1:" + port;
     }
 }

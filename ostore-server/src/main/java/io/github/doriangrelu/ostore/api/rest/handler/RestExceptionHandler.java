@@ -94,7 +94,8 @@ public class RestExceptionHandler {
                 .body(problem(ErrorCode.STORAGE_ERROR, "The storage backend failed, retry later"));
     }
 
-    private static ProblemDetail problem(ErrorCode code, String detail) {
+    /** {@code ProblemDetail} d'une erreur de l'API : statut du code, détail et propriété {@code code}. */
+    public static ProblemDetail problem(ErrorCode code, String detail) {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(code.httpStatus()), detail);
         problem.setProperty(ErrorCode.PROPERTY, code.name());
         return problem;

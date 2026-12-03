@@ -5,7 +5,8 @@ Sa description OpenAPI est servie par chaque instance sur `/v3/api-docs`. Le mod
 interfaces Java (annotations Spring MVC) et les DTO : un client Feign ou tout client généré s'en sert directement
 ([ADR-0003](../adr/0003-contract-module.md)).
 
-> ⚠️ Pas d'authentification avant le jalon M5 ([ADR-0008](../adr/0008-api-authentication.md)).
+> 🔐 Sécurité active par défaut : chaque appel présente un jeton OAuth2 (`Authorization: Bearer …`), sinon `401`
+> ([ADR-0008](../adr/0008-api-authentication.md), [configuration](configuration.md)). Les exemples ci-dessous l'omettent.
 
 ## Principes
 

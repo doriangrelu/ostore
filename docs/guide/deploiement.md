@@ -2,14 +2,13 @@
 
 ## Sécurité
 
-> ⚠️ **L'API et la console ne sont pas authentifiées** avant le jalon M5
-> ([ADR-0008](../adr/0008-api-authentication.md)). Quiconque atteint le port HTTP peut lire, remplacer et supprimer
-> tous les objets.
+> 🔐 **L'API est authentifiée par jeton OAuth2**, JWT ou opaque ([ADR-0008](../adr/0008-api-authentication.md)) :
+> sécurité active par défaut, OStore écoute alors sur toutes les interfaces. Réglages : [configuration](configuration.md).
+> La connexion à la console arrive avec T5.4 : d'ici là, ne l'activer que sécurité coupée, en local.
 
-- Par défaut, OStore n'écoute que sur `127.0.0.1` et la console est désactivée.
-- Ne jamais publier le port sur Internet. Le réserver à un réseau de confiance, derrière un réseau privé ou un
-  proxy qui authentifie les appels.
-- Dans Docker, publier le port sur une interface de confiance : `-p 127.0.0.1:8080:8080`.
+- Sécurité coupée (`ostore.security.enabled=false`) : quiconque atteint le port peut lire, remplacer et supprimer tous
+  les objets. OStore n'écoute alors que sur `127.0.0.1` ; dans Docker, publier le port sur une interface de confiance
+  (`-p 127.0.0.1:8080:8080`), jamais sur Internet.
 - Les identifiants du driver S3 ne sont jamais renvoyés par l'API, mais restent en clair dans la configuration :
   les fournir par secret ou variable d'environnement, pas dans une image ni un dépôt.
 
