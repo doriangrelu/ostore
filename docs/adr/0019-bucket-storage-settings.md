@@ -47,7 +47,8 @@ Contraintes :
   absolu sous la racine ; S3 : `s3://<bucket>/<clé>`, sans endpoint ni identifiants).
   `GET /api/v1/objects/{id}/storage`, endpoint dédié et appelé par le seul détail d'un objet, renvoie le driver, le
   chemin enregistré, cette adresse, la révision du blob et celle du bucket ; les listes et les réponses de dépôt
-  n'exposent aucun chemin. Même réserve que la page Drivers avant M5.
+  n'exposent aucun chemin. Même réserve que la page Drivers avant M5 ; sécurité active, ces informations sont
+  réservées au droit d'administration (ADR-0008 §3).
 
 ### 2. Réglages de stockage d'un bucket
 - Un bucket porte des **réglages de stockage** (`storage`) :

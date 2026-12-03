@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 /**
- * Refus de sécurité de l'API (ADR-0008) : {@code 401} et {@code 403} au format {@code ProblemDetail}, avec le défi
- * {@code WWW-Authenticate} standard. La chaîne de sécurité est configurée dans l'infrastructure.
+ * Sécurité de l'API côté REST (ADR-0008) : droit requis par route, refus {@code 401} et {@code 403} au format
+ * {@code ProblemDetail} avec le défi {@code WWW-Authenticate} standard. La chaîne de sécurité est configurée dans
+ * l'infrastructure.
  */
 @NullMarked
 package io.github.doriangrelu.ostore.api.rest.security;

@@ -105,6 +105,19 @@ class OpenApiIT extends PostgresIntegrationTest {
                         .isEqualTo("#/components/schemas/ProblemDetail")));
     }
 
+    /** Sécurité active par défaut (ADR-0008) : jeton Bearer déclaré, refus 401 et 403 décrits sur chaque opération. */
+    @Test
+    void should_describe_the_bearer_token_security() {
+        var specification = JSON.readTree(rest().openApiDocument());
+
+        assertThat(specification.at("/components/securitySchemes/bearer/scheme").asString())
+                .isEqualTo("bearer");
+        assertThat(specification.at("/security/0/bearer").isArray()).isTrue();
+        operations(specification).forEach((operation, responses) -> assertThat(responses.propertyNames())
+                .as("security refusals of %s", operation)
+                .contains("401", "403"));
+    }
+
     @Test
     void should_not_serve_the_console_by_default() {
         // La console est désactivée par défaut (ADR-0017) : /console n'existe pas

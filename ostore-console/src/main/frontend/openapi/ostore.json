@@ -4,6 +4,9 @@
     "title" : "OpenAPI definition",
     "version" : "v0"
   },
+  "security" : [ {
+    "bearer" : [ ]
+  } ],
   "tags" : [ {
     "name" : "Objects",
     "description" : "Binary objects, addressed by their identifier"
@@ -16,6 +19,9 @@
   }, {
     "name" : "Drivers",
     "description" : "Configured storage driver instances"
+  }, {
+    "name" : "Identity",
+    "description" : "Caller identity and rights"
   }, {
     "name" : "Layouts",
     "description" : "Blob path layouts"
@@ -88,6 +94,26 @@
           },
           "416" : {
             "description" : "RANGE_NOT_SATISFIABLE",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -234,6 +260,26 @@
               }
             }
           },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
             "content" : {
@@ -274,6 +320,26 @@
           },
           "404" : {
             "description" : "BUCKET_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -350,6 +416,26 @@
           },
           "409" : {
             "description" : "CONCURRENT_UPDATE (settings changed meanwhile, retry)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -444,6 +530,26 @@
               }
             }
           },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
             "content" : {
@@ -483,6 +589,26 @@
           },
           "400" : {
             "description" : "INVALID_TTL",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -541,6 +667,26 @@
           },
           "409" : {
             "description" : "TRANSACTION_CLOSED (committed)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -627,6 +773,26 @@
               }
             }
           },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
             "content" : {
@@ -677,6 +843,26 @@
           },
           "409" : {
             "description" : "TRANSACTION_CLOSED (rolled back or expired)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -780,6 +966,26 @@
               }
             }
           },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
             "content" : {
@@ -805,6 +1011,26 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/BucketListResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -858,6 +1084,26 @@
           },
           "409" : {
             "description" : "BUCKET_ALREADY_EXISTS",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -943,6 +1189,26 @@
           },
           "404" : {
             "description" : "BUCKET_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -1089,6 +1355,26 @@
               }
             }
           },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
             "content" : {
@@ -1129,6 +1415,26 @@
           },
           "404" : {
             "description" : "TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -1215,6 +1521,26 @@
               }
             }
           },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
             "content" : {
@@ -1264,6 +1590,26 @@
           },
           "404" : {
             "description" : "OBJECT_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -1330,6 +1676,26 @@
               }
             }
           },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
             "content" : {
@@ -1387,6 +1753,75 @@
               }
             }
           },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me" : {
+      "get" : {
+        "tags" : [ "Identity" ],
+        "summary" : "Get the caller's name and rights",
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "description" : "Caller identity",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentityResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
             "content" : {
@@ -1416,6 +1851,26 @@
               }
             }
           },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
             "content" : {
@@ -1441,6 +1896,26 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/DriverListResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -1485,6 +1960,26 @@
           },
           "404" : {
             "description" : "STORAGE_DRIVER_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -1541,6 +2036,26 @@
               }
             }
           },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
             "content" : {
@@ -1572,6 +2087,26 @@
           },
           "404" : {
             "description" : "BUCKET_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -1998,6 +2533,29 @@
           }
         }
       },
+      "IdentityResponse" : {
+        "type" : "object",
+        "description" : "Caller identity and rights",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "Caller name (preferred_username, else subject); anonymous when security is disabled"
+          },
+          "securityEnabled" : {
+            "type" : "boolean",
+            "description" : "False when security is disabled: every call has every right"
+          },
+          "rights" : {
+            "type" : "array",
+            "description" : "Rights granted to the caller, implied rights included",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "READ", "WRITE", "ADMIN" ]
+            },
+            "uniqueItems" : true
+          }
+        }
+      },
       "LayoutListResponse" : {
         "type" : "object",
         "description" : "Available blob path layouts, sorted by name",
@@ -2180,6 +2738,13 @@
             "description" : "Status of the closed transaction, on TRANSACTION_CLOSED"
           }
         }
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "type" : "http",
+        "description" : "OAuth2 access token, JWT or opaque depending on the configuration",
+        "scheme" : "bearer"
       }
     }
   }

@@ -18,6 +18,21 @@ interfaces Java (annotations Spring MVC) et les DTO : un client Feign ou tout cl
 - **Les dates sont en UTC** (ISO-8601), les durées en ISO-8601 (`PT15M`, `P1D`).
 - **Les erreurs** suivent la RFC 9457 (`application/problem+json`) avec une propriété `code` stable.
 
+## Droits
+
+Sécurité active, chaque route exige un droit, tiré du jeton ([ADR-0008](../adr/0008-api-authentication.md) §3,
+claim et valeurs dans la [configuration](configuration.md)). Les droits se cumulent : l'administration inclut
+l'écriture, qui inclut la lecture. Droit manquant : `403 ACCESS_DENIED`.
+
+| Droit | Routes |
+|---|---|
+| Lecture | `GET` / `HEAD` des buckets, des objets d'un bucket, d'un objet, de son contenu, des transactions |
+| Écriture | dépôt, remplacement, copie et suppression d'objets ; ouverture, validation, annulation et prolongation de transactions |
+| Administration | création et suppression de buckets, réglages de stockage ; drivers, stratégies de chemins, emplacement du blob d'un objet |
+
+`GET /api/v1/me` renvoie le nom de l'appelant et ses droits reconnus (authentification seule) : pratique pour
+vérifier un jeton. Sécurité coupée, l'appelant est `anonymous` et a tous les droits.
+
 ## Buckets
 
 | Opération | Requête |

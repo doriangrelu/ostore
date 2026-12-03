@@ -15,21 +15,29 @@
  */
 package io.github.doriangrelu.ostore.it.scenario;
 
+import static io.github.doriangrelu.ostore.it.support.IntegrationScenario.problemOf;
 import static io.github.doriangrelu.ostore.it.support.KeycloakContainerSupport.token;
 import static io.github.doriangrelu.ostore.it.support.KeycloakContainerSupport.tokenFromOtherRealm;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
+import io.github.doriangrelu.ostore.contract.dto.AccessRight;
+import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
 import io.github.doriangrelu.ostore.it.support.IntegrationScenario;
+import io.github.doriangrelu.ostore.it.support.IntegrationScenario.Problem;
 import io.github.doriangrelu.ostore.it.support.KeycloakContainerSupport;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 
 /**
- * Authentification de l'API (ADR-0008), sécurité active : jeton absent, jeton d'un autre émetteur, jeton valide.
- * Identiques en JWT et en jeton opaque ; les jetons viennent de {@link KeycloakContainerSupport}.
+ * Authentification et droits de l'API (ADR-0008), sécurité active : jeton absent, jeton d'un autre émetteur, droits
+ * de lecture, d'écriture et d'administration par route. Identiques en JWT et en jeton opaque ; les jetons viennent de
+ * {@link KeycloakContainerSupport}.
  */
 public interface SecurityScenarios extends IntegrationScenario {
 
@@ -64,6 +72,135 @@ public interface SecurityScenarios extends IntegrationScenario {
                         .getStatusCode()
                         .value())
                 .isEqualTo(200);
+    }
+
+    @Test
+    default void should_let_a_reader_only_read() {
+        var reader = token("ostore-reader");
+        var bucket = adminBucket();
+        var object = objects(token("ostore-admin")).create(bucket, "a.txt", "text/plain", HELLO);
+
+        // Then : le lecteur liste, lit et interroge (HEAD) le contenu
+        assertThat(rest(reader)
+                        .exchange(HttpMethod.GET, ApiPaths.BUCKETS, null)
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(200);
+        assertThat(objects(reader).read(object.id())).isEqualTo(HELLO);
+        assertThat(rest(reader)
+                        .exchange(HttpMethod.HEAD, path(ApiPaths.OBJECT_CONTENT, object.id()), null)
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(200);
+
+        // But : il ne crée ni bucket ni objet
+        assertRefused(
+                rest(reader).exchange(HttpMethod.POST, ApiPaths.BUCKETS, bucketJson(uniqueBucketName())),
+                403,
+                "ACCESS_DENIED");
+        assertThat(problemOf(() -> objects(reader).create(bucket, "b.txt", "text/plain", HELLO)))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(403, "ACCESS_DENIED");
+    }
+
+    @Test
+    default void should_let_a_writer_write_objects_but_not_buckets() {
+        var writer = token("ostore-writer");
+        var bucket = adminBucket();
+
+        // When : l'écrivain dépose, remplace, supprime un objet, et valide une transaction
+        var object = objects(writer).create(bucket, "a.txt", "text/plain", HELLO);
+        objects(writer).replace(object.id(), "text/plain", "bonjour".getBytes(StandardCharsets.UTF_8));
+        objects(writer).delete(object.id());
+        var transaction = transactions(writer).open((Duration) null);
+        transactions(writer).commit(transaction.id());
+
+        // But : il ne gère ni les buckets ni les drivers
+        assertRefused(
+                rest(writer).exchange(HttpMethod.POST, ApiPaths.BUCKETS, bucketJson(uniqueBucketName())),
+                403,
+                "ACCESS_DENIED");
+        assertRefused(
+                rest(writer).exchange(HttpMethod.DELETE, ApiPaths.BUCKETS + "/" + bucket, null), 403, "ACCESS_DENIED");
+        assertRefused(rest(writer).exchange(HttpMethod.GET, ApiPaths.DRIVERS, null), 403, "ACCESS_DENIED");
+    }
+
+    @Test
+    default void should_reserve_operations_details_to_administrators() {
+        var admin = token("ostore-admin");
+        var bucket = adminBucket();
+        var object = objects(admin).create(bucket, "a.txt", "text/plain", HELLO);
+        var objectStorage = path(ApiPaths.OBJECT_STORAGE, object.id());
+        var bucketStorage = ApiPaths.BUCKET_STORAGE.replace("{name}", bucket);
+
+        // Then : chemins, endpoints et réglages de stockage ne sont montrés qu'à l'administration
+        for (var client : new String[] {"ostore-reader", "ostore-writer"}) {
+            var token = token(client);
+            assertRefused(rest(token).exchange(HttpMethod.GET, objectStorage, null), 403, "ACCESS_DENIED");
+            assertRefused(rest(token).exchange(HttpMethod.GET, bucketStorage, null), 403, "ACCESS_DENIED");
+            assertRefused(rest(token).exchange(HttpMethod.GET, ApiPaths.LAYOUTS, null), 403, "ACCESS_DENIED");
+        }
+        assertThat(rest(admin)
+                        .exchange(HttpMethod.GET, objectStorage, null)
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(200);
+        assertThat(rest(admin)
+                        .exchange(HttpMethod.GET, bucketStorage, null)
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(200);
+        assertThat(rest(admin)
+                        .exchange(HttpMethod.GET, ApiPaths.DRIVERS, null)
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(200);
+    }
+
+    @Test
+    default void should_deny_a_token_without_ostore_rights() {
+        var nobody = token("ostore-nobody");
+
+        assertRefused(rest(nobody).exchange(HttpMethod.GET, ApiPaths.BUCKETS, null), 403, "ACCESS_DENIED");
+
+        // And : il peut toujours savoir qui il est, et qu'il n'a aucun droit
+        var identity = rest(nobody).identity();
+        assertThat(identity.securityEnabled()).isTrue();
+        assertThat(identity.rights()).isEmpty();
+    }
+
+    @Test
+    default void should_tell_who_is_calling() {
+        var identity = rest(token("ostore-admin")).identity();
+
+        assertThat(identity.name()).isEqualTo("service-account-ostore-admin");
+        assertThat(identity.securityEnabled()).isTrue();
+        assertThat(identity.rights()).containsExactlyInAnyOrder(AccessRight.READ, AccessRight.WRITE, AccessRight.ADMIN);
+    }
+
+    @Test
+    default void should_deny_an_unmapped_api_route() {
+        // Then : une route de l'API absente de la table des droits est refusée, même à l'administration
+        assertRefused(
+                rest(token("ostore-admin")).exchange(HttpMethod.GET, "/api/v1/unknown", null), 403, "ACCESS_DENIED");
+    }
+
+    /** Contenu d'objet des scénarios. */
+    byte[] HELLO = "hello".getBytes(StandardCharsets.UTF_8);
+
+    /** Bucket créé par l'administration, au nom unique. */
+    private String adminBucket() {
+        var name = uniqueBucketName();
+        rest(token("ostore-admin")).create(new CreateBucketRequest(name));
+        return name;
+    }
+
+    private static String path(String template, UUID id) {
+        return template.replace("{id}", id.toString());
+    }
+
+    private static String bucketJson(String name) {
+        return "{\"name\":\"" + name + "\"}";
     }
 
     /** Refus au format ProblemDetail : statut HTTP et code métier. */

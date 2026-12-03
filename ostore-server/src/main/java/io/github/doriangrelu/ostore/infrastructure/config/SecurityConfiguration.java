@@ -16,7 +16,10 @@
 package io.github.doriangrelu.ostore.infrastructure.config;
 
 import io.github.doriangrelu.ostore.infrastructure.properties.SecurityProperties;
+import io.github.doriangrelu.ostore.infrastructure.security.ClaimRights;
+import io.github.doriangrelu.ostore.infrastructure.security.TokenAuthentications;
 import jakarta.servlet.DispatcherType;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -24,6 +27,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.resource.OAuth2ResourceServerConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -34,7 +38,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 
 /**
  * Chaîne de sécurité de l'API (ADR-0008). Active : jeton {@code Bearer} exigé, vérifié en JWT ou par introspection,
- * sans session. Coupée ({@code ostore.security.enabled=false}) : tout est ouvert, comme avant M5.
+ * sans session ; droits tirés d'un claim du jeton et requis route par route (§3). Coupée ({@code ostore.security.enabled=false}) : tout est ouvert, comme avant M5.
  *
  * <p>Restent publics : la description OpenAPI (le contrat n'est pas un secret) et les fichiers de la console. Les
  * refus ({@code 401}, {@code 403}) sont écrits par les composants de l'adaptateur REST, reçus par leur seul type
@@ -53,7 +57,8 @@ public class SecurityConfiguration {
             ObjectProvider<JwtDecoder> jwtDecoders,
             ObjectProvider<OpaqueTokenIntrospector> introspectors,
             AuthenticationEntryPoint entryPoint,
-            AccessDeniedHandler deniedHandler) {
+            AccessDeniedHandler deniedHandler,
+            Consumer<AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry> routes) {
         // Les en-têtes de cache restent ceux d'OStore (contenus, console) ; ni session ni CSRF : appelants sans état.
         http.headers(headers -> headers.cacheControl(cache -> cache.disable()))
                 .csrf(csrf -> csrf.disable())
@@ -65,12 +70,15 @@ public class SecurityConfiguration {
             return http.build();
         }
 
-        http.authorizeHttpRequests(requests -> requests.dispatcherTypeMatchers(DispatcherType.ERROR)
-                        .permitAll()
-                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/console", "/console/**")
-                        .permitAll()
-                        .anyRequest()
-                        .authenticated())
+        http.authorizeHttpRequests(requests -> {
+                    requests.dispatcherTypeMatchers(DispatcherType.ERROR)
+                            .permitAll()
+                            .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/console", "/console/**")
+                            .permitAll();
+                    // Droit requis par route de l'API (adaptateur REST), puis authentification seule ailleurs.
+                    routes.accept(requests);
+                    requests.anyRequest().authenticated();
+                })
                 .exceptionHandling(exceptions ->
                         exceptions.authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
                 .oauth2ResourceServer(server -> {
@@ -85,10 +93,14 @@ public class SecurityConfiguration {
             SecurityProperties properties,
             ObjectProvider<JwtDecoder> jwtDecoders,
             ObjectProvider<OpaqueTokenIntrospector> introspectors) {
+        var rights = new ClaimRights(properties.authorities());
         switch (properties.tokenType()) {
-            case JWT -> server.jwt(jwt -> jwt.decoder(TokenVerifiers.jwtDecoder(jwtDecoders)));
+            case JWT ->
+                server.jwt(jwt -> jwt.decoder(TokenVerifiers.jwtDecoder(jwtDecoders))
+                        .jwtAuthenticationConverter(TokenAuthentications.jwt(rights)));
             case OPAQUE ->
-                server.opaqueToken(opaque -> opaque.introspector(TokenVerifiers.introspector(introspectors)));
+                server.opaqueToken(opaque -> opaque.introspector(TokenVerifiers.introspector(introspectors))
+                        .authenticationConverter(TokenAuthentications.opaque(rights)));
         }
     }
 }

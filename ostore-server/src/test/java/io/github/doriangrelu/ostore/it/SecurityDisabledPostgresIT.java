@@ -18,6 +18,7 @@ package io.github.doriangrelu.ostore.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
+import io.github.doriangrelu.ostore.contract.dto.AccessRight;
 import io.github.doriangrelu.ostore.it.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -37,5 +38,14 @@ class SecurityDisabledPostgresIT extends PostgresIntegrationTest {
         assertThat(created.getStatusCode().value()).isEqualTo(201);
         assertThat(listed.getStatusCode().value()).isEqualTo(200);
         assertThat(listed.getBody()).contains(name);
+    }
+
+    @Test
+    void should_grant_every_right_when_security_is_disabled() {
+        var identity = rest().identity();
+
+        assertThat(identity.securityEnabled()).isFalse();
+        assertThat(identity.name()).isEqualTo("anonymous");
+        assertThat(identity.rights()).containsExactlyInAnyOrder(AccessRight.READ, AccessRight.WRITE, AccessRight.ADMIN);
     }
 }
