@@ -56,7 +56,7 @@
         <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Versions non gérées par Spring Boot -->
-        <springdoc.version>3.1.1</springdoc.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <aws-sdk.version>2.55.5</aws-sdk.version>
         <!-- Keycloak en Testcontainers pour les TI de sécurité (ADR-0008) ; 4.4.x = Testcontainers 2.0 -->
