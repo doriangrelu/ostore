@@ -19,6 +19,8 @@ export const en = {
     signOut: 'Sign out',
     signOutFailed: 'Could not sign out. Try again.',
     loadFailed: 'Could not load your rights. Reload the page.',
+    notKept:
+      'You signed in, but OStore did not keep your session. Every request must reach the same OStore instance, and the browser must accept its session cookie.',
   },
   locale: {
     label: 'Language',

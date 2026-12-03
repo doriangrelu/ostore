@@ -23,8 +23,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -56,6 +58,8 @@ public final class ConsoleBrowser {
     private final String baseUrl;
 
     private final Map<String, Map<String, String>> cookies = new HashMap<>();
+
+    private final List<String> setCookies = new ArrayList<>();
 
     private final HttpClient client =
             HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
@@ -103,6 +107,24 @@ public final class ConsoleBrowser {
         return navigate(request);
     }
 
+    /** Appel d'OStore avec la session et, en plus, un jeton {@code Bearer} (sans jeton CSRF). */
+    public HttpResponse<String> sendWithToken(String method, String path, @Nullable String json, String token) {
+        var request = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .header("Authorization", "Bearer " + token)
+                .method(
+                        method,
+                        json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
+        if (json != null) {
+            request.header("Content-Type", "application/json");
+        }
+        return navigate(request);
+    }
+
+    /** En-têtes {@code Set-Cookie} reçus d'OStore, tels quels (attributs compris). */
+    public List<String> setCookieHeaders() {
+        return List.copyOf(setCookies);
+    }
+
     /** Valeur d'un cookie reçu d'OStore. */
     public Optional<String> cookie(String name) {
         return Optional.ofNullable(jar(URI.create(baseUrl)).get(name));
@@ -131,7 +153,11 @@ public final class ConsoleBrowser {
         }
 
         var response = send(builder.build());
-        response.headers().allValues("Set-Cookie").forEach(header -> keep(jar, header));
+        var setCookie = response.headers().allValues("Set-Cookie");
+        setCookie.forEach(header -> keep(jar, header));
+        if (uri.getAuthority().equals(URI.create(baseUrl).getAuthority())) {
+            setCookies.addAll(setCookie);
+        }
         return response;
     }
 

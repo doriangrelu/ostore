@@ -90,7 +90,9 @@ plutôt qu'un jeton obtenu par la SPA (exposé au JavaScript) ou un compte local
 - `POST /console/logout` (jeton CSRF exigé) répond `200 {"redirect": "<adresse>"}` plutôt qu'une redirection : la
   console se déconnecte par `fetch`, qui ne suit pas une redirection vers le fournisseur ; elle navigue vers l'adresse
   reçue (déconnexion du fournisseur avec retour sur `/console/`, ou `/console/` sans elle).
-- Le cookie `XSRF-TOKEN` n'est jamais posé en réponse à un appel porteur d'un en-tête `Authorization`.
+- Les appels porteurs d'un jeton `Bearer` ont leur propre chaîne de sécurité, sans état : ils ne lisent jamais la
+  session, n'en reçoivent pas les droits et ne reçoivent ni cookie de session ni `XSRF-TOKEN` (revue de T5.4,
+  2026-12-03). Un appel anonyme ne crée pas de session.
 
 ### 5. Tests
 - TI traversants (ADR-0011) contre un **Keycloak en Testcontainers** (directive de l'utilisateur, 2026-12-03) : un

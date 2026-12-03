@@ -16,7 +16,6 @@
 package io.github.doriangrelu.ostore.infrastructure.config;
 
 import io.github.doriangrelu.ostore.infrastructure.security.AccessTokenRights;
-import io.github.doriangrelu.ostore.infrastructure.security.ConsoleCsrfTokenRepository;
 import io.github.doriangrelu.ostore.infrastructure.security.JsonRedirectStrategy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -30,14 +29,14 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.authentication.AuthenticationEntryPointFailureHandler;
 
 /**
- * Connexion à la console par code d'autorisation (ADR-0008 §4), ajoutée à la chaîne de l'API quand la console et la
- * sécurité sont actives.
+ * Connexion à la console par code d'autorisation (ADR-0008 §4) : chaîne des requêtes sans jeton {@code Bearer}, quand
+ * la console et la sécurité sont actives ({@link SecurityConfiguration}).
  *
  * <ul>
  *   <li>Connexion : {@value #LOGIN} (code d'autorisation + PKCE), retour sur {@value #HOME} ; un échec répond
  *       {@code 401}, jamais une redirection qui bouclerait.
  *   <li>Session créée à la connexion seulement ; ses appels à l'API exigent le jeton CSRF (cookie {@code XSRF-TOKEN},
- *       en-tête {@code X-XSRF-TOKEN}). Un appel porteur d'un jeton {@code Bearer} n'utilise ni session ni CSRF.
+ *       en-tête {@code X-XSRF-TOKEN}).
  *   <li>Déconnexion : {@code POST} {@value #LOGOUT}, chez le fournisseur aussi s'il la propose ; la réponse donne à la
  *       console l'adresse où aller.
  * </ul>
@@ -76,9 +75,12 @@ final class ConsoleLogin {
                 registrations, OAuth2AuthorizationRequestRedirectFilter.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI);
         authorizationRequests.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
 
-        // Mode SPA (jeton lu dans le cookie, renvoyé en en-tête), sans cookie pour les appels porteurs d'un jeton.
-        http.csrf(csrf -> csrf.spa().csrfTokenRepository(new ConsoleCsrfTokenRepository()))
+        // Mode SPA : jeton lu dans le cookie XSRF-TOKEN, renvoyé dans l'en-tête X-XSRF-TOKEN.
+        http.csrf(csrf -> csrf.spa())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                // Aucune requête à rejouer après la connexion (retour toujours sur la console) : un appel anonyme
+                // ne crée pas de session.
+                .requestCache(cache -> cache.disable())
                 .oauth2Login(login -> login.loginPage(LOGIN)
                         .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(authorizationRequests))
                         .userInfoEndpoint(userInfo -> userInfo.oidcUserService(users))

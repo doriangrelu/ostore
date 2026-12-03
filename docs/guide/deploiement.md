@@ -79,6 +79,11 @@ deux fois le même élément. Elles doivent partager le même stockage de conten
 `filesystem`, ou un backend `s3`. Régler `maximum-pool-size` de chaque instance pour que la somme reste sous la limite
 de connexions de la base.
 
+Les appels de l'API, porteurs d'un jeton, sont sans état. La console, elle, garde la session de l'administrateur en
+mémoire, dans l'instance qui l'a connecté : avec la console activée et plusieurs instances, le répartiteur doit
+renvoyer chaque navigateur vers la même instance (affinité de session, sur le cookie `JSESSIONID`). Sans affinité, la
+connexion aboutit mais la session est aussitôt perdue ; la console l'indique au lieu de relancer la connexion.
+
 ## Exploitation
 
 | Sujet | À savoir |

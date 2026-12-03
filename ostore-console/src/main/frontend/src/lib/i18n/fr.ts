@@ -21,6 +21,8 @@ export const fr: Messages = {
     signOut: 'Se déconnecter',
     signOutFailed: 'Déconnexion impossible. Réessayez.',
     loadFailed: 'Impossible de charger vos droits. Rechargez la page.',
+    notKept:
+      "Vous êtes connecté, mais OStore n'a pas gardé votre session. Chaque requête doit atteindre la même instance d'OStore, et le navigateur doit accepter son cookie de session.",
   },
   locale: {
     label: 'Langue',

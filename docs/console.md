@@ -54,6 +54,9 @@ Sans cet enregistrement, OStore refuse de démarrer avec la console activée.
   `server.servlet.session.timeout` d'inactivité (30 min par défaut) ; un changement de droits vaut à la connexion
   suivante.
 - Les appels de la console à l'API portent le jeton CSRF (cookie `XSRF-TOKEN`, en-tête `X-XSRF-TOKEN`).
+- Plusieurs instances d'OStore : la session vit dans l'instance qui a connecté l'administrateur, le répartiteur doit
+  donc garder chaque navigateur sur la même instance ([déploiement](guide/deploiement.md#plusieurs-instances)). Une
+  connexion qui aboutit sans que la session soit gardée n'est pas relancée en boucle : la console affiche l'erreur.
 - Session expirée : la console renvoie vers la connexion. Déconnexion : menu de l'utilisateur, en haut à droite ; elle
   déconnecte aussi du fournisseur s'il le propose.
 

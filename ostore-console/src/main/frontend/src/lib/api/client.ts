@@ -1,4 +1,5 @@
 import createClient, { type Middleware } from 'openapi-fetch';
+import { startLogin } from '$lib/login';
 // schema.d.ts est généré (npm run generate, lancé aussi par dev, check et build) et n'est pas versionné.
 import type { components, paths } from './schema';
 
@@ -7,9 +8,6 @@ import type { components, paths } from './schema';
  * depuis la spécification versionnée dans openapi/ostore.json.
  */
 export const api = createClient<paths>({ baseUrl: '' });
-
-/** Connexion de la console par code d'autorisation, côté serveur (ADR-0008 §4). */
-export const LOGIN_URL = '/oauth2/authorization/ostore-console';
 
 /** Jeton CSRF de la session : cookie posé par OStore, renvoyé en en-tête sur tout appel qui modifie. */
 const CSRF_COOKIE = 'XSRF-TOKEN';
@@ -33,7 +31,7 @@ const session: Middleware = {
   },
   onResponse({ response }) {
     if (response.status === 401) {
-      window.location.assign(LOGIN_URL);
+      startLogin();
     }
     return response;
   },

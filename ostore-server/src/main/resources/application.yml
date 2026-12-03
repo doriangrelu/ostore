@@ -1,6 +1,13 @@
 # server.address : toutes les interfaces quand la sécurité est active, 127.0.0.1 quand elle est coupée (ADR-0008 §1) ;
 # une valeur explicite l'emporte.
 
+server:
+  servlet:
+    session:
+      cookie:
+        # Session de la console (ADR-0008 §4) : jamais envoyée par une requête tierce qui modifie.
+        same-site: lax
+
 spring:
   application:
     name: ostore

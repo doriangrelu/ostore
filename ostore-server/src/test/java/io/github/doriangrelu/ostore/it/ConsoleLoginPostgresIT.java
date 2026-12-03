@@ -74,6 +74,12 @@ class ConsoleLoginPostgresIT extends SecuredPostgresIntegrationTest {
         assertThat(me.statusCode()).isEqualTo(200);
         assertThat(browser.cookie(ConsoleBrowser.CSRF_COOKIE)).isPresent();
 
+        // And : le cookie de session n'est ni lisible par un script, ni envoyé par une requête tierce qui modifie
+        assertThat(browser.setCookieHeaders())
+                .filteredOn(header -> header.startsWith("JSESSIONID="))
+                .isNotEmpty()
+                .allSatisfy(header -> assertThat(header).contains("HttpOnly").containsIgnoringCase("SameSite=Lax"));
+
         // And : ses droits viennent du jeton d'accès (l'ID token n'a pas de claim scope)
         var identity = json(me);
         assertThat(identity.get("name").asString()).isEqualTo(USER);
@@ -110,6 +116,24 @@ class ConsoleLoginPostgresIT extends SecuredPostgresIntegrationTest {
         assertThat(response.statusCode()).isEqualTo(401);
         assertThat(response.uri().getPath()).isEqualTo(ApiPaths.BUCKETS);
         assertThat(json(response).get("code").asString()).isEqualTo("UNAUTHENTICATED");
+
+        // And : un appel anonyme ne crée pas de session sur le serveur
+        assertThat(response.headers().allValues("Set-Cookie")).noneMatch(header -> header.startsWith("JSESSIONID="));
+    }
+
+    @Test
+    void should_not_add_the_session_rights_to_a_token() {
+        // Given : un administrateur connecté, dont le navigateur porte la session
+        var browser = browser();
+        browser.login(USER, USER);
+        browser.get(ApiPaths.ME);
+
+        // When : un appel porte cette session et le jeton d'un lecteur
+        var response = browser.sendWithToken("POST", ApiPaths.BUCKETS, bucketJson(), token("ostore-reader"));
+
+        // Then : seuls les droits du jeton comptent, la session est ignorée
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(json(response).get("code").asString()).isEqualTo("ACCESS_DENIED");
     }
 
     @Test

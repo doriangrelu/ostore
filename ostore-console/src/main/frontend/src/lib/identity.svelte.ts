@@ -1,4 +1,5 @@
 import { api } from '$lib/api/client';
+import { loginBlocked, loginSucceeded } from '$lib/login';
 import { allows, type Right } from '$lib/rights';
 
 /**
@@ -11,12 +12,15 @@ class Identity {
   rights = $state<Right[]>([]);
   loaded = $state(false);
   failed = $state(false);
+  /** Connexion aboutie, mais la session n'a pas été gardée : relancer ferait boucler la connexion. */
+  sessionLost = $state(false);
 
   /** Charge l'identité ; sans session, le client de l'API mène à la connexion. */
   async load(): Promise<void> {
     const { data, response } = await api.GET('/api/v1/me');
     if (response.status === 401) {
-      // La connexion est en cours d'ouverture.
+      // La connexion est en cours d'ouverture, sauf si la précédente vient d'échouer à garder la session.
+      this.sessionLost = loginBlocked();
       return;
     }
     if (data === undefined) {
@@ -27,6 +31,7 @@ class Identity {
     this.securityEnabled = data.securityEnabled ?? false;
     this.rights = data.rights ?? [];
     this.loaded = true;
+    loginSucceeded();
   }
 
   can(right: Right): boolean {

@@ -41,6 +41,8 @@
     <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 p-4 md:p-8">
       {#if identity.loaded}
         {@render children()}
+      {:else if identity.sessionLost}
+        <p class="text-destructive text-sm" role="alert">{i18n.t.session.notKept}</p>
       {:else if identity.failed}
         <p class="text-destructive text-sm" role="alert">{i18n.t.session.loadFailed}</p>
       {/if}
