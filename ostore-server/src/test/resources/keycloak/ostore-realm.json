@@ -39,7 +39,9 @@
           "protocolMapper": "oidc-sub-mapper",
           "config": {
             "access.token.claim": "true",
-            "introspection.token.claim": "true"
+            "introspection.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
           }
         }
       ]
@@ -81,7 +83,9 @@
             "claim.name": "preferred_username",
             "jsonType.label": "String",
             "access.token.claim": "true",
-            "introspection.token.claim": "true"
+            "introspection.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
           }
         }
       ]
@@ -199,6 +203,33 @@
         "roles"
       ],
       "optionalClientScopes": []
+    },
+    {
+      "clientId": "ostore-console",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "ostore-console",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "*"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile",
+        "ostore.read",
+        "ostore.write",
+        "ostore.admin",
+        "ostore-audience"
+      ],
+      "optionalClientScopes": []
     }
   ],
   "users": [
@@ -209,6 +240,22 @@
       "realmRoles": [
         "ostore-admin"
       ]
+    },
+    {
+      "username": "console-admin",
+      "enabled": true,
+      "email": "console-admin@example.org",
+      "emailVerified": true,
+      "firstName": "Console",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "console-admin",
+          "temporary": false
+        }
+      ],
+      "requiredActions": []
     }
   ]
 }

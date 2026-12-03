@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.server.resource.authentication.AbstractOAuth2TokenAuthenticationToken;
 
 /** Identité de l'appelant pour l'API (ADR-0008 §3). */
@@ -56,6 +57,10 @@ public final class IdentityDtoMapper {
         if (authentication instanceof AbstractOAuth2TokenAuthenticationToken<?> token
                 && token.getTokenAttributes().get(PREFERRED_USERNAME) instanceof String username) {
             return username;
+        }
+        // Administrateur connecté à la console (ADR-0008 §4)
+        if (authentication.getPrincipal() instanceof OidcUser user && user.getPreferredUsername() != null) {
+            return user.getPreferredUsername();
         }
         return authentication.getName();
     }

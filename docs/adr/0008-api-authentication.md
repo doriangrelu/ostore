@@ -79,6 +79,18 @@ plutôt qu'un jeton obtenu par la SPA (exposé au JavaScript) ou un compte local
   avec déconnexion auprès du fournisseur (RP-initiated logout) s'il la propose.
 - La console masque les actions que les droits de l'administrateur n'autorisent pas (`GET /api/v1/me`) ; l'API reste
   seule juge.
+- Précisions de l'utilisateur (2026-12-03, T5.4) :
+  - les droits de la session viennent du **jeton d'accès**, vérifié par le vérificateur configuré pour l'API
+    (signature ou introspection), jamais de l'ID token ; refusé, la connexion échoue ;
+  - les fichiers de la console restent publics (ils ne contiennent aucune donnée) : sur un `401` de l'API, la console
+    va elle-même sur `/oauth2/authorization/ostore-console` ; un échec de connexion répond `401`, sans redirection qui
+    bouclerait ;
+  - la session dure `server.servlet.session.timeout` d'inactivité (30 min par défaut) ; les droits sont fixés à la
+    connexion, un changement de droits vaut à la connexion suivante.
+- `POST /console/logout` (jeton CSRF exigé) répond `200 {"redirect": "<adresse>"}` plutôt qu'une redirection : la
+  console se déconnecte par `fetch`, qui ne suit pas une redirection vers le fournisseur ; elle navigue vers l'adresse
+  reçue (déconnexion du fournisseur avec retour sur `/console/`, ou `/console/` sans elle).
+- Le cookie `XSRF-TOKEN` n'est jamais posé en réponse à un appel porteur d'un en-tête `Authorization`.
 
 ### 5. Tests
 - TI traversants (ADR-0011) contre un **Keycloak en Testcontainers** (directive de l'utilisateur, 2026-12-03) : un

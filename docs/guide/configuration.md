@@ -16,6 +16,9 @@ points et tirets remplacés par des `_`). Les valeurs par défaut sont dans
 | `ostore.security.authorities.read` / `write` / `admin` | `ostore.read` / `ostore.write` / `ostore.admin` | Valeurs du claim qui donnent chaque droit |
 | `server.port` | `8080` | Port HTTP |
 | `ostore.console.enabled` | `false` | Console d'administration sous `/console` ([détails](../console.md)) |
+| `spring.security.oauth2.client.registration.ostore-console.*` | — | Client de la console (`client-id`, `client-secret`, `scope=openid,profile`, `provider`), exigé si la console et la sécurité sont actives ([ADR-0008](../adr/0008-api-authentication.md) §4) |
+| `spring.security.oauth2.client.provider.ostore-console.issuer-uri` | — | Fournisseur d'identité de la console, en général l'émetteur des jetons de l'API |
+| `server.servlet.session.timeout` | `30m` | Durée d'inactivité d'une session de la console ; les droits sont fixés à la connexion |
 
 Les requêtes et tâches planifiées s'exécutent sur des **virtual threads**.
 

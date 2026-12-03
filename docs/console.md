@@ -4,10 +4,11 @@ Interface web pour consulter et administrer les buckets, les objets et les trans
 ([ADR-0017](adr/0017-admin-console.md)). C'est une application Svelte servie par OStore lui-même, sous `/console`,
 qui n'appelle que l'API publique `/api/v1` : tout ce qu'elle fait, un client de l'API peut le faire.
 
-> ⚠️ **Sécurité.** La connexion à la console (code d'autorisation OIDC, [ADR-0008](adr/0008-api-authentication.md) §4)
-> arrive avec T5.4 : d'ici là, la console ne fonctionne que sécurité coupée (`ostore.security.enabled=false`, écoute sur
-> `127.0.0.1`). Elle est **désactivée par défaut** ; ne l'activer qu'en développement : quiconque l'atteint peut lire,
-> remplacer et supprimer tous les objets.
+> ⚠️ **Sécurité.** Sécurité active ([ADR-0008](adr/0008-api-authentication.md)), l'administrateur se connecte à la
+> console auprès du fournisseur d'identité (voir « Connexion » ci-dessous) et n'y voit que les actions que ses droits
+> permettent. Sécurité coupée, la console est ouverte à quiconque l'atteint : quiconque peut lire, remplacer et
+> supprimer tous les objets ; ne la couper qu'en développement (OStore n'écoute alors que sur `127.0.0.1`). La console
+> est **désactivée par défaut**.
 
 ## Activer la console
 
@@ -21,6 +22,40 @@ ou, au lancement : `--ostore.console.enabled=true`. La console est alors servie 
 `http://127.0.0.1:8080/console/` ; désactivée, `/console/**` répond `404`.
 
 Le module `ostore-console` peut aussi être retiré de la distribution : sans lui, la console n'existe pas.
+
+## Connexion
+
+Sécurité active, la console se connecte par code d'autorisation OIDC, avec PKCE ([ADR-0008](adr/0008-api-authentication.md)
+§4). Déclarer son client auprès du fournisseur (client confidentiel, flux standard, adresse de retour
+`https://<ostore>/login/oauth2/code/ostore-console`, adresse après déconnexion `https://<ostore>/console/`) et
+l'enregistrer dans OStore :
+
+```yaml
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          ostore-console:
+            client-id: ostore-console
+            client-secret: ${OSTORE_CONSOLE_SECRET}
+            scope: openid,profile
+        provider:
+          ostore-console:
+            issuer-uri: https://idp.example.org/realms/ostore
+```
+
+Sans cet enregistrement, OStore refuse de démarrer avec la console activée.
+
+- Les droits de l'administrateur viennent de son **jeton d'accès**, lu comme un jeton reçu par l'API (même claim, mêmes
+  valeurs) : le client de la console doit obtenir des jetons qui portent ces droits et, en mode opaque, qui ont le
+  client d'introspection d'OStore pour audience.
+- La session est gardée par OStore (cookie HttpOnly), le jeton ne va jamais dans le navigateur. Elle prend fin après
+  `server.servlet.session.timeout` d'inactivité (30 min par défaut) ; un changement de droits vaut à la connexion
+  suivante.
+- Les appels de la console à l'API portent le jeton CSRF (cookie `XSRF-TOKEN`, en-tête `X-XSRF-TOKEN`).
+- Session expirée : la console renvoie vers la connexion. Déconnexion : menu de l'utilisateur, en haut à droite ; elle
+  déconnecte aussi du fournisseur s'il le propose.
 
 ## Écrans
 
