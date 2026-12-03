@@ -20,6 +20,7 @@ import io.github.doriangrelu.ostore.application.command.CreateObjectCommand;
 import io.github.doriangrelu.ostore.application.command.ReplaceObjectCommand;
 import io.github.doriangrelu.ostore.application.command.TransactionMode;
 import io.github.doriangrelu.ostore.application.port.in.ObjectUseCases;
+import io.github.doriangrelu.ostore.application.port.out.BlobMigrations;
 import io.github.doriangrelu.ostore.application.port.out.BlobPurgeQueue;
 import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
@@ -75,6 +76,7 @@ public final class ObjectService implements ObjectUseCases {
     private final TransactionPolicy policy;
     private final ObjectSizeLimit sizeLimit;
     private final Clock clock;
+    private final BlobMigrations migrations;
     private final BlobWriter writer;
 
     public ObjectService(
@@ -86,7 +88,8 @@ public final class ObjectService implements ObjectUseCases {
             UnitOfWork unitOfWork,
             TransactionPolicy policy,
             ObjectSizeLimit sizeLimit,
-            Clock clock) {
+            Clock clock,
+            BlobMigrations migrations) {
         this.buckets = buckets;
         this.objects = objects;
         this.transactions = transactions;
@@ -96,6 +99,7 @@ public final class ObjectService implements ObjectUseCases {
         this.policy = policy;
         this.sizeLimit = sizeLimit;
         this.clock = clock;
+        this.migrations = migrations;
         this.writer = new BlobWriter(drivers, purgeQueue, unitOfWork);
     }
 
@@ -163,6 +167,9 @@ public final class ObjectService implements ObjectUseCases {
     public ObjectContent open(UUID id, Optional<RangeRequest> range, @Nullable UUID transactionId) {
         var object = get(id, transactionId);
         var resolved = range.map(request -> request.resolve(object.size()));
+        // Migration à l'accès (ADR-0019 §3) : la lecture sert le blob en place et met seulement l'objet en file ;
+        // avant d'ouvrir le flux, pour qu'un échec de mise en file ne laisse aucun flux ouvert.
+        migrations.enqueueOnAccess(object, clock.instant());
         var stream = read(object.blob(), resolved.map(r -> new ByteRange(r.start(), r.end())));
         return new ObjectContent(object, stream, resolved);
     }

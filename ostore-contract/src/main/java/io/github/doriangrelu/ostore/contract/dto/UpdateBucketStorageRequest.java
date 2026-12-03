@@ -34,6 +34,8 @@ public record UpdateBucketStorageRequest(
         @Nullable
         String location,
 
-        @Schema(description = "What happens to existing blobs (NEW_BLOBS_ONLY or FULL), NEW_BLOBS_ONLY when absent")
+        @Schema(
+                description =
+                        "What happens to existing blobs (NEW_BLOBS_ONLY, FULL or ON_ACCESS), NEW_BLOBS_ONLY when absent")
         @Nullable
         StorageMigration migration) {}

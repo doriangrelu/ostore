@@ -67,7 +67,8 @@ public interface BucketUseCases {
      * Remplace les réglages de stockage d'un bucket (ADR-0019 §3). La révision n'avance que si les réglages
      * changent. Selon {@code mode} : seuls les nouveaux blobs les suivent ({@code NEW_BLOBS_ONLY}, toute
      * migration en cours s'arrête) ou tous les blobs écrits sous des réglages antérieurs sont mis en file de
-     * déplacement ({@code FULL}, aussi sans changement : relance une migration interrompue ou en échec).
+     * déplacement ({@code FULL}) ou déplacés au fil des lectures ({@code ON_ACCESS}). Sans changement de réglages,
+     * {@code FULL} ou {@code ON_ACCESS} relance la migration : progression remise à zéro, échecs repris.
      *
      * @throws BucketNotFoundException s'il n'existe pas
      * @throws InvalidStorageSettingsException si la stratégie est inconnue ou l'emplacement hors des règles

@@ -90,6 +90,13 @@ Contraintes :
     dépôt commencé avant le changement et enregistré après lui ne lui échappe pas ;
   - un remplacement concurrent d'un déplacement répond `409 CONCURRENT_UPDATE` (rejouable) ; une suppression est
     refaite d'elle-même ; une copie en flux dont l'ETag diffère de celui de la source est abandonnée.
+- Réalisation (T4.13) :
+  - la lecture d'un contenu met l'objet en file par un seul `INSERT … SELECT`, dans sa propre transaction, avant
+    d'ouvrir le flux ; sans effet si le bucket ne migre pas à l'accès ou si l'objet est déjà en file ; un échec est
+    tracé et n'interrompt jamais la lecture ;
+  - une migration `ON_ACCESS` ne se termine pas ; la console montre les blobs déplacés et en file, sans barre de
+    progression ; redemander `ON_ACCESS` (ou `FULL`) sans changer les réglages relance la migration et reprend les
+    blobs en échec.
 - Console : onglet **Stockage** du détail d'un bucket (réglages, révision, migration en cours avec progression),
   choix du mode à chaque modification, avec confirmation.
 

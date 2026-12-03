@@ -27,5 +27,11 @@ public enum StorageMigration {
      * Une tâche de fond déplace tous les blobs actifs écrits sous des réglages antérieurs ; un objet en attente
      * l'est après la validation de sa transaction.
      */
-    FULL
+    FULL,
+
+    /**
+     * Un blob écrit sous des réglages antérieurs est mis en file quand son objet est lu, puis déplacé par la tâche
+     * de fond ; les objets jamais lus restent en place. Cette migration ne se termine pas.
+     */
+    ON_ACCESS
 }

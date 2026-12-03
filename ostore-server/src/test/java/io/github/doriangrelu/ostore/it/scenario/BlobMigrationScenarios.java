@@ -102,6 +102,50 @@ public interface BlobMigrationScenarios extends IntegrationScenario {
         assertThat(migration.pending()).isZero();
     }
 
+    @Test
+    default void should_move_only_the_blobs_that_are_read() {
+        // Given : deux objets, et des réglages changés avec migration à l'accès
+        var name = uniqueBucketName();
+        rest().create(new CreateBucketRequest(name));
+        var read = put(name, "read");
+        var unread = put(name, "unread");
+        var unreadPath = storage().blobOf(unread).path();
+        rest().updateStorage(name, new UpdateBucketStorageRequest("flat", "on-access", StorageMigration.ON_ACCESS));
+
+        // When : un seul objet est lu ; Then : la lecture sert le contenu, puis ce blob seul est déplacé
+        assertThat(objects().read(read)).isEqualTo(content("read"));
+        await().atMost(MIGRATION_TIMEOUT)
+                .until(() -> storage().blobOf(read).path().startsWith("on-access/"));
+        assertThat(objects().read(read)).isEqualTo(content("read"));
+        await().during(Duration.ofSeconds(2))
+                .atMost(Duration.ofSeconds(3))
+                .until(() -> storage().blobOf(unread).path().equals(unreadPath));
+
+        // And : le suivi compte ce déplacement, sans jamais se terminer (les objets jamais lus restent en place)
+        var migration = rest().storageStatus(name).migration();
+        assertThat(migration.mode()).isEqualTo(StorageMigration.ON_ACCESS);
+        assertThat(migration.moved()).isEqualTo(1);
+        assertThat(migration.pending()).isZero();
+        assertThat(migration.finishedAt()).isNull();
+    }
+
+    @Test
+    default void should_not_queue_a_read_when_the_bucket_moves_new_blobs_only() {
+        var name = uniqueBucketName();
+        rest().create(new CreateBucketRequest(name));
+        var id = put(name, "kept");
+        var path = storage().blobOf(id).path();
+        rest().updateStorage(
+                        name, new UpdateBucketStorageRequest("flat", "elsewhere", StorageMigration.NEW_BLOBS_ONLY));
+
+        objects().read(id);
+
+        await().during(Duration.ofSeconds(2))
+                .atMost(Duration.ofSeconds(3))
+                .until(() -> storage().blobOf(id).path().equals(path));
+        assertThat(rest().storageStatus(name).migration().pending()).isZero();
+    }
+
     private UUID put(String bucket, String suffix) {
         return objects()
                 .create(bucket, suffix + ".txt", "text/plain", content(suffix))

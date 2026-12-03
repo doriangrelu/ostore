@@ -17,6 +17,7 @@ package io.github.doriangrelu.ostore.application.port.out;
 
 import io.github.doriangrelu.ostore.application.result.BucketMigration;
 import io.github.doriangrelu.ostore.domain.model.StorageMigrationMode;
+import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +30,13 @@ public interface BlobMigrations {
 
     /** Met en file tous les objets du bucket écrits sous une révision antérieure à {@code revision}. */
     void enqueueOutdated(UUID bucketId, long revision, Instant now);
+
+    /**
+     * Met en file un objet qui vient d'être lu, si son bucket migre « à l'accès » vers une révision plus récente
+     * que celle de son blob ; sans effet sinon, ou s'il est déjà en file. Ne doit jamais faire échouer la lecture :
+     * l'insertion a lieu dans sa propre transaction et ses échecs sont tracés, jamais propagés.
+     */
+    void enqueueOnAccess(StoredObject object, Instant now);
 
     /** Retire de la file tous les objets du bucket : sa migration s'arrête. */
     void clear(UUID bucketId);

@@ -18,6 +18,7 @@ package io.github.doriangrelu.ostore.infrastructure.persistence.adapter;
 import io.github.doriangrelu.ostore.application.port.out.BlobMigrations;
 import io.github.doriangrelu.ostore.application.result.BucketMigration;
 import io.github.doriangrelu.ostore.domain.model.StorageMigrationMode;
+import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import io.github.doriangrelu.ostore.infrastructure.properties.MigrationProperties;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -27,9 +28,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.jdbc.core.convert.JdbcConverter;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * File des blobs à déplacer ({@code OST_BLOB_MIGRATION}) et suivi par bucket ({@code OST_BUCKET_MIGRATION}),
@@ -37,6 +44,8 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class JdbcBlobMigrations implements BlobMigrations {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JdbcBlobMigrations.class);
 
     private static final int MAX_ERROR_LENGTH = 1000;
 
@@ -78,6 +87,36 @@ public class JdbcBlobMigrations implements BlobMigrations {
                         WHERE BUCKET_ID = :bucketId""").param("now", utc(now)).param("bucketId", id(bucketId)).update();
         insertOutdated(bucketId, revision, now);
         finishIfEmpty(bucketId, now);
+    }
+
+    /**
+     * Une seule instruction, sans effet si le bucket ne migre pas à l'accès vers une révision plus récente : la
+     * lecture ne coûte qu'un {@code INSERT … SELECT}. Deux lectures simultanées se disputent la clé primaire, la
+     * perdante n'a rien à faire ; tout autre échec est tracé sans interrompre la lecture.
+     */
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void enqueueOnAccess(StoredObject object, Instant now) {
+        if (object.isPending() || object.replaces() != null) {
+            return;
+        }
+        try {
+            jdbc.sql("""
+                            INSERT INTO OST_BLOB_MIGRATION (OBJECT_ID, BUCKET_ID, NOT_BEFORE, ATTEMPTS, CREATED_AT)
+                            SELECT :objectId, B.BUCKET_ID, :now, 0, :now FROM OST_BUCKET_MIGRATION B
+                            WHERE B.BUCKET_ID = :bucketId AND B.MIGRATION_MODE = 'ON_ACCESS'
+                            AND B.STORAGE_REVISION > :revision
+                            AND NOT EXISTS (SELECT 1 FROM OST_BLOB_MIGRATION M WHERE M.OBJECT_ID = :objectId)""")
+                    .param("objectId", id(object.id()))
+                    .param("bucketId", id(object.bucketId()))
+                    .param("now", utc(now))
+                    .param("revision", object.storageRevision())
+                    .update();
+        } catch (DuplicateKeyException e) {
+            LOG.debug("Object {} already queued for migration by a concurrent read", object.id(), e);
+        } catch (DataAccessException e) {
+            LOG.warn("Object {} could not be queued for migration on access; it stays in place", object.id(), e);
+        }
     }
 
     @Override

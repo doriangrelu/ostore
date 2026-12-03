@@ -104,9 +104,10 @@ class UseCaseConfiguration {
             UnitOfWork unitOfWork,
             TransactionPolicy policy,
             ObjectSizeLimit sizeLimit,
-            Clock clock) {
+            Clock clock,
+            BlobMigrations migrations) {
         return new ObjectService(
-                buckets, objects, transactions, purgeQueue, drivers, unitOfWork, policy, sizeLimit, clock);
+                buckets, objects, transactions, purgeQueue, drivers, unitOfWork, policy, sizeLimit, clock, migrations);
     }
 
     @Bean

@@ -108,7 +108,8 @@ public final class BucketService implements BucketUseCases {
         var requested = Objects.equals(layout, current.layout()) ? layout : checkedLayout(layout);
         var storage = current.change(requested, StorageLocation.of(location));
         var changed = !storage.equals(current);
-        if (!changed && mode != StorageMigrationMode.FULL) {
+        // Sans changement, seule une demande de déplacement (complet ou à l'accès) a un effet : elle (re)lance.
+        if (!changed && mode == StorageMigrationMode.NEW_BLOBS_ONLY) {
             return bucket;
         }
         var updated = bucket.withStorage(storage);
