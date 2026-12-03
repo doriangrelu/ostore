@@ -1343,6 +1343,63 @@
         }
       }
     },
+    "/api/v1/objects/{id}/storage" : {
+      "get" : {
+        "tags" : [ "Objects" ],
+        "summary" : "Get where the blob of an object is stored (driver, path, address, revisions)",
+        "operationId" : "storage",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "X-OStore-Transaction-Id",
+          "in" : "header",
+          "description" : "Locate the pending version written in this transaction, if any",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Blob location",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectStorageResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "OBJECT_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/layouts" : {
       "get" : {
         "tags" : [ "Layouts" ],
@@ -1898,6 +1955,46 @@
           "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "ObjectStorageResponse" : {
+        "type" : "object",
+        "description" : "Where the blob of an object is stored, for diagnosis (never a secret)",
+        "properties" : {
+          "objectId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Object identifier"
+          },
+          "driver" : {
+            "type" : "string",
+            "description" : "Driver instance that stores the blob",
+            "example" : "local"
+          },
+          "driverType" : {
+            "type" : "string",
+            "description" : "Type of that driver instance",
+            "example" : "filesystem"
+          },
+          "path" : {
+            "type" : "string",
+            "description" : "Blob path recorded in the database, relative to the driver instance"
+          },
+          "address" : {
+            "type" : "string",
+            "description" : "Blob address on the storage (absolute file path, s3:// URI...), absent when the driver cannot tell",
+            "example" : "/var/lib/ostore/blobs/2026/12/03/0a1b2c"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Storage revision of the bucket under which the blob was written"
+          },
+          "bucketRevision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Current storage revision of the bucket; newer means the blob follows older settings"
           }
         }
       },

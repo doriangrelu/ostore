@@ -17,6 +17,7 @@
   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
   import ContentDialog from '$lib/components/content-dialog.svelte';
   import CopyDialog from '$lib/components/copy-dialog.svelte';
+  import BlobLocationCard from '$lib/components/blob-location-card.svelte';
   import EmptyState from '$lib/components/empty-state.svelte';
   import ObjectStatusBadge from '$lib/components/object-status-badge.svelte';
   import PageHeader from '$lib/components/page-header.svelte';
@@ -163,6 +164,8 @@
       </dl>
     </Card.Content>
   </Card.Root>
+
+  <BlobLocationCard {id} {transactionId} version={`${object.etag}|${object.updatedAt}`} />
 
   <h2 class="text-lg font-semibold">{i18n.t.objects.metadata}</h2>
   {#if Object.keys(object.metadata ?? {}).length === 0}

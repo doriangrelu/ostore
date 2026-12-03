@@ -15,6 +15,7 @@ export type Layout = Schemas['LayoutResponse'];
 export type StorageStatus = Schemas['BucketStorageStatusResponse'];
 export type StorageMigrationMode = NonNullable<Schemas['UpdateBucketStorageRequest']['migration']>;
 export type ObjectDetails = Schemas['ObjectResponse'];
+export type ObjectStorage = Schemas['ObjectStorageResponse'];
 export type ObjectSummary = Schemas['ObjectSummaryResponse'];
 export type Problem = Schemas['ProblemDetail'];
 export type Transaction = Schemas['TransactionResponse'];
