@@ -21,5 +21,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(description = "What happens to existing blobs when the storage settings change")
 public enum StorageMigration {
     /** Seuls les blobs écrits ensuite suivent les nouveaux réglages ; l'existant reste en place. */
-    NEW_BLOBS_ONLY
+    NEW_BLOBS_ONLY,
+
+    /**
+     * Une tâche de fond déplace tous les blobs actifs écrits sous des réglages antérieurs ; un objet en attente
+     * l'est après la validation de sa transaction.
+     */
+    FULL
 }

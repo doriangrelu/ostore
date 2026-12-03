@@ -15,16 +15,19 @@
  */
 package io.github.doriangrelu.ostore.infrastructure.config;
 
+import io.github.doriangrelu.ostore.application.port.in.BlobMigrationUseCases;
 import io.github.doriangrelu.ostore.application.port.in.BucketUseCases;
 import io.github.doriangrelu.ostore.application.port.in.DriverUseCases;
 import io.github.doriangrelu.ostore.application.port.in.ObjectUseCases;
 import io.github.doriangrelu.ostore.application.port.in.TransactionUseCases;
+import io.github.doriangrelu.ostore.application.port.out.BlobMigrations;
 import io.github.doriangrelu.ostore.application.port.out.BlobPurgeQueue;
 import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
 import io.github.doriangrelu.ostore.application.port.out.TransactionRepository;
 import io.github.doriangrelu.ostore.application.port.out.UnitOfWork;
+import io.github.doriangrelu.ostore.application.service.BlobMigrationService;
 import io.github.doriangrelu.ostore.application.service.BucketService;
 import io.github.doriangrelu.ostore.application.service.DriverService;
 import io.github.doriangrelu.ostore.application.service.ObjectService;
@@ -68,8 +71,22 @@ class UseCaseConfiguration {
             ObjectRepository objects,
             Clock clock,
             StorageDrivers drivers,
+            BlobMigrations migrations,
+            UnitOfWork unitOfWork,
             StorageProperties storage) {
-        return new BucketService(buckets, objects, clock, drivers, storage.defaultDriver());
+        return new BucketService(buckets, objects, clock, drivers, migrations, unitOfWork, storage.defaultDriver());
+    }
+
+    @Bean
+    BlobMigrationUseCases blobMigrationUseCases(
+            ObjectRepository objects,
+            BucketRepository buckets,
+            BlobMigrations migrations,
+            BlobPurgeQueue purgeQueue,
+            StorageDrivers drivers,
+            UnitOfWork unitOfWork,
+            Clock clock) {
+        return new BlobMigrationService(objects, buckets, migrations, purgeQueue, drivers, unitOfWork, clock);
     }
 
     @Bean

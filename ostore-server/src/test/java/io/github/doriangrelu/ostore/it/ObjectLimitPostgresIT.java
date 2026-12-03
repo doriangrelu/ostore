@@ -50,7 +50,8 @@ class ObjectLimitPostgresIT extends PostgresIntegrationTest implements ObjectLim
                 new BlobLocation(target.driverId(), "legacy/" + UUID.randomUUID()),
                 size,
                 "d41d8cd98f00b204e9800998ecf8427e",
-                StoredObject.DEFAULT_CONTENT_TYPE);
+                StoredObject.DEFAULT_CONTENT_TYPE,
+                target.storage().revision());
         return storedObjects
                 .insert(StoredObject.create(target.id(), null, content, ObjectMetadata.EMPTY, null, Instant.now()))
                 .id();

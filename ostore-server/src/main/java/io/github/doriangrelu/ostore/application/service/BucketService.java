@@ -16,10 +16,13 @@
 package io.github.doriangrelu.ostore.application.service;
 
 import io.github.doriangrelu.ostore.application.port.in.BucketUseCases;
+import io.github.doriangrelu.ostore.application.port.out.BlobMigrations;
 import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
+import io.github.doriangrelu.ostore.application.port.out.UnitOfWork;
 import io.github.doriangrelu.ostore.application.result.BucketDetails;
+import io.github.doriangrelu.ostore.application.result.BucketStorageStatus;
 import io.github.doriangrelu.ostore.domain.exception.BucketAlreadyExistsException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotEmptyException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
@@ -28,6 +31,7 @@ import io.github.doriangrelu.ostore.domain.exception.InvalidStorageSettingsExcep
 import io.github.doriangrelu.ostore.domain.exception.UnknownStorageDriverException;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
 import io.github.doriangrelu.ostore.domain.model.BucketStorage;
+import io.github.doriangrelu.ostore.domain.model.StorageMigrationMode;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import io.github.doriangrelu.ostore.domain.model.vo.StorageLocation;
 import java.time.Clock;
@@ -50,6 +54,8 @@ public final class BucketService implements BucketUseCases {
     private final ObjectRepository objects;
     private final Clock clock;
     private final StorageDrivers drivers;
+    private final BlobMigrations migrations;
+    private final UnitOfWork unitOfWork;
     private final String defaultDriverId;
 
     /**
@@ -57,6 +63,8 @@ public final class BucketService implements BucketUseCases {
      * @param objects stockage des métadonnées d'objets (contrôle « bucket vide »)
      * @param clock horloge (injectée pour rester testable)
      * @param drivers instances de drivers configurées (contrôle du driver demandé)
+     * @param migrations file des blobs à déplacer et suivi des migrations (ADR-0019 §3)
+     * @param unitOfWork transaction d'un changement de réglages et de sa mise en file
      * @param defaultDriverId instance de driver attribuée aux buckets créés sans driver
      */
     public BucketService(
@@ -64,11 +72,15 @@ public final class BucketService implements BucketUseCases {
             ObjectRepository objects,
             Clock clock,
             StorageDrivers drivers,
+            BlobMigrations migrations,
+            UnitOfWork unitOfWork,
             String defaultDriverId) {
         this.buckets = buckets;
         this.objects = objects;
         this.clock = clock;
         this.drivers = drivers;
+        this.migrations = migrations;
+        this.unitOfWork = unitOfWork;
         this.defaultDriverId = defaultDriverId;
     }
 
@@ -87,21 +99,41 @@ public final class BucketService implements BucketUseCases {
     }
 
     @Override
-    public Bucket updateStorage(BucketName name, @Nullable String layout, @Nullable String location) {
+    public Bucket updateStorage(
+            BucketName name, @Nullable String layout, @Nullable String location, StorageMigrationMode mode) {
         var bucket = get(name);
         var current = bucket.storage();
         // La stratégie actuelle reste acceptée telle quelle, même si elle n'est plus disponible : changer
         // l'emplacement seul ne doit pas exiger de la changer aussi.
         var requested = Objects.equals(layout, current.layout()) ? layout : checkedLayout(layout);
         var storage = current.change(requested, StorageLocation.of(location));
-        if (storage.equals(bucket.storage())) {
+        var changed = !storage.equals(current);
+        if (!changed && mode != StorageMigrationMode.FULL) {
             return bucket;
         }
         var updated = bucket.withStorage(storage);
-        if (!buckets.updateStorage(updated, current.revision())) {
-            throw new ConcurrentStorageUpdateException(name);
-        }
-        return updated;
+        var now = clock.instant();
+        return unitOfWork.execute(() -> {
+            // Même sans changement (relance), la mise à jour conditionnelle verrouille la ligne du bucket : deux
+            // demandes simultanées s'enchaînent au lieu de se croiser dans la file.
+            if (!buckets.updateStorage(updated, current.revision())) {
+                throw new ConcurrentStorageUpdateException(name);
+            }
+            migrations.record(bucket.id(), mode, storage.revision(), now);
+            if (mode == StorageMigrationMode.FULL) {
+                migrations.enqueueOutdated(bucket.id(), storage.revision(), now);
+            } else {
+                // Le mode du dernier changement l'emporte : une migration complète en cours s'arrête.
+                migrations.clear(bucket.id());
+            }
+            return updated;
+        });
+    }
+
+    @Override
+    public BucketStorageStatus storageStatus(BucketName name) {
+        var bucket = get(name);
+        return new BucketStorageStatus(bucket, migrations.find(bucket.id()).orElse(null));
     }
 
     /** Stratégie demandée, si elle est disponible ; {@code null} ou vide = celle du driver. */
@@ -138,6 +170,10 @@ public final class BucketService implements BucketUseCases {
         if (objects.existsInBucket(bucket.id())) {
             throw new BucketNotEmptyException(name);
         }
-        buckets.delete(bucket);
+        unitOfWork.execute(() -> {
+            migrations.forget(bucket.id());
+            buckets.delete(bucket);
+            return null;
+        });
     }
 }

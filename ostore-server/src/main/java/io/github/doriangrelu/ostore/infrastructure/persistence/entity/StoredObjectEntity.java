@@ -52,6 +52,7 @@ public record StoredObjectEntity(
         @Nullable UUID replacesObjectId,
         Instant createdAt,
         Instant updatedAt,
+        long storageRevision,
         @MappedCollection(idColumn = "OBJECT_ID") Set<ObjectMetadataEntity> metadata,
         @Version @Nullable Long version) {
 
@@ -80,7 +81,8 @@ public record StoredObjectEntity(
                 transactionId,
                 replacesObjectId,
                 createdAt,
-                updatedAt);
+                updatedAt,
+                storageRevision);
     }
 
     public BlobLocation blobLocation() {
@@ -105,6 +107,7 @@ public record StoredObjectEntity(
                 object.replaces(),
                 object.createdAt(),
                 object.updatedAt(),
+                object.storageRevision(),
                 metadata,
                 version);
     }

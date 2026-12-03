@@ -46,6 +46,8 @@ import org.springframework.transaction.support.TransactionTemplate;
             "ostore.storage.drivers.archive.type=filesystem",
             "ostore.storage.drivers.archive.properties.root=target/it-archive",
             "ostore.purge.interval=PT0.5S",
+            "ostore.migration.interval=PT0.5S",
+            "ostore.migration.postpone-delay=PT1S",
             "ostore.purge.delay=PT0S",
             "ostore.transactions.expiration-interval=PT0.5S"
         })

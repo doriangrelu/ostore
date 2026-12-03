@@ -19,6 +19,7 @@ import io.github.doriangrelu.ostore.contract.api.BucketApi;
 import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
 import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
+import io.github.doriangrelu.ostore.contract.dto.BucketStorageStatusResponse;
 import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
 import io.github.doriangrelu.ostore.contract.dto.DriverListResponse;
 import io.github.doriangrelu.ostore.contract.dto.DriverResponse;
@@ -81,6 +82,12 @@ public final class OStoreRestClient implements BucketApi {
                 .body(request)
                 .retrieve()
                 .body(BucketResponse.class);
+    }
+
+    /** Réglages de stockage d'un bucket et état de leur migration. */
+    @Override
+    public @Nullable BucketStorageStatusResponse storageStatus(@NonNull String name) {
+        return http.get().uri(ApiPaths.BUCKET_STORAGE, name).retrieve().body(BucketStorageStatusResponse.class);
     }
 
     /** Instances de drivers configurées ({@code DriverApi#list}, dont le nom croise celui de {@code BucketApi}). */

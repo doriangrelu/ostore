@@ -110,6 +110,16 @@ public interface StoredObjectEntityRepository extends ListCrudRepository<StoredO
             WHERE TRANSACTION_ID = :transactionId AND STATUS = 'PENDING' AND REPLACES_OBJECT_ID IS NULL""")
     int activatePending(UUID transactionId);
 
+    /** Nouvel emplacement du blob d'un objet actif, s'il est encore à l'emplacement attendu (migration). */
+    @Modifying
+    @Query("""
+            UPDATE OST_OBJECT SET DRIVER_ID = :driverId, BLOB_PATH = :blobPath, STORAGE_REVISION = :revision,
+                VERSION = VERSION + 1
+            WHERE ID = :id AND DRIVER_ID = :expectedDriverId AND BLOB_PATH = :expectedPath
+                AND STATUS = 'ACTIVE' AND REPLACES_OBJECT_ID IS NULL AND STORAGE_REVISION < :revision""")
+    int moveBlob(
+            UUID id, String expectedDriverId, String expectedPath, String driverId, String blobPath, long revision);
+
     @Query(SUMMARY + ACTIVE_IN_BUCKET + PAGE)
     List<ObjectSummaryRow> listFirst(UUID bucketId, int limit);
 

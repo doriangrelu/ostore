@@ -16,6 +16,7 @@
 package io.github.doriangrelu.ostore.it;
 
 import io.github.doriangrelu.ostore.it.scenario.ConcurrentWriteScenarios;
+import io.github.doriangrelu.ostore.it.scenario.MigrationRaceScenarios;
 import io.github.doriangrelu.ostore.it.scenario.StreamedCopyScenarios;
 import io.github.doriangrelu.ostore.it.support.OracleIntegrationTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -25,7 +26,8 @@ import org.springframework.test.context.DynamicPropertySource;
  * Scénarios qui demandent le driver de test {@code gated} comme stockage par défaut : écritures concurrentes
  * (portillon des écritures), copie en flux (le driver n'a pas de copie native).
  */
-class GatedDriverOracleIT extends OracleIntegrationTest implements ConcurrentWriteScenarios, StreamedCopyScenarios {
+class GatedDriverOracleIT extends OracleIntegrationTest
+        implements ConcurrentWriteScenarios, StreamedCopyScenarios, MigrationRaceScenarios {
 
     @DynamicPropertySource
     static void useGatedDriver(DynamicPropertyRegistry registry) {

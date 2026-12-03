@@ -18,6 +18,7 @@ package io.github.doriangrelu.ostore.application.port.out;
 import io.github.doriangrelu.ostore.domain.exception.ConcurrentObjectUpdateException;
 import io.github.doriangrelu.ostore.domain.model.ObjectSummary;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
+import io.github.doriangrelu.ostore.domain.model.vo.BlobLocation;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketUsage;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,14 @@ public interface ObjectRepository {
 
     /** Remplacement en attente de l'objet donné, s'il existe. */
     Optional<StoredObject> findPendingReplacement(UUID objectId);
+
+    /**
+     * Nouvel emplacement du blob d'un objet actif (migration, ADR-0019 §3), si son blob est encore
+     * {@code expected} : un remplacement ou une suppression concurrents l'emportent.
+     *
+     * @return faux si l'objet a changé entre-temps
+     */
+    boolean moveBlob(UUID objectId, BlobLocation expected, StoredObject.Content moved);
 
     /**
      * Objets validés d'un bucket par identifiant croissant (ordre de création), après la position {@code after}.

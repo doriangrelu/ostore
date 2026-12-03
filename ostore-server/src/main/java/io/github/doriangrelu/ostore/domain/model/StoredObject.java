@@ -47,6 +47,7 @@ import org.jspecify.annotations.Nullable;
  * @param replaces objet visé, si cette ligne est un remplacement en attente
  * @param createdAt date de création, à la microseconde (voir {@link Bucket})
  * @param updatedAt date du dernier dépôt de contenu, à la microseconde
+ * @param storageRevision révision des réglages de stockage du bucket sous laquelle le blob a été écrit (ADR-0019)
  */
 public record StoredObject(
         UUID id,
@@ -61,7 +62,8 @@ public record StoredObject(
         @Nullable UUID transactionId,
         @Nullable UUID replaces,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        long storageRevision) {
 
     /** Type MIME par défaut, quand le client n'en fournit pas. */
     public static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
@@ -112,7 +114,8 @@ public record StoredObject(
                 transactionId,
                 null,
                 now,
-                now);
+                now,
+                content.storageRevision());
     }
 
     /** Remplacement en attente de cet objet validé, dans la transaction donnée (ligne interne, nouvel id). */
@@ -131,7 +134,8 @@ public record StoredObject(
                 transaction,
                 id,
                 createdAt,
-                now);
+                now,
+                content.storageRevision());
     }
 
     /**
@@ -154,7 +158,8 @@ public record StoredObject(
                 transactionId,
                 replaces,
                 createdAt,
-                now);
+                now,
+                content.storageRevision());
     }
 
     /**
@@ -181,7 +186,8 @@ public record StoredObject(
                 replacement.transactionId(),
                 null,
                 createdAt,
-                replacement.updatedAt());
+                replacement.updatedAt(),
+                replacement.storageRevision());
     }
 
     /**
@@ -218,6 +224,7 @@ public record StoredObject(
      * @param size taille en octets
      * @param etag empreinte MD5 hexadécimale
      * @param contentType type MIME
+     * @param storageRevision révision des réglages de stockage du bucket sous laquelle il a été écrit
      */
-    public record Content(BlobLocation blob, long size, String etag, String contentType) {}
+    public record Content(BlobLocation blob, long size, String etag, String contentType, long storageRevision) {}
 }

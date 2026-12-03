@@ -21,6 +21,7 @@ import io.github.doriangrelu.ostore.domain.exception.ConcurrentObjectUpdateExcep
 import io.github.doriangrelu.ostore.domain.exception.ObjectLockedException;
 import io.github.doriangrelu.ostore.domain.model.ObjectSummary;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
+import io.github.doriangrelu.ostore.domain.model.vo.BlobLocation;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketUsage;
 import io.github.doriangrelu.ostore.domain.model.vo.ObjectStatus;
 import io.github.doriangrelu.ostore.infrastructure.persistence.entity.StoredObjectEntity;
@@ -38,9 +39,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.data.core.TypeInformation;
 import org.springframework.data.jdbc.core.convert.JdbcConverter;
 import org.springframework.data.jdbc.core.mapping.JdbcValue;
 import org.springframework.data.relational.core.conversion.DbActionExecutionException;
@@ -64,10 +66,13 @@ public class JdbcObjectRepository implements ObjectRepository {
             UPDATE OST_OBJECT SET OBJECT_NAME = :objectName, DRIVER_ID = :driverId, BLOB_PATH = :blobPath,
                 SIZE_BYTES = :sizeBytes, ETAG = :etag, CONTENT_TYPE = :contentType, STATUS = :status,
                 TRANSACTION_ID = :transactionId, REPLACES_OBJECT_ID = NULL, UPDATED_AT = :updatedAt,
+                STORAGE_REVISION = :storageRevision,
                 VERSION = VERSION + 1
             WHERE ID = :id""";
     private static final String INSERT_METADATA =
             "INSERT INTO OST_OBJECT_METADATA (OBJECT_ID, NAME, VALUE) VALUES (:objectId, :name, :value)";
+
+    private static final Logger LOG = LoggerFactory.getLogger(JdbcObjectRepository.class);
 
     private final StoredObjectEntityRepository entities;
     private final BlobPurgeQueue purgeQueue;
@@ -139,6 +144,18 @@ public class JdbcObjectRepository implements ObjectRepository {
     @Override
     public Optional<StoredObject> findPendingReplacement(UUID objectId) {
         return entities.findByReplacesObjectId(objectId).map(StoredObjectEntity::toDomain);
+    }
+
+    @Override
+    public boolean moveBlob(UUID objectId, BlobLocation expected, StoredObject.Content moved) {
+        return entities.moveBlob(
+                        objectId,
+                        expected.driverId(),
+                        expected.path(),
+                        moved.blob().driverId(),
+                        moved.blob().path(),
+                        moved.storageRevision())
+                == 1;
     }
 
     @Override
@@ -214,7 +231,14 @@ public class JdbcObjectRepository implements ObjectRepository {
     @Override
     @Transactional
     public void delete(StoredObject object) {
-        entities.findById(object.id()).ifPresent(this::deleteAndPurge);
+        try {
+            entities.findById(object.id()).ifPresent(this::deleteAndPurge);
+        } catch (OptimisticLockingFailureException e) {
+            // Blob déplacé entre la lecture et la suppression (migration, ADR-0019 §3) : seul son chemin a changé, la
+            // suppression demandée reste valable ; elle est refaite sur la ligne relue, dont le blob est purgé.
+            LOG.debug("Object {} changed while being deleted, deleting it again", object.id(), e);
+            entities.findById(object.id()).ifPresent(this::deleteAndPurge);
+        }
     }
 
     @Override
@@ -245,7 +269,8 @@ public class JdbcObjectRepository implements ObjectRepository {
                 .addValue("contentType", object.contentType())
                 .addValue("status", object.status().name())
                 .addValue("transactionId", sqlValue(object.transactionId()))
-                .addValue("updatedAt", sqlValue(object.updatedAt()));
+                .addValue("updatedAt", sqlValue(object.updatedAt()))
+                .addValue("storageRevision", object.storageRevision());
     }
 
     private Stream<SqlParameterSource> metadataRows(StoredObject object) {
@@ -261,11 +286,7 @@ public class JdbcObjectRepository implements ObjectRepository {
      * une valeur typée par le convertisseur ({@link JdbcValue}) est déballée.
      */
     private @Nullable Object sqlValue(@Nullable Object value) {
-        if (value == null) {
-            return null;
-        }
-        var written = converter.writeValue(value, TypeInformation.OBJECT);
-        return written instanceof JdbcValue jdbcValue ? jdbcValue.getValue() : written;
+        return JdbcValues.write(converter, value);
     }
 
     private void deleteAndPurge(StoredObjectEntity entity) {

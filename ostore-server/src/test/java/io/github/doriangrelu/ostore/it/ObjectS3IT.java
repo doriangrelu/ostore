@@ -16,10 +16,15 @@
 package io.github.doriangrelu.ostore.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
+import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
+import io.github.doriangrelu.ostore.contract.dto.StorageMigration;
+import io.github.doriangrelu.ostore.contract.dto.UpdateBucketStorageRequest;
 import io.github.doriangrelu.ostore.it.scenario.ObjectScenarios;
 import io.github.doriangrelu.ostore.it.support.PostgresIntegrationTest;
 import java.net.URI;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -76,5 +81,22 @@ class ObjectS3IT extends PostgresIntegrationTest implements ObjectScenarios {
         assertThat(remote.publicProperties()).doesNotContainKeys("access-key", "secret-key");
         assertThat(rest().page("/api/v1/drivers").getBody())
                 .doesNotContain("access-key", "secret-key", ACCESS_KEY, SECRET_KEY);
+    }
+
+    /** Une migration complète déplace aussi les blobs d'un driver S3, par copie native (ADR-0019 §3, ADR-0018). */
+    @Test
+    void should_migrate_blobs_on_s3() {
+        var name = uniqueBucketName();
+        rest().create(new CreateBucketRequest(name));
+        var content = "on s3".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var id = objects().create(name, "s3.txt", "text/plain", content).id();
+        var old = storage().blobOf(id);
+
+        rest().updateStorage(name, new UpdateBucketStorageRequest("flat", "moved", StorageMigration.FULL));
+
+        await().atMost(Duration.ofSeconds(30))
+                .until(() -> storage().blobOf(id).path().startsWith("moved/"));
+        assertThat(objects().read(id)).isEqualTo(content);
+        await().atMost(Duration.ofSeconds(30)).until(() -> !storage().exists(old));
     }
 }

@@ -80,6 +80,16 @@ Contraintes :
   changement remplace la cible de la précédente (les blobs déjà déplacés le seront à nouveau si nécessaire).
 - Tâche de fond sûre en cluster (lots réclamés par `UPDATE` conditionnel ou `FOR UPDATE SKIP LOCKED`, comme la
   purge), avec reprise après erreur et nombre d'essais borné ; un échec définitif est compté et visible.
+- Réalisation (T4.12) :
+  - chaque ligne de la file est réservée par un **bail** (`ostore.migration.lease`, 15 min par défaut, plus long que
+    la copie du plus gros blob) dont l'échéance identifie la réservation : l'issue d'une tentative ne retire ni ne
+    modifie une ligne remise en file entre-temps par un nouveau changement ;
+  - un déplacement n'est enregistré que vers une révision plus récente que celle de l'objet, et n'est compté que
+    pour la migration en cours ;
+  - avant de se terminer, une migration remet en file les objets encore écrits sous une révision antérieure : un
+    dépôt commencé avant le changement et enregistré après lui ne lui échappe pas ;
+  - un remplacement concurrent d'un déplacement répond `409 CONCURRENT_UPDATE` (rejouable) ; une suppression est
+    refaite d'elle-même ; une copie en flux dont l'ETag diffère de celui de la source est abandonnée.
 - Console : onglet **Stockage** du détail d'un bucket (réglages, révision, migration en cours avec progression),
   choix du mode à chaque modification, avec confirmation.
 

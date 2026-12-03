@@ -17,14 +17,17 @@ package io.github.doriangrelu.ostore.api.rest.controller;
 
 import static io.github.doriangrelu.ostore.api.rest.mapper.BucketDtoMapper.toListResponse;
 import static io.github.doriangrelu.ostore.api.rest.mapper.BucketDtoMapper.toResponse;
+import static io.github.doriangrelu.ostore.api.rest.mapper.BucketDtoMapper.toStatusResponse;
 
 import io.github.doriangrelu.ostore.application.port.in.BucketUseCases;
 import io.github.doriangrelu.ostore.application.port.in.DriverUseCases;
 import io.github.doriangrelu.ostore.contract.api.BucketApi;
 import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
+import io.github.doriangrelu.ostore.contract.dto.BucketStorageStatusResponse;
 import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
 import io.github.doriangrelu.ostore.contract.dto.UpdateBucketStorageRequest;
+import io.github.doriangrelu.ostore.domain.model.StorageMigrationMode;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -61,10 +64,19 @@ public class BucketController implements BucketApi {
         return toResponse(buckets.details(new BucketName(name)), drivers);
     }
 
-    /** Seul le mode {@code NEW_BLOBS_ONLY} existe à ce jour (ADR-0019 §3) : l'existant reste en place. */
+    @Override
+    public BucketStorageStatusResponse storageStatus(String name) {
+        return toStatusResponse(buckets.storageStatus(new BucketName(name)), drivers);
+    }
+
+    /** Sans mode, seuls les nouveaux blobs suivent les nouveaux réglages (ADR-0019 §3). */
     @Override
     public BucketResponse updateStorage(String name, UpdateBucketStorageRequest request) {
-        return toResponse(buckets.updateStorage(new BucketName(name), request.layout(), request.location()), drivers);
+        var mode = request.migration() == null
+                ? StorageMigrationMode.NEW_BLOBS_ONLY
+                : StorageMigrationMode.valueOf(request.migration().name());
+        var bucket = buckets.updateStorage(new BucketName(name), request.layout(), request.location(), mode);
+        return toResponse(bucket, drivers);
     }
 
     @Override

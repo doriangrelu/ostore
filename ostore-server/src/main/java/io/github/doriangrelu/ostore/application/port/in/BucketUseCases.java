@@ -16,12 +16,14 @@
 package io.github.doriangrelu.ostore.application.port.in;
 
 import io.github.doriangrelu.ostore.application.result.BucketDetails;
+import io.github.doriangrelu.ostore.application.result.BucketStorageStatus;
 import io.github.doriangrelu.ostore.domain.exception.BucketAlreadyExistsException;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.ConcurrentStorageUpdateException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidStorageSettingsException;
 import io.github.doriangrelu.ostore.domain.exception.UnknownStorageDriverException;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
+import io.github.doriangrelu.ostore.domain.model.StorageMigrationMode;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -62,14 +64,24 @@ public interface BucketUseCases {
     Bucket create(BucketName name, @Nullable String driverId, @Nullable String layout, @Nullable String location);
 
     /**
-     * Remplace les réglages de stockage d'un bucket : seuls ses nouveaux blobs les suivent (ADR-0019 §3,
-     * {@code NEW_BLOBS_ONLY}). La révision n'avance que si les réglages changent.
+     * Remplace les réglages de stockage d'un bucket (ADR-0019 §3). La révision n'avance que si les réglages
+     * changent. Selon {@code mode} : seuls les nouveaux blobs les suivent ({@code NEW_BLOBS_ONLY}, toute
+     * migration en cours s'arrête) ou tous les blobs écrits sous des réglages antérieurs sont mis en file de
+     * déplacement ({@code FULL}, aussi sans changement : relance une migration interrompue ou en échec).
      *
      * @throws BucketNotFoundException s'il n'existe pas
      * @throws InvalidStorageSettingsException si la stratégie est inconnue ou l'emplacement hors des règles
      * @throws ConcurrentStorageUpdateException si un autre changement l'a emporté entre-temps
      */
-    Bucket updateStorage(BucketName name, @Nullable String layout, @Nullable String location);
+    Bucket updateStorage(
+            BucketName name, @Nullable String layout, @Nullable String location, StorageMigrationMode mode);
+
+    /**
+     * Réglages de stockage d'un bucket et progression de leur dernière migration.
+     *
+     * @throws BucketNotFoundException s'il n'existe pas
+     */
+    BucketStorageStatus storageStatus(BucketName name);
 
     /**
      * Retourne le bucket portant ce nom.

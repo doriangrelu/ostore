@@ -17,9 +17,13 @@ package io.github.doriangrelu.ostore.api.rest.mapper;
 
 import io.github.doriangrelu.ostore.application.port.in.DriverUseCases;
 import io.github.doriangrelu.ostore.application.result.BucketDetails;
+import io.github.doriangrelu.ostore.application.result.BucketStorageStatus;
 import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketStorageResponse;
+import io.github.doriangrelu.ostore.contract.dto.BucketStorageStatusResponse;
+import io.github.doriangrelu.ostore.contract.dto.StorageMigration;
+import io.github.doriangrelu.ostore.contract.dto.StorageMigrationStatusResponse;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -69,5 +73,22 @@ public final class BucketDtoMapper {
         var fromDriver = storage.layout() == null || !drivers.isLayoutAvailable(storage.layout());
         var layout = fromDriver ? drivers.layoutOf(bucket.driverId()).orElse("") : storage.layout();
         return new BucketStorageResponse(layout, fromDriver, storage.location().value(), storage.revision());
+    }
+
+    /** Réglages de stockage d'un bucket et progression de sa dernière migration. */
+    public static BucketStorageStatusResponse toStatusResponse(BucketStorageStatus status, DriverUseCases drivers) {
+        var migration = status.migration();
+        return new BucketStorageStatusResponse(
+                toStorageResponse(status.bucket(), drivers),
+                migration == null
+                        ? null
+                        : new StorageMigrationStatusResponse(
+                                StorageMigration.valueOf(migration.mode().name()),
+                                migration.revision(),
+                                migration.pending(),
+                                migration.moved(),
+                                migration.failed(),
+                                migration.startedAt(),
+                                migration.finishedAt()));
     }
 }

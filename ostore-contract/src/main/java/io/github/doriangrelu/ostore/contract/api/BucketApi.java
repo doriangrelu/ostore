@@ -20,6 +20,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
 import io.github.doriangrelu.ostore.contract.dto.BucketListResponse;
 import io.github.doriangrelu.ostore.contract.dto.BucketResponse;
+import io.github.doriangrelu.ostore.contract.dto.BucketStorageStatusResponse;
 import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
 import io.github.doriangrelu.ostore.contract.dto.UpdateBucketStorageRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -71,6 +72,14 @@ public interface BucketApi {
     @ApiResponse(responseCode = "404", description = "BUCKET_NOT_FOUND")
     @GetMapping("/{name}")
     BucketResponse get(@Parameter(description = "Bucket name") @PathVariable("name") String name);
+
+    /** Réglages de stockage d'un bucket et progression de leur migration (ADR-0019 §3). */
+    @Operation(summary = "Get the storage settings of a bucket and the progress of their migration")
+    @ApiResponse(responseCode = "200", description = "Storage settings and migration")
+    @ApiResponse(responseCode = "404", description = "BUCKET_NOT_FOUND")
+    @GetMapping("/{name}/storage")
+    BucketStorageStatusResponse storageStatus(
+            @Parameter(description = "Bucket name") @PathVariable("name") String name);
 
     /** Remplace les réglages de stockage d'un bucket (ADR-0019 §3). */
     @Operation(summary = "Replace the storage settings of a bucket (path layout, location)")

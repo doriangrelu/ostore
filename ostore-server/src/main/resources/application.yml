@@ -64,6 +64,17 @@ ostore:
     delay: PT1M
     # Purge d'un blob dont l'objet n'a jamais été enregistré (arrêt pendant un dépôt) : plus long que tout dépôt.
     orphan-delay: PT24H
+  migration:
+    # Déplacement des blobs après un changement de réglages de stockage d'un bucket (ADR-0019 §3).
+    interval: PT30S
+    batch-size: 100
+    # Au-delà, un blob n'est plus déplacé : il reste lisible à son ancien chemin et compte comme échec.
+    max-attempts: 5
+    max-backoff: PT1H
+    # Délai avant de revoir un objet engagé dans une transaction ouverte.
+    postpone-delay: PT1M
+    # Réservation d'un blob par une instance : plus longue que la copie du plus gros blob.
+    lease: PT15M
   database:
     # Oracle uniquement : tablespaces dédiés (vides = tablespace par défaut du schéma).
     table-tablespace:

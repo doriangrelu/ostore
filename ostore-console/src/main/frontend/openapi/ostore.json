@@ -248,6 +248,52 @@
       }
     },
     "/api/v1/buckets/{name}/storage" : {
+      "get" : {
+        "tags" : [ "Buckets" ],
+        "summary" : "Get the storage settings of a bucket and the progress of their migration",
+        "operationId" : "storageStatus",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "description" : "Bucket name",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Storage settings and migration",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BucketStorageStatusResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "BUCKET_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
       "put" : {
         "tags" : [ "Buckets" ],
         "summary" : "Replace the storage settings of a bucket (path layout, location)",
@@ -1566,8 +1612,8 @@
           },
           "migration" : {
             "type" : "string",
-            "description" : "What happens to existing blobs, NEW_BLOBS_ONLY when absent",
-            "enum" : [ "NEW_BLOBS_ONLY" ]
+            "description" : "What happens to existing blobs (NEW_BLOBS_ONLY or FULL), NEW_BLOBS_ONLY when absent",
+            "enum" : [ "NEW_BLOBS_ONLY", "FULL" ]
           }
         }
       },
@@ -1944,6 +1990,61 @@
             "items" : {
               "$ref" : "#/components/schemas/BucketResponse"
             }
+          }
+        }
+      },
+      "BucketStorageStatusResponse" : {
+        "type" : "object",
+        "description" : "Storage settings of a bucket and state of their last migration",
+        "properties" : {
+          "storage" : {
+            "$ref" : "#/components/schemas/BucketStorageResponse",
+            "description" : "Current storage settings"
+          },
+          "migration" : {
+            "$ref" : "#/components/schemas/StorageMigrationStatusResponse",
+            "description" : "Last change and its progress, absent if the settings never changed"
+          }
+        }
+      },
+      "StorageMigrationStatusResponse" : {
+        "type" : "object",
+        "description" : "Last change of the storage settings of a bucket and progress of its migration",
+        "properties" : {
+          "mode" : {
+            "type" : "string",
+            "description" : "Mode chosen at the last change",
+            "enum" : [ "NEW_BLOBS_ONLY", "FULL" ]
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Storage revision targeted by that change"
+          },
+          "pending" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Blobs still to move"
+          },
+          "moved" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Blobs moved since that change"
+          },
+          "failed" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Blobs whose move failed too often; they stay readable at their former place"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Date of the change"
+          },
+          "finishedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Date when no blob was left to move, absent while some are"
           }
         }
       },

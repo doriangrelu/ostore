@@ -15,6 +15,7 @@
  */
 package io.github.doriangrelu.ostore.infrastructure.config;
 
+import io.github.doriangrelu.ostore.infrastructure.properties.MigrationProperties;
 import io.github.doriangrelu.ostore.infrastructure.properties.PurgeProperties;
 import io.github.doriangrelu.ostore.infrastructure.properties.StorageProperties;
 import io.github.doriangrelu.ostore.infrastructure.storage.adapter.ConfiguredStorageDrivers;
@@ -29,7 +30,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
-@EnableConfigurationProperties({StorageProperties.class, PurgeProperties.class})
+@EnableConfigurationProperties({StorageProperties.class, PurgeProperties.class, MigrationProperties.class})
 class StorageConfiguration {
 
     /** Fermé à l'arrêt de l'application (libère les clients des backends). */
