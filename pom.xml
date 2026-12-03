@@ -61,7 +61,7 @@
         <aws-sdk.version>2.55.5</aws-sdk.version>
         <!-- Keycloak en Testcontainers pour les TI de sécurité (ADR-0008) ; 4.4.x = Testcontainers 2.0 -->
         <testcontainers-keycloak.version>4.4.0</testcontainers-keycloak.version>
-        <frontend-maven-plugin.version>1.15.1</frontend-maven-plugin.version>
+        <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
         <!-- Aligné sur la version utilisée par springdoc -->
         <swagger-annotations.version>2.2.55</swagger-annotations.version>
         <!-- Plugins qualité (T0.4) -->
