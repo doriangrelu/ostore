@@ -50,7 +50,9 @@ conservé que si un tiers (autre micro-service) valide la transaction avant son 
    le nom est libre, optionnel et non unique. Objets en attente absents des listes, lisibles par leur id (ADR-0009),
    remplacés, supprimés ou copiés **seulement dans leur transaction** (ADR-0016, révision du 2026-11-27).
 10. **API JSON uniquement** (ADR-0014) : pas de XML, pas de protocole S3 ni de SigV4 ; tout passe par le contrat.
-    **Authentification** : décision reportée au jalon M5 « Sécurité » (ADR-0008).
+    **Authentification** (ADR-0008) : OAuth2 Resource Server, JWT ou opaque au choix, droits lecture / écriture /
+    administration tirés d'un claim configurable ; console en code d'autorisation côté serveur (session + CSRF) ;
+    active par défaut, désactivable ; TI sur Keycloak en Testcontainers.
     **Multipart** : en v1, **non systématique** : uniquement si le client l'initie, désactivable ;
     un `PutObject` simple reste mono-blob (ADR-0010).
 11. **Code** : lisible, simple, factorisé, moderne (records, sealed, pattern matching, streams, lambdas, `Optional`).

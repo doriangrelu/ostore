@@ -91,7 +91,17 @@ du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 | T4.13 | Migration `ON_ACCESS` (ADR-0019 §3) : mise en file à la lecture ; progression dans la console | ✅ | TI : lecture inchangée, objet déplacé après lecture, jamais lu = en place |
 | T4.14 | Emplacement du blob d'un objet (ADR-0019 §1) : `GET /api/v1/objects/{id}/storage` (driver, chemin enregistré, adresse résolue par le driver, révisions) ; carte Stockage du détail d'un objet | ✅ | TI : chemin et adresse sous la racine, révision ancienne après changement ; drivers : adresse filesystem et `s3://` |
 
-## M5 — Sécurité · M6 — Multipart · M7 — Exploitation · M8 — Release
+## M5 — Sécurité (ADR-0008)
+
+| ID | Tâche | Statut | Critères de validation |
+|---|---|---|---|
+| T5.1 🔒 | Design de l'authentification de l'API et de la console (ADR-0008) | ✅ | Validé par l'utilisateur le 2026-12-03 : JWT ou opaque, console en code d'autorisation côté serveur, droits globaux, Keycloak en Testcontainers |
+| T5.2 | Resource Server JWT ou opaque (`ostore.security.token-type`), sécurité active par défaut et désactivable, écoute selon l'activation, `401`/`403` en `ProblemDetail` | ⬜ | TI Keycloak : sans jeton `401`, autre émetteur `401`, JWT et opaque acceptés ; sécurité coupée = comportement actuel ; démarrage refusé si mal configurée |
+| T5.3 | Droits globaux tirés d'un claim configurable, contrôle par route, `GET /api/v1/me` ; contrat et OpenAPI | ⬜ | TI Keycloak : chaque droit sur ses routes, `403` sinon, claim `scope` et `realm_access.roles` |
+| T5.4 | Console : connexion OIDC côté serveur, session + CSRF sur `/api`, déconnexion, actions masquées selon les droits | ⬜ | TI : connexion, appel en session sans CSRF refusé ; vérification manuelle |
+| T5.5 | Documentation (guide, configuration Keycloak d'exemple, Docker, SECURITY.md), démonstration | ⬜ | CI verte ; démarrage documenté vérifié |
+
+## M6 — Multipart · M7 — Exploitation · M8 — Release
 
 _Détaillés à l'ouverture de chaque jalon (voir [PLAN.md](PLAN.md) §5)._
 
