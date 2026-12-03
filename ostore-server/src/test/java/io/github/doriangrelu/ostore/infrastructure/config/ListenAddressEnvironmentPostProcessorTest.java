@@ -28,9 +28,10 @@ class ListenAddressEnvironmentPostProcessorTest {
 
     @Test
     void should_listen_on_all_interfaces_when_secured() {
-        assertThat(addressWith(new MockEnvironment())).isEqualTo("0.0.0.0");
+        // Aucune adresse imposée : le serveur écoute sur toutes les interfaces, IPv4 et IPv6
+        assertThat(addressWith(new MockEnvironment())).isNull();
         assertThat(addressWith(new MockEnvironment().withProperty("ostore.security.enabled", "true")))
-                .isEqualTo("0.0.0.0");
+                .isNull();
     }
 
     @Test

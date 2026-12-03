@@ -185,6 +185,14 @@ public interface SecurityScenarios extends IntegrationScenario {
                 rest(token("ostore-admin")).exchange(HttpMethod.GET, "/api/v1/unknown", null), 403, "ACCESS_DENIED");
     }
 
+    @Test
+    default void should_not_expose_a_logout_route() {
+        // Then : pas de déconnexion Spring Security par défaut (redirection vers une page /login inexistante)
+        var response = rest(token("ostore-admin")).exchange(HttpMethod.POST, "/logout", null);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(404);
+    }
+
     /** Contenu d'objet des scénarios. */
     byte[] HELLO = "hello".getBytes(StandardCharsets.UTF_8);
 

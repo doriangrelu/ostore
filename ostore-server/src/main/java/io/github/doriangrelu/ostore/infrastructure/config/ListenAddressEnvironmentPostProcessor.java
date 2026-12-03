@@ -23,8 +23,9 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
 /**
- * Adresse d'écoute par défaut (ADR-0008 §1) : toutes les interfaces quand la sécurité est active, {@code 127.0.0.1}
- * quand elle est coupée. Une valeur explicite de {@code server.address} l'emporte toujours.
+ * Adresse d'écoute par défaut (ADR-0008 §1) : toutes les interfaces, IPv4 et IPv6, quand la sécurité est active
+ * (aucune adresse imposée) ; {@code 127.0.0.1} quand elle est coupée. Une valeur explicite de {@code server.address}
+ * l'emporte toujours.
  */
 public class ListenAddressEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
@@ -32,15 +33,14 @@ public class ListenAddressEnvironmentPostProcessor implements EnvironmentPostPro
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        if (environment.containsProperty(ADDRESS)) {
+        var secured = environment.getProperty("ostore.security.enabled", Boolean.class, true);
+        if (secured || environment.containsProperty(ADDRESS)) {
             return;
         }
 
-        var secured = environment.getProperty("ostore.security.enabled", Boolean.class, true);
-        var address = secured ? "0.0.0.0" : "127.0.0.1";
         environment
                 .getPropertySources()
-                .addLast(new MapPropertySource("ostoreListenAddress", Map.of(ADDRESS, address)));
+                .addLast(new MapPropertySource("ostoreListenAddress", Map.of(ADDRESS, "127.0.0.1")));
     }
 
     @Override

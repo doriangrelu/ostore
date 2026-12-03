@@ -62,6 +62,8 @@ public class SecurityConfiguration {
         // Les en-têtes de cache restent ceux d'OStore (contenus, console) ; ni session ni CSRF : appelants sans état.
         http.headers(headers -> headers.cacheControl(cache -> cache.disable()))
                 .csrf(csrf -> csrf.disable())
+                // Pas de déconnexion par défaut (redirection vers une page /login absente) : appelants sans session.
+                .logout(logout -> logout.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
 
         if (!properties.enabled()) {

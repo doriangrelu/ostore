@@ -50,5 +50,35 @@ public record SecurityProperties(
             @DefaultValue("scope") String claim,
             @DefaultValue("ostore.read") String read,
             @DefaultValue("ostore.write") String write,
-            @DefaultValue("ostore.admin") String admin) {}
+            @DefaultValue("ostore.admin") String admin) {
+
+        private static final String PREFIX = "ostore.security.authorities.";
+
+        /**
+         * Refuse au démarrage une valeur vide (elle accorderait le droit à un claim vide) et une même valeur pour deux
+         * droits (le droit accordé serait ambigu).
+         */
+        public Authorities {
+            requireText("claim", claim);
+            requireText("read", read);
+            requireText("write", write);
+            requireText("admin", admin);
+            requireDistinct("read", read, "write", write);
+            requireDistinct("read", read, "admin", admin);
+            requireDistinct("write", write, "admin", admin);
+        }
+
+        private static void requireText(String name, String value) {
+            if (value.isBlank()) {
+                throw new IllegalArgumentException(PREFIX + name + " must not be blank");
+            }
+        }
+
+        private static void requireDistinct(String name, String value, String otherName, String otherValue) {
+            if (value.equals(otherValue)) {
+                throw new IllegalArgumentException(
+                        PREFIX + name + " and " + PREFIX + otherName + " must differ, both are '" + value + "'");
+            }
+        }
+    }
 }

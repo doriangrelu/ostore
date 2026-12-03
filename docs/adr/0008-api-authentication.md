@@ -31,7 +31,8 @@ plutôt qu'un jeton obtenu par la SPA (exposé au JavaScript) ou un compte local
 ### 1. Activation et écoute
 - `ostore.security.enabled` : `true` par défaut. À `false`, tout est ouvert comme avant, avec un avertissement au
   démarrage ; réservé au développement et à la démonstration.
-- `server.address` par défaut : `0.0.0.0` quand la sécurité est active, `127.0.0.1` quand elle est coupée. Une
+- `server.address` par défaut : aucune adresse imposée quand la sécurité est active (toutes les interfaces, IPv4 et
+  IPv6 ; précisé le 2026-12-03 à la revue, `0.0.0.0` excluait IPv6), `127.0.0.1` quand elle est coupée. Une
   valeur explicite de l'exploitant l'emporte toujours.
 - Sécurité active mais mal configurée (ni issuer ni URI requise du mode choisi) : le démarrage échoue avec un message
   clair, jamais un repli silencieux vers l'API ouverte.
