@@ -89,7 +89,7 @@ du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 | T4.11 | Réglages de stockage du bucket (ADR-0019 §2) : stratégie et emplacement relatif, à la création et modifiables (`NEW_BLOBS_ONLY`), révision de stockage ; onglet Stockage de la console | ✅ | TI : chemin des nouveaux blobs, emplacement hors racine refusé, existant inchangé |
 | T4.12 | Migration `FULL` des blobs (ADR-0019 §3) : révision de stockage de chaque objet (`OST_OBJECT.STORAGE_REVISION`), file, tâche de fond sûre en cluster, suivi de progression | ✅ | TI : déplacement, remplacement concurrent, objet en attente, reprise après échec, S3 |
 | T4.13 | Migration `ON_ACCESS` (ADR-0019 §3) : mise en file à la lecture ; progression dans la console | ✅ | TI : lecture inchangée, objet déplacé après lecture, jamais lu = en place |
-| T4.14 | Emplacement du blob d'un objet (ADR-0019 §1) : `GET /api/v1/objects/{id}/storage` (driver, chemin enregistré, adresse résolue par le driver, révisions) ; carte Stockage du détail d'un objet | ⬜ | TI : chemin et adresse sous la racine, révision ancienne après changement ; drivers : adresse filesystem et `s3://` |
+| T4.14 | Emplacement du blob d'un objet (ADR-0019 §1) : `GET /api/v1/objects/{id}/storage` (driver, chemin enregistré, adresse résolue par le driver, révisions) ; carte Stockage du détail d'un objet | ✅ | TI : chemin et adresse sous la racine, révision ancienne après changement ; drivers : adresse filesystem et `s3://` |
 
 ## M5 — Sécurité · M6 — Multipart · M7 — Exploitation · M8 — Release
 
