@@ -45,6 +45,9 @@ public final class ApiPaths {
     /** Contenu binaire d'un objet. */
     public static final String OBJECT_CONTENT = OBJECT + "/content";
 
+    /** Emplacement du blob d'un objet, pour le diagnostic. */
+    public static final String OBJECT_STORAGE = OBJECT + "/storage";
+
     /** Copie d'un objet. */
     public static final String OBJECT_COPY = OBJECT + "/copy";
 

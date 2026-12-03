@@ -28,6 +28,7 @@ import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
 import io.github.doriangrelu.ostore.application.port.out.TransactionRepository;
 import io.github.doriangrelu.ostore.application.port.out.UnitOfWork;
 import io.github.doriangrelu.ostore.application.result.ObjectContent;
+import io.github.doriangrelu.ostore.application.result.ObjectLocation;
 import io.github.doriangrelu.ostore.application.result.ObjectPage;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectLockedException;
@@ -161,6 +162,18 @@ public final class ObjectService implements ObjectUseCases {
         return objects.findPendingReplacement(id)
                 .filter(replacement -> transactionId.equals(replacement.transactionId()))
                 .orElse(object);
+    }
+
+    @Override
+    public ObjectLocation locate(UUID id, @Nullable UUID transactionId) {
+        var object = get(id, transactionId);
+        var bucket = buckets.findById(object.bucketId()).orElseThrow(() -> new ObjectNotFoundException(id));
+        var blob = object.blob();
+        var driverType = drivers.typeOf(blob.driverId()).orElseThrow();
+        var address = drivers.driver(blob.driverId()).address(new BlobPath(blob.path()));
+
+        return new ObjectLocation(
+                object, driverType, address.orElse(null), bucket.storage().revision());
     }
 
     @Override

@@ -89,6 +89,13 @@ class S3StorageDriverIT {
     }
 
     @Test
+    void should_give_the_s3_uri_of_a_blob_without_endpoint_nor_credentials() {
+        var address = driver.address(new BlobPath("2026/12/03/blob.bin"));
+
+        assertThat(address).contains("s3://" + BUCKET + "/2026/12/03/blob.bin");
+    }
+
+    @Test
     void should_upload_a_blob_larger_than_the_heap_in_parts() {
         // Given : 160 Mio, plus que le tas des tests de ce module (-Xmx96m) : rien ne peut être tenu en mémoire
         var size = 160 * MIB;

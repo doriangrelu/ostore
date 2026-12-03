@@ -23,6 +23,8 @@ import static org.awaitility.Awaitility.await;
 import io.github.doriangrelu.ostore.contract.constant.OStoreHeaders;
 import io.github.doriangrelu.ostore.contract.dto.CopyObjectRequest;
 import io.github.doriangrelu.ostore.contract.dto.ObjectSummaryResponse;
+import io.github.doriangrelu.ostore.contract.dto.StorageMigration;
+import io.github.doriangrelu.ostore.contract.dto.UpdateBucketStorageRequest;
 import io.github.doriangrelu.ostore.driver.spi.testing.SyntheticContent;
 import io.github.doriangrelu.ostore.it.support.IntegrationScenario;
 import java.io.IOException;
@@ -138,6 +140,43 @@ public interface ObjectScenarios extends IntegrationScenario {
                     assertThat(listed.totalSize()).isNull();
                 });
         transactions().rollback(transaction.id());
+    }
+
+    @Test
+    default void should_show_where_the_blob_of_an_object_is_stored() {
+        var bucket = newBucket();
+        var id = objects()
+                .create(bucket, "invoice.pdf", "application/pdf", INVOICE)
+                .id();
+        var blob = storage().blobOf(id);
+
+        // When : on demande où est rangé son contenu
+        var location = objects().storage(id, null);
+
+        // Then : le driver, le chemin enregistré et l'adresse sur le support, sous la racine de l'instance
+        assertThat(location.objectId()).isEqualTo(id);
+        assertThat(location.driver()).isEqualTo(blob.driverId());
+        assertThat(location.driverType()).isEqualTo(rest().get(bucket).driverType());
+        assertThat(location.path()).isEqualTo(blob.path());
+        assertThat(location.address()).isNotNull();
+        // Chemin absolu (filesystem) ou URI s3:// : l'adresse se termine toujours par le chemin enregistré.
+        assertThat(location.address().replace('\\', '/')).endsWith("/" + blob.path());
+        assertThat(location.revision()).isZero();
+        assertThat(location.bucketRevision()).isZero();
+
+        // When : les réglages du bucket changent pour les nouveaux blobs seulement
+        rest().updateStorage(
+                        bucket, new UpdateBucketStorageRequest(null, "elsewhere", StorageMigration.NEW_BLOBS_ONLY));
+
+        // Then : le blob est resté en place, sous une révision désormais ancienne
+        var after = objects().storage(id, null);
+        assertThat(after.path()).isEqualTo(blob.path());
+        assertThat(after.revision()).isZero();
+        assertThat(after.bucketRevision()).isEqualTo(1);
+
+        // And : un objet inconnu n'a pas d'emplacement
+        assertThat(problemOf(() -> objects().storage(UUID.randomUUID(), null)).code())
+                .isEqualTo("OBJECT_NOT_FOUND");
     }
 
     @Test

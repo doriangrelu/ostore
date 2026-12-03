@@ -259,6 +259,12 @@ public final class S3StorageDriver implements StorageDriver, AutoCloseable {
         }
     }
 
+    /** URI {@code s3://<bucket>/<clé>} du blob, sans endpoint ni identifiants. */
+    @Override
+    public Optional<String> address(BlobPath key) {
+        return Optional.of("s3://" + bucket + "/" + objectKey(key));
+    }
+
     private String objectKey(BlobPath key) {
         return prefix + key.value();
     }

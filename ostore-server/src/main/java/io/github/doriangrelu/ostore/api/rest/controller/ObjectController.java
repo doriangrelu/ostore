@@ -21,6 +21,7 @@ import static io.github.doriangrelu.ostore.api.rest.mapper.ObjectDtoMapper.toLis
 import static io.github.doriangrelu.ostore.api.rest.mapper.ObjectDtoMapper.toMetadata;
 import static io.github.doriangrelu.ostore.api.rest.mapper.ObjectDtoMapper.toName;
 import static io.github.doriangrelu.ostore.api.rest.mapper.ObjectDtoMapper.toResponse;
+import static io.github.doriangrelu.ostore.api.rest.mapper.ObjectDtoMapper.toStorageResponse;
 import static io.github.doriangrelu.ostore.api.rest.mapper.TransactionDtoMapper.toTransactionMode;
 
 import io.github.doriangrelu.ostore.application.command.CopyObjectCommand;
@@ -31,6 +32,7 @@ import io.github.doriangrelu.ostore.contract.api.ObjectApi;
 import io.github.doriangrelu.ostore.contract.dto.CopyObjectRequest;
 import io.github.doriangrelu.ostore.contract.dto.ObjectListResponse;
 import io.github.doriangrelu.ostore.contract.dto.ObjectResponse;
+import io.github.doriangrelu.ostore.contract.dto.ObjectStorageResponse;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import io.github.doriangrelu.ostore.domain.model.vo.RangeRequest;
 import java.io.IOException;
@@ -93,6 +95,11 @@ public class ObjectController implements ObjectApi {
     @Override
     public ObjectResponse metadata(UUID id, @Nullable UUID transactionId) {
         return toResponse(objects.get(id, transactionId));
+    }
+
+    @Override
+    public ObjectStorageResponse storage(UUID id, @Nullable UUID transactionId) {
+        return toStorageResponse(objects.locate(id, transactionId));
     }
 
     @Override

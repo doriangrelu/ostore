@@ -19,6 +19,7 @@ import io.github.doriangrelu.ostore.application.command.CopyObjectCommand;
 import io.github.doriangrelu.ostore.application.command.CreateObjectCommand;
 import io.github.doriangrelu.ostore.application.command.ReplaceObjectCommand;
 import io.github.doriangrelu.ostore.application.result.ObjectContent;
+import io.github.doriangrelu.ostore.application.result.ObjectLocation;
 import io.github.doriangrelu.ostore.application.result.ObjectPage;
 import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.ConcurrentObjectUpdateException;
@@ -78,6 +79,14 @@ public interface ObjectUseCases {
      * @throws RangeNotSatisfiableException si la plage ne recouvre aucun octet
      */
     ObjectContent open(UUID id, Optional<RangeRequest> range, @Nullable UUID transactionId);
+
+    /**
+     * Indique où est rangé le blob d'un objet (ADR-0019 §1) : driver, chemin, adresse sur le support, révisions.
+     * Mêmes règles de visibilité que {@link #get(UUID, UUID)}.
+     *
+     * @throws ObjectNotFoundException si l'objet n'existe pas ou n'est pas visible
+     */
+    ObjectLocation locate(UUID id, @Nullable UUID transactionId);
 
     /**
      * Liste les objets validés d'un bucket par ordre de création.

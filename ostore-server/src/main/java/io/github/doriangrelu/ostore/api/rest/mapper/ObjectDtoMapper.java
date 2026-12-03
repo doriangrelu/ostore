@@ -17,11 +17,13 @@ package io.github.doriangrelu.ostore.api.rest.mapper;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import io.github.doriangrelu.ostore.application.result.ObjectLocation;
 import io.github.doriangrelu.ostore.application.result.ObjectPage;
 import io.github.doriangrelu.ostore.contract.constant.OStoreHeaders;
 import io.github.doriangrelu.ostore.contract.dto.ObjectListResponse;
 import io.github.doriangrelu.ostore.contract.dto.ObjectResponse;
 import io.github.doriangrelu.ostore.contract.dto.ObjectStatus;
+import io.github.doriangrelu.ostore.contract.dto.ObjectStorageResponse;
 import io.github.doriangrelu.ostore.contract.dto.ObjectSummaryResponse;
 import io.github.doriangrelu.ostore.domain.exception.InvalidContinuationTokenException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidMetadataException;
@@ -48,6 +50,18 @@ public final class ObjectDtoMapper {
     private ObjectDtoMapper() {}
 
     /** Représentation publique : un remplacement en attente se présente sous l'identifiant de l'objet visé. */
+    public static ObjectStorageResponse toStorageResponse(ObjectLocation location) {
+        var object = location.object();
+        return new ObjectStorageResponse(
+                object.publicId(),
+                object.blob().driverId(),
+                location.driverType(),
+                object.blob().path(),
+                location.address(),
+                object.storageRevision(),
+                location.bucketRevision());
+    }
+
     public static ObjectResponse toResponse(StoredObject object) {
         return new ObjectResponse(
                 object.publicId(),

@@ -15,10 +15,14 @@
  */
 package io.github.doriangrelu.ostore.driver.filesystem;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import io.github.doriangrelu.ostore.driver.spi.StorageDriver;
 import io.github.doriangrelu.ostore.driver.spi.conformance.StorageDriverConformanceTest;
+import io.github.doriangrelu.ostore.driver.spi.model.BlobPath;
 import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Kit de conformité de la SPI appliqué au driver {@code filesystem}. */
@@ -42,5 +46,16 @@ class FilesystemStorageDriverConformanceTest extends StorageDriverConformanceTes
     @Override
     protected StorageDriver driver() {
         return driver;
+    }
+
+    @Test
+    void should_give_the_absolute_path_of_a_blob_under_the_root() {
+        var address = driver.address(new BlobPath("2026/12/03/blob.bin"));
+
+        assertThat(address)
+                .contains(root.toAbsolutePath()
+                        .normalize()
+                        .resolve("2026/12/03/blob.bin")
+                        .toString());
     }
 }

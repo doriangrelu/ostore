@@ -133,6 +133,12 @@ public final class FilesystemStorageDriver implements StorageDriver {
         return Files.isRegularFile(pathOf(key));
     }
 
+    /** Chemin absolu du fichier du blob, sous la racine de l'instance. */
+    @Override
+    public Optional<String> address(BlobPath key) {
+        return Optional.of(pathOf(key).toString());
+    }
+
     private Path pathOf(BlobPath key) {
         var path = root.resolve(key.value()).normalize();
         if (!path.startsWith(root)) {

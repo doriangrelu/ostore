@@ -22,6 +22,7 @@ import io.github.doriangrelu.ostore.contract.constant.OStoreHeaders;
 import io.github.doriangrelu.ostore.contract.dto.CopyObjectRequest;
 import io.github.doriangrelu.ostore.contract.dto.ObjectListResponse;
 import io.github.doriangrelu.ostore.contract.dto.ObjectResponse;
+import io.github.doriangrelu.ostore.contract.dto.ObjectStorageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -134,6 +135,21 @@ public interface ObjectApi {
     ObjectResponse metadata(
             @PathVariable("id") UUID id,
             @Parameter(description = "Read the pending version written in this transaction, if any")
+                    @RequestHeader(value = OStoreHeaders.TRANSACTION_ID, required = false)
+                    @Nullable
+                    UUID transactionId);
+
+    /**
+     * Indique où est rangé le blob d'un objet : driver, chemin enregistré, adresse sur le support et révisions
+     * (ADR-0019 §1). Pour le diagnostic ; jamais de secret.
+     */
+    @Operation(summary = "Get where the blob of an object is stored (driver, path, address, revisions)")
+    @ApiResponse(responseCode = "200", description = "Blob location")
+    @ApiResponse(responseCode = "404", description = "OBJECT_NOT_FOUND")
+    @GetMapping(path = ApiPaths.OBJECT_STORAGE, produces = APPLICATION_JSON_VALUE)
+    ObjectStorageResponse storage(
+            @PathVariable("id") UUID id,
+            @Parameter(description = "Locate the pending version written in this transaction, if any")
                     @RequestHeader(value = OStoreHeaders.TRANSACTION_ID, required = false)
                     @Nullable
                     UUID transactionId);

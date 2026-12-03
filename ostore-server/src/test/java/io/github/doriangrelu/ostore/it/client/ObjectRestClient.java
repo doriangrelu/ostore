@@ -23,6 +23,7 @@ import io.github.doriangrelu.ostore.contract.constant.OStoreHeaders;
 import io.github.doriangrelu.ostore.contract.dto.CopyObjectRequest;
 import io.github.doriangrelu.ostore.contract.dto.ObjectListResponse;
 import io.github.doriangrelu.ostore.contract.dto.ObjectResponse;
+import io.github.doriangrelu.ostore.contract.dto.ObjectStorageResponse;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -148,6 +149,15 @@ public final class ObjectRestClient implements ObjectApi {
                 .headers(headers -> transactionHeader(headers, transactionId))
                 .retrieve()
                 .body(ObjectResponse.class);
+    }
+
+    @Override
+    public ObjectStorageResponse storage(UUID id, @Nullable UUID transactionId) {
+        return http.get()
+                .uri(ApiPaths.OBJECT_STORAGE, id)
+                .headers(headers -> transactionHeader(headers, transactionId))
+                .retrieve()
+                .body(ObjectStorageResponse.class);
     }
 
     /** Raccourci : métadonnées de la version validée. */

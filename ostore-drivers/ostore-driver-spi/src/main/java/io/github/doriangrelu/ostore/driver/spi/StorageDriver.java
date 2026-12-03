@@ -91,4 +91,14 @@ public interface StorageDriver {
 
     /** Indique si le blob existe. */
     boolean exists(BlobPath key);
+
+    /**
+     * Adresse d'un blob sur le support, pour le diagnostic : chemin absolu d'un fichier, URI {@code s3://}… Elle
+     * ne contient jamais de secret (identifiants, jeton, URL signée). Le blob n'a pas besoin d'exister.
+     *
+     * @return l'adresse, vide si le driver ne sait pas la donner (comportement par défaut)
+     */
+    default Optional<String> address(BlobPath key) {
+        return Optional.empty();
+    }
 }
