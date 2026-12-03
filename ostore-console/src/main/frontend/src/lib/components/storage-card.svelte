@@ -31,6 +31,8 @@
 
   const migration = $derived(status?.migration);
   const running = $derived(migration?.mode === 'FULL' && !migration.finishedAt);
+  /** Migration à l'accès : jamais terminée, elle déplace les blobs au fil des lectures. */
+  const onAccess = $derived(migration?.mode === 'ON_ACCESS');
   const done = $derived((migration?.moved ?? 0) + (migration?.failed ?? 0));
   const total = $derived(done + (migration?.pending ?? 0));
 
@@ -47,18 +49,19 @@
     } else if (result) {
       notifyProblem(result.error, result.response);
     }
-    if (status?.migration?.mode === 'FULL' && !status.migration.finishedAt) {
+    const pending = (status?.migration?.pending ?? 0) > 0;
+    if ((status?.migration?.mode === 'FULL' && !status.migration.finishedAt) || pending) {
       timer = setTimeout(load, POLL_MS);
     }
   }
 
-  /** Relance une migration complète vers les réglages actuels (reprend aussi les blobs en échec). */
+  /** Relance la migration dans son mode, vers les réglages actuels (reprend aussi les blobs en échec). */
   async function retry(): Promise<void> {
     const storage = bucket.storage;
     const body = {
       layout: storage?.layoutFromDriver ? undefined : storage?.layout,
       location: storage?.location ?? '',
-      migration: 'FULL' as const,
+      migration: migration?.mode ?? ('FULL' as const),
     };
     const result = await attempt(() =>
       api.PUT('/api/v1/buckets/{name}/storage', { params: { path: { name: bucket.name ?? '' } }, body }),
@@ -122,9 +125,13 @@
       <div class="grid gap-2 rounded-lg border p-3 text-sm">
         <div class="flex flex-wrap items-center gap-2">
           <span class="font-medium">{i18n.t.storage.migration}</span>
-          <Badge variant={running ? 'info' : migration.failed ? 'warning' : 'success'}>
-            {running ? i18n.t.storage.migrationRunning(migration.pending ?? 0) : i18n.t.storage.migrationDone}
-          </Badge>
+          {#if onAccess}
+            <Badge variant="info">{i18n.t.storage.migrationOnAccess}</Badge>
+          {:else}
+            <Badge variant={running ? 'info' : migration.failed ? 'warning' : 'success'}>
+              {running ? i18n.t.storage.migrationRunning(migration.pending ?? 0) : i18n.t.storage.migrationDone}
+            </Badge>
+          {/if}
           <span class="text-muted-foreground text-xs">
             {i18n.t.storage.since(formatDateTime(migration.startedAt, i18n.locale))}
           </span>
@@ -134,6 +141,7 @@
             </Button>
           {/if}
         </div>
+        {#if !onAccess}
         <div
           class="bg-muted h-2 overflow-hidden rounded-full"
           role="progressbar"
@@ -145,6 +153,7 @@
         >
           <div class="bg-primary h-full rounded-full transition-all" style:width="{total === 0 ? 100 : (done / total) * 100}%"></div>
         </div>
+        {/if}
         <dl class="text-muted-foreground flex flex-wrap gap-x-6 gap-y-1 text-xs">
           <div class="flex gap-1.5"><dt>{i18n.t.storage.moved}</dt><dd class="text-foreground tabular-nums">{migration.moved}</dd></div>
           <div class="flex gap-1.5"><dt>{i18n.t.storage.pending}</dt><dd class="text-foreground tabular-nums">{migration.pending}</dd></div>

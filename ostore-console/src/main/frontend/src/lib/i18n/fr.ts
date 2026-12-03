@@ -109,6 +109,7 @@ export const fr: Messages = {
     migration: 'Migration',
     migrationRunning: (pending) => `En cours : ${pending} blob(s) à déplacer`,
     migrationDone: 'Terminée',
+    migrationOnAccess: 'Active : les blobs sont déplacés au fil des lectures',
     moved: 'Déplacés',
     pending: 'À déplacer',
     failed: 'En échec (laissés en place, toujours lisibles)',

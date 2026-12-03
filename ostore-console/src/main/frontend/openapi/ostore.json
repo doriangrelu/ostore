@@ -1612,8 +1612,8 @@
           },
           "migration" : {
             "type" : "string",
-            "description" : "What happens to existing blobs (NEW_BLOBS_ONLY or FULL), NEW_BLOBS_ONLY when absent",
-            "enum" : [ "NEW_BLOBS_ONLY", "FULL" ]
+            "description" : "What happens to existing blobs (NEW_BLOBS_ONLY, FULL or ON_ACCESS), NEW_BLOBS_ONLY when absent",
+            "enum" : [ "NEW_BLOBS_ONLY", "FULL", "ON_ACCESS" ]
           }
         }
       },
@@ -2014,7 +2014,7 @@
           "mode" : {
             "type" : "string",
             "description" : "Mode chosen at the last change",
-            "enum" : [ "NEW_BLOBS_ONLY", "FULL" ]
+            "enum" : [ "NEW_BLOBS_ONLY", "FULL", "ON_ACCESS" ]
           },
           "revision" : {
             "type" : "integer",

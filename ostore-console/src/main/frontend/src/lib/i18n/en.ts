@@ -107,6 +107,7 @@ export const en = {
     migration: 'Migration',
     migrationRunning: (pending: number) => `In progress: ${pending} blob(s) to move`,
     migrationDone: 'Finished',
+    migrationOnAccess: 'Active: blobs move as they are read',
     moved: 'Moved',
     pending: 'To move',
     failed: 'Failed (left in place, still readable)',

@@ -24,8 +24,7 @@
   let valid = $state(true);
   let migration = $state<StorageMigrationMode>('NEW_BLOBS_ONLY');
 
-  /** Modes proposés ; « à l'accès » arrive avec T4.13. */
-  const MODES: readonly StorageMigrationMode[] = ['NEW_BLOBS_ONLY', 'FULL'];
+  const MODES: readonly StorageMigrationMode[] = ['NEW_BLOBS_ONLY', 'FULL', 'ON_ACCESS'];
   let busy = $state(false);
 
   let driverLayout = $state<string | undefined>();
