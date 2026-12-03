@@ -1,8 +1,7 @@
 <script lang="ts">
-  import InfoIcon from '@lucide/svelte/icons/info';
   import { untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { type Bucket, type Layout, api } from '$lib/api/client';
+  import { type Bucket, type Layout, type StorageMigrationMode, api } from '$lib/api/client';
   import { attempt, notifyProblem } from '$lib/api/problem';
   import StorageFields from '$lib/components/storage-fields.svelte';
   import { Button } from '$lib/components/ui/button/index.js';
@@ -23,6 +22,10 @@
   let layout = $state('');
   let location = $state('');
   let valid = $state(true);
+  let migration = $state<StorageMigrationMode>('NEW_BLOBS_ONLY');
+
+  /** Modes proposés ; « à l'accès » arrive avec T4.13. */
+  const MODES: readonly StorageMigrationMode[] = ['NEW_BLOBS_ONLY', 'FULL'];
   let busy = $state(false);
 
   let driverLayout = $state<string | undefined>();
@@ -47,7 +50,7 @@
     event.preventDefault();
     busy = true;
     try {
-      const body = { layout: layout || undefined, location: location.trim(), migration: 'NEW_BLOBS_ONLY' as const };
+      const body = { layout: layout || undefined, location: location.trim(), migration };
       const result = await attempt(() =>
         api.PUT('/api/v1/buckets/{name}/storage', { params: { path: { name: bucket.name ?? '' } }, body }),
       );
@@ -73,6 +76,7 @@
       untrack(() => {
         layout = bucket.storage?.layoutFromDriver ? '' : (bucket.storage?.layout ?? '');
         location = bucket.storage?.location ?? '';
+        migration = 'NEW_BLOBS_ONLY';
         loadChoices();
       });
     }
@@ -86,10 +90,20 @@
     </Dialog.Header>
     <form class="grid gap-4" onsubmit={save}>
       <StorageFields bind:layout bind:location bind:valid {layouts} {driverLayout} />
-      <p class="bg-muted/60 text-muted-foreground flex gap-2 rounded-lg p-3 text-sm">
-        <InfoIcon class="mt-0.5 size-4 shrink-0" />
-        {i18n.t.storage.newBlobsOnly}
-      </p>
+      <fieldset class="grid gap-2">
+        <legend class="text-sm font-medium">{i18n.t.storage.existingBlobs}</legend>
+        {#each MODES as mode (mode)}
+          <label
+            class="has-checked:border-primary has-checked:bg-primary/5 flex cursor-pointer gap-3 rounded-lg border p-3 text-sm"
+          >
+            <input type="radio" name="migration" value={mode} bind:group={migration} class="accent-primary mt-0.5" />
+            <span>
+              <span class="font-medium">{i18n.t.storage.modes[mode]}</span>
+              <span class="text-muted-foreground block">{i18n.t.storage.modeHints[mode]}</span>
+            </span>
+          </label>
+        {/each}
+      </fieldset>
       <Dialog.Footer>
         <Button variant="outline" onclick={() => (open = false)} disabled={busy}>{i18n.t.common.cancel}</Button>
         <Button type="submit" disabled={busy || !valid}>{i18n.t.storage.save}</Button>

@@ -6,9 +6,7 @@
   import CalendarIcon from '@lucide/svelte/icons/calendar';
   import DatabaseIcon from '@lucide/svelte/icons/database';
   import FileIcon from '@lucide/svelte/icons/file';
-  import FolderTreeIcon from '@lucide/svelte/icons/folder-tree';
   import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
-  import PencilIcon from '@lucide/svelte/icons/pencil';
   import SearchIcon from '@lucide/svelte/icons/search';
   import ServerIcon from '@lucide/svelte/icons/server';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -26,9 +24,8 @@
   import PageHeader from '$lib/components/page-header.svelte';
   import ResourceId from '$lib/components/resource-id.svelte';
   import StatCard from '$lib/components/stat-card.svelte';
-  import StorageDialog from '$lib/components/storage-dialog.svelte';
+  import StorageCard from '$lib/components/storage-card.svelte';
   import { Button } from '$lib/components/ui/button/index.js';
-  import * as Card from '$lib/components/ui/card/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
   import { formatDateTime, formatSize } from '$lib/format';
   import { i18n } from '$lib/i18n/i18n.svelte';
@@ -47,7 +44,6 @@
   let loadingObjects = $state(false);
   let uploading = $state(false);
   let confirmDelete = $state(false);
-  let editingStorage = $state(false);
 
   async function loadBucket(): Promise<void> {
     const requested = name;
@@ -171,35 +167,7 @@
 {/if}
 
 {#if bucket}
-  <Card.Root class="shadow-sm">
-    <Card.Header class="flex flex-row flex-wrap items-center gap-2">
-      <Card.Title class="mr-auto flex items-center gap-2"><FolderTreeIcon class="text-primary size-4" />{i18n.t.storage.title}</Card.Title>
-      <Button variant="outline" size="sm" onclick={() => (editingStorage = true)}>
-        <PencilIcon />{i18n.t.storage.edit}
-      </Button>
-    </Card.Header>
-    <Card.Content>
-      <dl class="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-3">
-        <div>
-          <dt class="text-muted-foreground text-xs">{i18n.t.storage.layout}</dt>
-          <dd class="font-mono">
-            {bucket.storage?.layoutFromDriver
-              ? i18n.t.storage.layoutFromDriver(bucket.storage?.layout ?? '—')
-              : bucket.storage?.layout}
-          </dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground text-xs">{i18n.t.storage.location}</dt>
-          <dd class="font-mono break-all">{bucket.storage?.location || i18n.t.storage.root}</dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground text-xs">{i18n.t.storage.revision}</dt>
-          <dd class="tabular-nums">{bucket.storage?.revision ?? 0}</dd>
-        </div>
-      </dl>
-    </Card.Content>
-  </Card.Root>
-  <StorageDialog bind:open={editingStorage} {bucket} onsaved={loadBucket} />
+  <StorageCard {bucket} onchanged={loadBucket} />
 {/if}
 
 <div class="flex flex-wrap items-center justify-between gap-2">
