@@ -25,7 +25,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * En-têtes de sécurité des pages de la console : pas de détection de type, pas d'affichage dans un cadre (une page
  * tierce ne peut pas faire cliquer sur une action de la console à l'insu de l'utilisateur), pas de référent transmis.
- * La politique de contenu (CSP) complète viendra avec l'authentification (jalon M5, ADR-0008).
+ * La politique de contenu (CSP) complète, qui doit autoriser le script de démarrage de SvelteKit, viendra avec T5.5.
  */
 final class ConsoleSecurityHeadersFilter extends OncePerRequestFilter {
 

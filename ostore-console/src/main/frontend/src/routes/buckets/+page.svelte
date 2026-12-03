@@ -18,6 +18,7 @@
   import * as Table from '$lib/components/ui/table/index.js';
   import { formatDateTime } from '$lib/format';
   import { i18n } from '$lib/i18n/i18n.svelte';
+  import { identity } from '$lib/identity.svelte';
 
   let buckets = $state<Bucket[] | undefined>();
   let creating = $state(false);
@@ -58,7 +59,9 @@
 
 <PageHeader icon={DatabaseIcon} title={i18n.t.buckets.title} description={i18n.t.buckets.subtitle}>
   {#snippet actions()}
-    <Button onclick={() => (creating = true)}><PlusIcon />{i18n.t.buckets.create}</Button>
+    {#if identity.can('ADMIN')}
+      <Button onclick={() => (creating = true)}><PlusIcon />{i18n.t.buckets.create}</Button>
+    {/if}
   {/snippet}
 </PageHeader>
 
@@ -90,15 +93,17 @@
             <Table.Cell><DriverBadge driver={bucket.driver} type={bucket.driverType} /></Table.Cell>
             <Table.Cell>{formatDateTime(bucket.createdAt, i18n.locale)}</Table.Cell>
             <Table.Cell class="text-right">
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={i18n.t.common.delete}
-                title={i18n.t.common.delete}
-                onclick={() => askDelete(bucket.name ?? '')}
-              >
-                <Trash2Icon />
-              </Button>
+              {#if identity.can('ADMIN')}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={i18n.t.common.delete}
+                  title={i18n.t.common.delete}
+                  onclick={() => askDelete(bucket.name ?? '')}
+                >
+                  <Trash2Icon />
+                </Button>
+              {/if}
             </Table.Cell>
           </Table.Row>
         {/each}

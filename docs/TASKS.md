@@ -99,7 +99,7 @@ du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 | T5.2 | Resource Server JWT ou opaque (`ostore.security.token-type`), sécurité active par défaut et désactivable, écoute selon l'activation, `401`/`403` en `ProblemDetail` | ✅ | TI Keycloak : sans jeton `401`, autre émetteur `401`, JWT et opaque acceptés ; sécurité coupée = comportement actuel ; démarrage refusé si mal configurée |
 | T5.3 | Droits globaux tirés d'un claim configurable, contrôle par route, `GET /api/v1/me` ; contrat et OpenAPI | ✅ | ✔ `SecurityJwtPostgresIT`, `SecurityOpaquePostgresIT` (chaque droit sur ses routes, `403` sinon), `SecurityRolesClaimPostgresIT` (`realm_access.roles`), `SecurityPropertiesTest` ; CI verte |
 | T5.4 | Console : connexion OIDC côté serveur, session + CSRF sur `/api`, déconnexion, actions masquées selon les droits | 🟦 | TI : connexion, appel en session sans CSRF refusé ; vérification manuelle |
-| T5.5 | Documentation (guide, configuration Keycloak d'exemple, Docker, SECURITY.md), démonstration | ⬜ | CI verte ; démarrage documenté vérifié |
+| T5.5 | Documentation (guide, configuration Keycloak d'exemple, Docker, SECURITY.md), CSP complète de la console, démonstration | ⬜ | CI verte ; démarrage documenté vérifié |
 
 ## M6 — Multipart · M7 — Exploitation · M8 — Release
 

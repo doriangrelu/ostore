@@ -8,6 +8,7 @@
   import ServerIcon from '@lucide/svelte/icons/server';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
   import { i18n } from '$lib/i18n/i18n.svelte';
+  import { identity } from '$lib/identity.svelte';
 
   const dashboard = resolve('/');
   const buckets = resolve('/buckets');
@@ -67,15 +68,17 @@
             {/snippet}
           </Sidebar.MenuButton>
         </Sidebar.MenuItem>
-        <Sidebar.MenuItem>
-          <Sidebar.MenuButton isActive={onDrivers} tooltipContent={i18n.t.nav.drivers}>
-            {#snippet child({ props })}
-              <a href={drivers} aria-current={onDrivers ? 'page' : undefined} {...props}>
-                <ServerIcon /><span>{i18n.t.nav.drivers}</span>
-              </a>
-            {/snippet}
-          </Sidebar.MenuButton>
-        </Sidebar.MenuItem>
+        {#if identity.can('ADMIN')}
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton isActive={onDrivers} tooltipContent={i18n.t.nav.drivers}>
+              {#snippet child({ props })}
+                <a href={drivers} aria-current={onDrivers ? 'page' : undefined} {...props}>
+                  <ServerIcon /><span>{i18n.t.nav.drivers}</span>
+                </a>
+              {/snippet}
+            </Sidebar.MenuButton>
+          </Sidebar.MenuItem>
+        {/if}
       </Sidebar.Menu>
     </Sidebar.Group>
   </Sidebar.Content>

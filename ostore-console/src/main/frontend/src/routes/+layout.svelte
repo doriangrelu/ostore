@@ -4,11 +4,16 @@
   import AppSidebar from '$lib/components/app-sidebar.svelte';
   import LocaleSwitch from '$lib/components/locale-switch.svelte';
   import ThemeToggle from '$lib/components/theme-toggle.svelte';
+  import UserMenu from '$lib/components/user-menu.svelte';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
   import { Toaster } from '$lib/components/ui/sonner/index.js';
   import { i18n } from '$lib/i18n/i18n.svelte';
+  import { identity } from '$lib/identity.svelte';
 
   let { children } = $props();
+
+  // Les droits décident des actions affichées : les pages attendent l'identité (sans session, la connexion s'ouvre).
+  identity.load();
 
   $effect(() => {
     document.documentElement.lang = i18n.locale;
@@ -28,10 +33,17 @@
       <div class="ml-auto flex items-center gap-1">
         <LocaleSwitch />
         <ThemeToggle />
+        {#if identity.securityEnabled}
+          <UserMenu />
+        {/if}
       </div>
     </header>
     <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 p-4 md:p-8">
-      {@render children()}
+      {#if identity.loaded}
+        {@render children()}
+      {:else if identity.failed}
+        <p class="text-destructive text-sm" role="alert">{i18n.t.session.loadFailed}</p>
+      {/if}
     </main>
   </Sidebar.Inset>
 </Sidebar.Provider>

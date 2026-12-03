@@ -16,6 +16,12 @@ export const fr: Messages = {
   theme: {
     toggle: 'Changer de thème',
   },
+  session: {
+    menu: 'Administrateur connecté',
+    signOut: 'Se déconnecter',
+    signOutFailed: 'Déconnexion impossible. Réessayez.',
+    loadFailed: 'Impossible de charger vos droits. Rechargez la page.',
+  },
   locale: {
     label: 'Langue',
     en: 'English',

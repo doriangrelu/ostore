@@ -27,6 +27,7 @@
   import * as Table from '$lib/components/ui/table/index.js';
   import { formatDateTime, formatSize } from '$lib/format';
   import { i18n } from '$lib/i18n/i18n.svelte';
+  import { identity } from '$lib/identity.svelte';
 
   const id = $derived(page.params.id ?? '');
   // L'objet ne connaît pas son bucket : la liste d'où l'on vient le passe dans l'adresse, pour y revenir.
@@ -120,11 +121,13 @@
       <Button variant="outline" href={contentUrl(id)} download={object.name || id}>
         <DownloadIcon />{i18n.t.objects.download}
       </Button>
-      <Button variant="outline" onclick={() => (replacing = true)}><RefreshCwIcon />{i18n.t.objects.replace}</Button>
-      <Button variant="outline" onclick={() => (copying = true)}><CopyIcon />{i18n.t.objects.copy}</Button>
-      <Button variant="destructive" onclick={() => (confirmDelete = true)}>
-        <Trash2Icon />{i18n.t.common.delete}
-      </Button>
+      {#if identity.can('WRITE')}
+        <Button variant="outline" onclick={() => (replacing = true)}><RefreshCwIcon />{i18n.t.objects.replace}</Button>
+        <Button variant="outline" onclick={() => (copying = true)}><CopyIcon />{i18n.t.objects.copy}</Button>
+        <Button variant="destructive" onclick={() => (confirmDelete = true)}>
+          <Trash2Icon />{i18n.t.common.delete}
+        </Button>
+      {/if}
     {/if}
   {/snippet}
 </PageHeader>
@@ -165,7 +168,9 @@
     </Card.Content>
   </Card.Root>
 
-  <BlobLocationCard {id} {transactionId} version={`${object.etag}|${object.updatedAt}`} />
+  {#if identity.can('ADMIN')}
+    <BlobLocationCard {id} {transactionId} version={`${object.etag}|${object.updatedAt}`} />
+  {/if}
 
   <h2 class="text-lg font-semibold">{i18n.t.objects.metadata}</h2>
   {#if Object.keys(object.metadata ?? {}).length === 0}

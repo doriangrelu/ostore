@@ -21,6 +21,7 @@
   import * as Card from '$lib/components/ui/card/index.js';
   import { formatDateTime } from '$lib/format';
   import { i18n } from '$lib/i18n/i18n.svelte';
+  import { identity } from '$lib/identity.svelte';
 
   /** Taille d'une page d'objets. */
   const PAGE_SIZE = 50;
@@ -151,7 +152,7 @@
     {#if transaction}<TransactionStatusBadge status={transaction.status} />{/if}
   {/snippet}
   {#snippet actions()}
-    {#if open}
+    {#if open && identity.can('WRITE')}
       <Button variant="outline" onclick={() => (extending = true)}><ClockIcon />{i18n.t.transactions.extend}</Button>
       <Button variant="destructive" onclick={() => (confirmRollback = true)}>
         <UndoIcon />{i18n.t.transactions.rollback}

@@ -29,6 +29,7 @@
   import { Input } from '$lib/components/ui/input/index.js';
   import { formatDateTime, formatSize } from '$lib/format';
   import { i18n } from '$lib/i18n/i18n.svelte';
+  import { identity } from '$lib/identity.svelte';
 
   /** Taille d'une page d'objets. */
   const PAGE_SIZE = 50;
@@ -152,8 +153,12 @@
     {/if}
   {/snippet}
   {#snippet actions()}
-    <Button onclick={() => (uploading = true)}><UploadIcon />{i18n.t.objects.upload}</Button>
-    <Button variant="destructive" onclick={() => (confirmDelete = true)}><Trash2Icon />{i18n.t.common.delete}</Button>
+    {#if identity.can('WRITE')}
+      <Button onclick={() => (uploading = true)}><UploadIcon />{i18n.t.objects.upload}</Button>
+    {/if}
+    {#if identity.can('ADMIN')}
+      <Button variant="destructive" onclick={() => (confirmDelete = true)}><Trash2Icon />{i18n.t.common.delete}</Button>
+    {/if}
   {/snippet}
 </PageHeader>
 
@@ -166,7 +171,7 @@
   </div>
 {/if}
 
-{#if bucket}
+{#if bucket && identity.can('ADMIN')}
   <StorageCard {bucket} onchanged={loadBucket} />
 {/if}
 

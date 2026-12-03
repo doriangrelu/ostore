@@ -14,6 +14,12 @@ export const en = {
   theme: {
     toggle: 'Toggle theme',
   },
+  session: {
+    menu: 'Signed-in administrator',
+    signOut: 'Sign out',
+    signOutFailed: 'Could not sign out. Try again.',
+    loadFailed: 'Could not load your rights. Reload the page.',
+  },
   locale: {
     label: 'Language',
     en: 'English',

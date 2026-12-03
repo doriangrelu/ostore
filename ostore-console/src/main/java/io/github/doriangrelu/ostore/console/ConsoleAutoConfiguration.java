@@ -25,8 +25,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Sert la console sous {@value ConsoleWebMvcConfigurer#PATH} quand {@code ostore.console.enabled} vaut {@code true}
- * (désactivée par défaut : tant que l'API n'est pas authentifiée, ADR-0008). Désactivée, {@code /console/**} répond
- * {@code 404}.
+ * (désactivée par défaut). Sécurité active, l'administrateur s'y connecte par code d'autorisation, configuré par le
+ * serveur (ADR-0008 §4). Désactivée, {@code /console/**} répond {@code 404}.
  */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
