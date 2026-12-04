@@ -310,6 +310,151 @@ public interface MultipartScenarios extends IntegrationScenario {
         assertThat(objects().read(copy.id())).isEqualTo(whole);
     }
 
+    @Test
+    default void should_replace_an_object_in_parts() {
+        var v1 = SyntheticContent.slice(SEED, 0, 1023);
+        var document = objects().create(newBucket(), "contract.pdf", "application/pdf", v1);
+        var v1Blob = storage().blobOf(document.id());
+        var whole = SyntheticContent.slice(SEED + 1, 0, 5L * MIB + 99);
+
+        // Given : un remplacement en plusieurs parties, démarré sans en-tête
+        var upload = uploads()
+                .startReplacement(document.id(), new StartUploadRequest(null, "application/pdf", Map.of("rev", "2")));
+        assertThat(upload.objectId()).isEqualTo(document.id());
+        var first = uploads().putPart(upload.uploadId(), 1, slice(whole, 0, 5 * MIB));
+
+        // Then : pendant l'envoi, la lecture sert v1 et un remplacement simple est refusé
+        assertThat(objects().read(document.id())).isEqualTo(v1);
+        assertThat(problemOf(() -> objects().replace(document.id(), "text/plain", new byte[] {1})))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(409, "OBJECT_LOCKED");
+
+        // When : il est finalisé
+        var last = uploads().putPart(upload.uploadId(), 2, slice(whole, 5 * MIB, whole.length));
+        var object = uploads().complete(upload.uploadId(), first, last);
+
+        // Then : même objet, nouveau contenu, ETag multipart, nom conservé ; l'ancien blob est purgé
+        assertThat(object.id()).isEqualTo(document.id());
+        assertThat(object.status()).isEqualTo(ObjectStatus.ACTIVE);
+        assertThat(object.etag()).endsWith("-2");
+        assertThat(object.size()).isEqualTo(whole.length);
+        assertThat(object.name()).isEqualTo("contract.pdf");
+        assertThat(object.metadata()).containsExactly(Map.entry("rev", "2"));
+        assertThat(objects().read(document.id())).isEqualTo(whole);
+        assertThat(transactions().get(upload.transactionId()).status()).isEqualTo(TransactionStatus.COMMITTED);
+        await().atMost(TIMEOUT).until(() -> !storage().exists(v1Blob));
+    }
+
+    @Test
+    default void should_lock_the_target_at_start() {
+        var document = objects().create(newBucket(), "contract.pdf", "application/pdf", new byte[] {1});
+        var other = transactions().open(Duration.ofMinutes(5));
+        objects().replaceIn(other.id(), document.id(), new byte[] {2});
+
+        // Then : un remplacement en attente dans une autre transaction verrouille l'objet, avant toute partie
+        assertThat(problemOf(() -> uploads().startReplacement(document.id(), NO_DETAILS)))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(409, "OBJECT_LOCKED");
+
+        // And : une fois cette transaction annulée, le remplacement en plusieurs parties démarre
+        transactions().rollback(other.id());
+        assertThat(uploads().startReplacement(document.id(), NO_DETAILS).status())
+                .isEqualTo(UploadStatus.OPEN);
+    }
+
+    @Test
+    default void should_refuse_commit_and_content_while_uploading() {
+        var bucket = newBucket();
+        var v1 = new byte[] {1, 2, 3};
+        var document = objects().create(bucket, "contract.pdf", "application/pdf", v1);
+        var transaction = transactions().open(Duration.ofMinutes(5));
+
+        // Given : un nouvel objet et un remplacement envoyés en plusieurs parties dans la transaction
+        var created = uploads().start(bucket, transaction.id(), null, NO_DETAILS);
+        var createdPart = uploads().putPart(created.uploadId(), 1, new byte[] {4, 5});
+        var replacement = uploads().startReplacement(document.id(), transaction.id(), null, NO_DETAILS);
+        var id = created.objectId();
+
+        // Then : la transaction ne peut être validée et reste ouverte
+        assertThat(problemOf(() -> transactions().commit(transaction.id())))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(409, "UPLOAD_IN_PROGRESS");
+        assertThat(transactions().get(transaction.id()).status()).isEqualTo(TransactionStatus.OPEN);
+
+        // And : le contenu de l'objet en attente ne peut être lu, copié, remplacé ni l'objet supprimé
+        assertThat(problemOf(() -> objects().read(id, transaction.id())))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(409, "UPLOAD_IN_PROGRESS");
+        assertThat(problemOf(() -> objects().copyIn(transaction.id(), id, new CopyObjectRequest(null, null)))
+                        .code())
+                .isEqualTo("UPLOAD_IN_PROGRESS");
+        assertThat(problemOf(() -> objects().replaceIn(transaction.id(), id, new byte[] {6}))
+                        .code())
+                .isEqualTo("UPLOAD_IN_PROGRESS");
+        assertThat(problemOf(() -> objects().delete(id, transaction.id())).code())
+                .isEqualTo("UPLOAD_IN_PROGRESS");
+
+        // And : ses métadonnées restent lisibles
+        var pending = objects().metadata(id, transaction.id());
+        assertThat(pending.size()).isZero();
+        assertThat(pending.status()).isEqualTo(ObjectStatus.PENDING);
+
+        // And : l'objet remplacé sert v1 sans en-tête, et sa version en attente est refusée dans la transaction
+        assertThat(objects().read(document.id())).isEqualTo(v1);
+        assertThat(problemOf(() -> objects().read(document.id(), transaction.id())))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(409, "UPLOAD_IN_PROGRESS");
+
+        // When : les deux envois sont finalisés
+        uploads().complete(created.uploadId(), createdPart);
+        var replacementPart = uploads().putPart(replacement.uploadId(), 1, new byte[] {7, 8, 9});
+        uploads().complete(replacement.uploadId(), replacementPart);
+
+        // Then : la transaction est validée, les deux contenus sont en place
+        assertThat(transactions().commit(transaction.id()).status()).isEqualTo(TransactionStatus.COMMITTED);
+        assertThat(objects().read(id)).containsExactly(4, 5);
+        assertThat(objects().read(document.id())).containsExactly(7, 8, 9);
+    }
+
+    @Test
+    default void should_abort_open_uploads_when_the_transaction_ends() {
+        var bucket = newBucket();
+        var transaction = transactions().open(Duration.ofMinutes(5));
+
+        // Given : un envoi dans une transaction annulée ensuite, un autre dans une transaction implicite d'une seconde
+        var expiring = uploads().start(bucket, null, "PT1S", NO_DETAILS);
+        uploads().putPart(expiring.uploadId(), 1, new byte[] {1});
+        var expiringParts = storage().partBlobsOf(expiring.uploadId());
+        var rolledBack = uploads().start(bucket, transaction.id(), null, NO_DETAILS);
+        uploads().putPart(rolledBack.uploadId(), 1, new byte[] {2});
+        var rolledBackParts = storage().partBlobsOf(rolledBack.uploadId());
+
+        // When : la première transaction est annulée
+        transactions().rollback(transaction.id());
+
+        // Then : son envoi est abandonné, ses parties purgées, son objet supprimé
+        assertThat(uploads().get(rolledBack.uploadId()).status()).isEqualTo(UploadStatus.ABORTED);
+        assertThat(problemOf(() -> objects().metadata(rolledBack.objectId())).code())
+                .isEqualTo("OBJECT_NOT_FOUND");
+        await().atMost(TIMEOUT).until(() -> rolledBackParts.stream()
+                .noneMatch(blob -> storage().exists(blob)));
+
+        // And : l'envoi de la transaction expirée est abandonné de même
+        await().atMost(TIMEOUT)
+                .untilAsserted(() ->
+                        assertThat(uploads().get(expiring.uploadId()).status()).isEqualTo(UploadStatus.ABORTED));
+        assertThat(transactions().get(expiring.transactionId()).status()).isEqualTo(TransactionStatus.EXPIRED);
+        await().atMost(TIMEOUT)
+                .until(() -> expiringParts.stream().noneMatch(blob -> storage().exists(blob)));
+
+        // And : ni l'un ni l'autre n'accepte de partie
+        for (var upload : List.of(rolledBack, expiring)) {
+            assertThat(problemOf(() -> uploads().putPart(upload.uploadId(), 2, new byte[] {3})))
+                    .extracting(Problem::status, Problem::code)
+                    .containsExactly(409, "UPLOAD_CLOSED");
+        }
+    }
+
     private static byte[] slice(byte[] content, int from, int to) {
         return Arrays.copyOfRange(content, from, to);
     }

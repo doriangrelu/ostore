@@ -15,6 +15,7 @@
  */
 package io.github.doriangrelu.ostore.infrastructure.persistence.adapter;
 
+import io.github.doriangrelu.ostore.application.port.out.OpenUploads;
 import io.github.doriangrelu.ostore.application.port.out.UploadRepository;
 import io.github.doriangrelu.ostore.domain.model.Upload;
 import io.github.doriangrelu.ostore.domain.model.UploadPart;
@@ -22,8 +23,10 @@ import io.github.doriangrelu.ostore.domain.model.vo.BlobLocation;
 import io.github.doriangrelu.ostore.domain.model.vo.UploadStatus;
 import io.github.doriangrelu.ostore.infrastructure.persistence.entity.UploadEntity;
 import io.github.doriangrelu.ostore.infrastructure.persistence.repository.UploadEntityRepository;
+import io.github.doriangrelu.ostore.infrastructure.properties.PurgeProperties;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -35,12 +38,17 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations;
 import org.springframework.stereotype.Repository;
 
 /**
- * Adaptateur du port {@link UploadRepository}. L'envoi est un agrégat Spring Data JDBC ; ses parties sont lues et
- * écrites en SQL, une à une, sous le verrou de l'envoi pris par l'appelant. Identifiants et dates y sont convertis
- * selon le SGBD ({@link JdbcValues}, UTC).
+ * Adaptateur des ports {@link UploadRepository} et {@link OpenUploads}. L'envoi est un agrégat Spring Data JDBC ; ses
+ * parties sont lues et écrites en SQL, une à une, sous le verrou de l'envoi pris par l'appelant. La clôture d'une
+ * transaction abandonne ses envois ouverts en ordres ensemblistes. Identifiants et dates y sont convertis selon le SGBD
+ * ({@link JdbcValues}, UTC).
  */
 @Repository
-public class JdbcUploadRepository implements UploadRepository {
+public class JdbcUploadRepository implements UploadRepository, OpenUploads {
+
+    private static final String OPEN = UploadStatus.OPEN.name();
+    private static final String OPEN_OF_TRANSACTION =
+            "SELECT ID FROM OST_UPLOAD WHERE TRANSACTION_ID = :transactionId AND STATUS = '" + OPEN + "'";
 
     private static final String SELECT_PARTS =
             "SELECT PART_NUMBER, DRIVER_ID, BLOB_PATH, SIZE_BYTES, MD5, CREATED_AT FROM OST_UPLOAD_PART";
@@ -57,12 +65,20 @@ public class JdbcUploadRepository implements UploadRepository {
     private final UploadEntityRepository entities;
     private final NamedParameterJdbcOperations jdbc;
     private final JdbcConverter converter;
+    private final PurgeProperties purge;
+    private final Clock clock;
 
     public JdbcUploadRepository(
-            UploadEntityRepository entities, NamedParameterJdbcOperations jdbc, JdbcConverter converter) {
+            UploadEntityRepository entities,
+            NamedParameterJdbcOperations jdbc,
+            JdbcConverter converter,
+            PurgeProperties purge,
+            Clock clock) {
         this.entities = entities;
         this.jdbc = jdbc;
         this.converter = converter;
+        this.purge = purge;
+        this.clock = clock;
     }
 
     @Override
@@ -130,6 +146,53 @@ public class JdbcUploadRepository implements UploadRepository {
     @Override
     public void markAborted(UUID uploadId) {
         entities.updateStatus(uploadId, UploadStatus.ABORTED.name());
+    }
+
+    @Override
+    public boolean existsForObject(UUID objectId) {
+        var count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM OST_UPLOAD WHERE OBJECT_ID = :objectId AND STATUS = '" + OPEN + "'",
+                new MapSqlParameterSource("objectId", JdbcValues.write(converter, objectId)),
+                Long.class);
+        return count != null && count > 0;
+    }
+
+    @Override
+    public boolean existsInTransaction(UUID transactionId) {
+        var count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM (" + OPEN_OF_TRANSACTION + ") OPEN_UPLOADS",
+                transactionParameter(transactionId),
+                Long.class);
+        return count != null && count > 0;
+    }
+
+    /**
+     * Les envois sont verrouillés d'abord : une partie en cours d'enregistrement (sous le même verrou) est validée
+     * avant, et purgée avec les autres. La ligne de purge est celle de {@code JdbcBlobPurgeQueue}, en ensembliste.
+     */
+    @Override
+    public void abortAll(UUID transactionId) {
+        var parameters = transactionParameter(transactionId);
+        if (jdbc.queryForList(OPEN_OF_TRANSACTION + " FOR UPDATE", parameters).isEmpty()) {
+            return;
+        }
+        var now = clock.instant();
+        parameters
+                .addValue("notBefore", purge.scheduledPurgeAt(now).atOffset(ZoneOffset.UTC))
+                .addValue("now", now.atOffset(ZoneOffset.UTC));
+        jdbc.update("""
+                INSERT INTO OST_BLOB_PURGE (DRIVER_ID, BLOB_PATH, NOT_BEFORE, ATTEMPTS, CREATED_AT)
+                SELECT DRIVER_ID, BLOB_PATH, :notBefore, 0, :now FROM OST_UPLOAD_PART
+                WHERE UPLOAD_ID IN (""" + OPEN_OF_TRANSACTION + ")", parameters);
+        jdbc.update("DELETE FROM OST_UPLOAD_PART WHERE UPLOAD_ID IN (" + OPEN_OF_TRANSACTION + ")", parameters);
+        jdbc.update(
+                """
+                UPDATE OST_UPLOAD SET STATUS = :aborted, VERSION = VERSION + 1
+                WHERE TRANSACTION_ID = :transactionId AND STATUS = :open""", parameters.addValue("aborted", UploadStatus.ABORTED.name()).addValue("open", OPEN));
+    }
+
+    private MapSqlParameterSource transactionParameter(UUID transactionId) {
+        return new MapSqlParameterSource("transactionId", JdbcValues.write(converter, transactionId));
     }
 
     private MapSqlParameterSource uploadParameter(UUID uploadId) {

@@ -17,6 +17,7 @@ package io.github.doriangrelu.ostore.api.rest.controller;
 
 import static io.github.doriangrelu.ostore.api.rest.mapper.TransactionDtoMapper.toTransactionMode;
 import static io.github.doriangrelu.ostore.api.rest.mapper.UploadDtoMapper.toCommand;
+import static io.github.doriangrelu.ostore.api.rest.mapper.UploadDtoMapper.toReplacementCommand;
 import static io.github.doriangrelu.ostore.api.rest.mapper.UploadDtoMapper.toResponse;
 
 import io.github.doriangrelu.ostore.api.rest.mapper.ObjectDtoMapper;
@@ -49,6 +50,13 @@ public class UploadController implements UploadApi {
     public UploadResponse start(
             String bucket, @Nullable UUID transactionId, @Nullable String pendingTtl, StartUploadRequest request) {
         return toResponse(uploads.start(toCommand(bucket, request, toTransactionMode(transactionId, pendingTtl))));
+    }
+
+    @Override
+    public UploadResponse startReplacement(
+            UUID id, @Nullable UUID transactionId, @Nullable String pendingTtl, StartUploadRequest request) {
+        return toResponse(
+                uploads.start(toReplacementCommand(id, request, toTransactionMode(transactionId, pendingTtl))));
     }
 
     @Override

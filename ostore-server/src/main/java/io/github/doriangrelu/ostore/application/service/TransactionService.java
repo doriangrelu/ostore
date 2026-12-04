@@ -20,12 +20,14 @@ import io.github.doriangrelu.ostore.application.port.in.ObjectUseCases;
 import io.github.doriangrelu.ostore.application.port.in.TransactionUseCases;
 import io.github.doriangrelu.ostore.application.port.out.CurrentActor;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
+import io.github.doriangrelu.ostore.application.port.out.OpenUploads;
 import io.github.doriangrelu.ostore.application.port.out.TransactionRepository;
 import io.github.doriangrelu.ostore.application.port.out.UnitOfWork;
 import io.github.doriangrelu.ostore.application.result.ObjectPage;
 import io.github.doriangrelu.ostore.application.result.TransactionDetails;
 import io.github.doriangrelu.ostore.application.result.TransactionPage;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
+import io.github.doriangrelu.ostore.domain.exception.UploadInProgressException;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import io.github.doriangrelu.ostore.domain.model.Transaction;
 import io.github.doriangrelu.ostore.domain.model.vo.Actor;
@@ -47,11 +49,16 @@ import org.jspecify.annotations.Nullable;
  * <p>Commit, rollback, prolongation et expiration verrouillent la ligne de la transaction dans une
  * {@link UnitOfWork} : ils s'excluent mutuellement et excluent toute écriture qui voudrait la rejoindre. Le
  * changement de statut et ses effets sur les objets sont validés ensemble, ou pas du tout.
+ *
+ * <p>Envois en plusieurs parties (ADR-0010) : une transaction dont un envoi est encore ouvert ne peut être validée,
+ * l'objet visé n'ayant pas encore de contenu ; son annulation ou son expiration abandonne ses envois ouverts, dans la
+ * même unité de travail que la suppression des écritures en attente.
  */
 public final class TransactionService implements TransactionUseCases {
 
     private final TransactionRepository transactions;
     private final ObjectRepository objects;
+    private final OpenUploads openUploads;
     private final UnitOfWork unitOfWork;
     private final TransactionPolicy policy;
     private final Clock clock;
@@ -60,12 +67,14 @@ public final class TransactionService implements TransactionUseCases {
     public TransactionService(
             TransactionRepository transactions,
             ObjectRepository objects,
+            OpenUploads openUploads,
             UnitOfWork unitOfWork,
             TransactionPolicy policy,
             Clock clock,
             CurrentActor actor) {
         this.transactions = transactions;
         this.objects = objects;
+        this.openUploads = openUploads;
         this.unitOfWork = unitOfWork;
         this.policy = policy;
         this.clock = clock;
@@ -98,6 +107,9 @@ public final class TransactionService implements TransactionUseCases {
             var current = lock(id);
             var committed = current.commit(clock.instant(), caller());
             if (committed != current) {
+                if (openUploads.existsInTransaction(id)) {
+                    throw UploadInProgressException.inTransaction();
+                }
                 commitReplacements(id);
                 objects.activatePending(id);
                 return details(transactions.update(committed));
@@ -176,13 +188,15 @@ public final class TransactionService implements TransactionUseCases {
     }
 
     /**
-     * Clôture (annulation ou expiration) : supprime les écritures en attente si le statut change. Les règles du
+     * Clôture (annulation ou expiration) : abandonne les envois ouverts et supprime les écritures en attente si le
+     * statut change. Les règles du
      * domaine renvoient la même instance quand l'opération est sans effet (idempotence).
      */
     private TransactionDetails close(Transaction current, Transaction closed) {
         if (closed == current) {
             return details(current);
         }
+        openUploads.abortAll(current.id());
         objects.deletePending(current.id());
         return details(transactions.update(closed));
     }

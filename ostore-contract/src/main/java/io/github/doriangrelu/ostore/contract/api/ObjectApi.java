@@ -146,6 +146,7 @@ public interface ObjectApi {
     @Operation(summary = "Get where the blob of an object is stored (driver, path, address, revisions)")
     @ApiResponse(responseCode = "200", description = "Blob location")
     @ApiResponse(responseCode = "404", description = "OBJECT_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "UPLOAD_IN_PROGRESS (pending object still uploaded in parts)")
     @GetMapping(path = ApiPaths.OBJECT_STORAGE, produces = APPLICATION_JSON_VALUE)
     ObjectStorageResponse storage(
             @PathVariable("id") UUID id,
@@ -167,6 +168,7 @@ public interface ObjectApi {
     @ApiResponse(responseCode = "200", description = "Whole content")
     @ApiResponse(responseCode = "206", description = "Requested range")
     @ApiResponse(responseCode = "404", description = "OBJECT_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "UPLOAD_IN_PROGRESS (pending object still uploaded in parts)")
     @ApiResponse(responseCode = "416", description = "RANGE_NOT_SATISFIABLE")
     @GetMapping(ApiPaths.OBJECT_CONTENT)
     ResponseEntity<Resource> content(
@@ -195,7 +197,9 @@ public interface ObjectApi {
             responseCode = "400",
             description = "INVALID_CONTENT_TYPE, INVALID_TTL, CONFLICTING_TRANSACTION_HEADERS")
     @ApiResponse(responseCode = "404", description = "OBJECT_NOT_FOUND, TRANSACTION_NOT_FOUND")
-    @ApiResponse(responseCode = "409", description = "CONCURRENT_UPDATE, TRANSACTION_CLOSED, OBJECT_LOCKED")
+    @ApiResponse(
+            responseCode = "409",
+            description = "CONCURRENT_UPDATE, TRANSACTION_CLOSED, OBJECT_LOCKED, UPLOAD_IN_PROGRESS")
     @ApiResponse(responseCode = "413", description = "OBJECT_TOO_LARGE (Content-Length over the maximum size)")
     @PutMapping(path = ApiPaths.OBJECT_CONTENT, produces = APPLICATION_JSON_VALUE)
     ObjectResponse replace(
@@ -223,7 +227,8 @@ public interface ObjectApi {
     @ApiResponse(responseCode = "404", description = "OBJECT_NOT_FOUND, BUCKET_NOT_FOUND, TRANSACTION_NOT_FOUND")
     @ApiResponse(
             responseCode = "409",
-            description = "TRANSACTION_CLOSED, OBJECT_LOCKED (pending source outside its transaction)")
+            description = "TRANSACTION_CLOSED, OBJECT_LOCKED (pending source outside its transaction),"
+                    + " UPLOAD_IN_PROGRESS (pending source still uploaded in parts)")
     @ApiResponse(responseCode = "413", description = "OBJECT_TOO_LARGE (source over the maximum size)")
     @PostMapping(path = ApiPaths.OBJECT_COPY, consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
@@ -249,7 +254,8 @@ public interface ObjectApi {
     @ApiResponse(
             responseCode = "409",
             description = "OBJECT_LOCKED (a replacement is pending, or a pending object outside its transaction), "
-                    + "TRANSACTION_CLOSED")
+                    + "TRANSACTION_CLOSED, UPLOAD_IN_PROGRESS (pending object still uploaded in parts: abort the "
+                    + "upload instead)")
     @DeleteMapping(ApiPaths.OBJECT)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(

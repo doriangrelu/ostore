@@ -36,9 +36,19 @@ public final class UploadDtoMapper {
     private UploadDtoMapper() {}
 
     public static StartUploadCommand toCommand(String bucket, StartUploadRequest request, TransactionMode mode) {
-        var metadata = request.metadata() == null ? ObjectMetadata.EMPTY : ObjectMetadata.of(request.metadata());
         return new StartUploadCommand(
-                new BucketName(bucket), ObjectDtoMapper.toName(request.name()), request.contentType(), metadata, mode);
+                new BucketName(bucket),
+                ObjectDtoMapper.toName(request.name()),
+                request.contentType(),
+                metadataOf(request),
+                mode,
+                null);
+    }
+
+    /** Démarrage d'un envoi qui remplace le contenu de l'objet {@code id}. */
+    public static StartUploadCommand toReplacementCommand(UUID id, StartUploadRequest request, TransactionMode mode) {
+        return new StartUploadCommand(
+                null, ObjectDtoMapper.toName(request.name()), request.contentType(), metadataOf(request), mode, id);
     }
 
     public static CompleteUploadCommand toCommand(UUID uploadId, CompleteUploadRequest request) {
@@ -62,5 +72,9 @@ public final class UploadDtoMapper {
 
     public static PartResponse toResponse(UploadPart part) {
         return new PartResponse(part.partNumber(), part.size(), part.md5Hex());
+    }
+
+    private static ObjectMetadata metadataOf(StartUploadRequest request) {
+        return request.metadata() == null ? ObjectMetadata.EMPTY : ObjectMetadata.of(request.metadata());
     }
 }

@@ -18,20 +18,31 @@ package io.github.doriangrelu.ostore.application.command;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import io.github.doriangrelu.ostore.domain.model.vo.ObjectMetadata;
 import io.github.doriangrelu.ostore.domain.model.vo.ObjectName;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Démarrage d'un envoi en plusieurs parties d'un nouvel objet.
+ * Démarrage d'un envoi en plusieurs parties : d'un nouvel objet du bucket donné, ou d'un nouveau contenu pour l'objet
+ * {@code replaces} (exactement l'un des deux).
  *
- * @param bucket bucket cible
- * @param name nom libre, optionnel
+ * @param bucket bucket du nouvel objet, {@code null} pour un remplacement
+ * @param name nom libre, optionnel ; pour un remplacement, {@code null} = nom conservé
  * @param contentType type MIME, {@code null} = {@code application/octet-stream}
- * @param metadata métadonnées utilisateur
+ * @param metadata métadonnées utilisateur (remplacent les précédentes pour un remplacement)
  * @param transaction mode transactionnel ; sans en-tête, l'envoi a sa propre transaction, validée à la finalisation
+ * @param replaces objet dont le contenu est remplacé, {@code null} pour un nouvel objet
  */
 public record StartUploadCommand(
-        BucketName bucket,
+        @Nullable BucketName bucket,
         @Nullable ObjectName name,
         @Nullable String contentType,
         ObjectMetadata metadata,
-        TransactionMode transaction) {}
+        TransactionMode transaction,
+        @Nullable UUID replaces) {
+
+    public StartUploadCommand {
+        if ((bucket == null) == (replaces == null)) {
+            throw new IllegalArgumentException("an upload targets either a bucket or an existing object");
+        }
+    }
+}

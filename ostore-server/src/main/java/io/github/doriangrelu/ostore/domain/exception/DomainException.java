@@ -51,6 +51,7 @@ public abstract sealed class DomainException extends RuntimeException
                 TransactionNotFoundException,
                 UnknownStorageDriverException,
                 UploadClosedException,
+                UploadInProgressException,
                 UploadNotFoundException {
 
     protected DomainException(String message) {

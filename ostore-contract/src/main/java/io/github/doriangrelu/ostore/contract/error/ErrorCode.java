@@ -66,6 +66,11 @@ public enum ErrorCode {
     OBJECT_LOCKED(409),
     /** L'envoi est finalisé ou abandonné, ou sa transaction n'est plus ouverte : il n'accepte plus rien. */
     UPLOAD_CLOSED(409),
+    /**
+     * Un envoi en plusieurs parties de l'objet, ou de la transaction à valider, est encore ouvert : l'objet n'a pas
+     * encore de contenu. Le client finalise ou abandonne l'envoi.
+     */
+    UPLOAD_IN_PROGRESS(409),
     /** Le contenu dépasse la taille maximale d'un objet ; refusé avant d'être reçu. */
     OBJECT_TOO_LARGE(413),
     RANGE_NOT_SATISFIABLE(416),

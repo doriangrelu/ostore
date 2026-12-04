@@ -30,6 +30,7 @@ import java.util.Arrays;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
@@ -56,14 +57,7 @@ public final class UploadRestClient implements UploadApi {
             String bucket, @Nullable UUID transactionId, @Nullable String pendingTtl, StartUploadRequest request) {
         return http.post()
                 .uri(ApiPaths.BUCKET_UPLOADS, bucket)
-                .headers(headers -> {
-                    if (transactionId != null) {
-                        headers.set(OStoreHeaders.TRANSACTION_ID, transactionId.toString());
-                    }
-                    if (pendingTtl != null) {
-                        headers.set(OStoreHeaders.PENDING_TTL, pendingTtl);
-                    }
-                })
+                .headers(headers -> transactionHeaders(headers, transactionId, pendingTtl))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
                 .retrieve()
@@ -73,6 +67,23 @@ public final class UploadRestClient implements UploadApi {
     /** Raccourci : démarrage sans en-tête transactionnel (objet actif dès la finalisation). */
     public UploadResponse start(String bucket, StartUploadRequest request) {
         return start(bucket, null, null, request);
+    }
+
+    @Override
+    public UploadResponse startReplacement(
+            UUID id, @Nullable UUID transactionId, @Nullable String pendingTtl, StartUploadRequest request) {
+        return http.post()
+                .uri(ApiPaths.OBJECT_UPLOADS, id)
+                .headers(headers -> transactionHeaders(headers, transactionId, pendingTtl))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(UploadResponse.class);
+    }
+
+    /** Raccourci : remplacement sans en-tête transactionnel (nouveau contenu validé dès la finalisation). */
+    public UploadResponse startReplacement(UUID id, StartUploadRequest request) {
+        return startReplacement(id, null, null, request);
     }
 
     @Override
@@ -118,5 +129,15 @@ public final class UploadRestClient implements UploadApi {
     @Override
     public void abort(UUID uploadId) {
         http.delete().uri(ApiPaths.UPLOAD, uploadId).retrieve().toBodilessEntity();
+    }
+
+    private static void transactionHeaders(
+            HttpHeaders headers, @Nullable UUID transactionId, @Nullable String pendingTtl) {
+        if (transactionId != null) {
+            headers.set(OStoreHeaders.TRANSACTION_ID, transactionId.toString());
+        }
+        if (pendingTtl != null) {
+            headers.set(OStoreHeaders.PENDING_TTL, pendingTtl);
+        }
     }
 }

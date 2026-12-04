@@ -25,6 +25,7 @@ import io.github.doriangrelu.ostore.application.port.out.BlobPurgeQueue;
 import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
 import io.github.doriangrelu.ostore.application.port.out.CurrentActor;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
+import io.github.doriangrelu.ostore.application.port.out.OpenUploads;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
 import io.github.doriangrelu.ostore.application.port.out.TransactionRepository;
 import io.github.doriangrelu.ostore.application.port.out.UnitOfWork;
@@ -35,6 +36,7 @@ import io.github.doriangrelu.ostore.domain.exception.BucketNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectLockedException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
+import io.github.doriangrelu.ostore.domain.exception.UploadInProgressException;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import io.github.doriangrelu.ostore.domain.model.Transaction;
@@ -66,11 +68,16 @@ import org.jspecify.annotations.Nullable;
  * pendant sa clôture. Remplacement et suppression verrouillent ensuite la ligne de l'objet visé : toujours dans cet
  * ordre, celui du commit, ce qui exclut tout interblocage. Un objet en attente n'est remplacé, supprimé ni copié que dans sa propre transaction : le
  * validateur valide exactement ce qu'il a pu inspecter.
+ *
+ * <p>Envois en plusieurs parties (ADR-0010) : tant que l'envoi d'un objet est ouvert, sa ligne en attente (nouvel
+ * objet ou version en attente) n'a pas de contenu ; la lire, la copier, la remplacer ou la supprimer est refusé. Seule
+ * une ligne en attente est vérifiée : un objet validé ne coûte aucune requête de plus.
  */
 public final class ObjectService implements ObjectUseCases {
 
     private final BucketRepository buckets;
     private final ObjectRepository objects;
+    private final OpenUploads openUploads;
     private final TransactionRepository transactions;
     private final BlobPurgeQueue purgeQueue;
     private final StorageDrivers drivers;
@@ -85,6 +92,7 @@ public final class ObjectService implements ObjectUseCases {
     public ObjectService(
             BucketRepository buckets,
             ObjectRepository objects,
+            OpenUploads openUploads,
             TransactionRepository transactions,
             BlobPurgeQueue purgeQueue,
             StorageDrivers drivers,
@@ -96,6 +104,7 @@ public final class ObjectService implements ObjectUseCases {
             CurrentActor actor) {
         this.buckets = buckets;
         this.objects = objects;
+        this.openUploads = openUploads;
         this.transactions = transactions;
         this.purgeQueue = purgeQueue;
         this.drivers = drivers;
@@ -139,6 +148,7 @@ public final class ObjectService implements ObjectUseCases {
         // Dans une transaction, la source est lue comme une lecture avec cette transaction : sa version en attente.
         var source = get(command.sourceId(), joinedTransaction(command.transaction()));
         ensureOwnedBy(source, command.transaction());
+        ensureNotUploading(source);
         // La limite a pu baisser depuis le dépôt de la source : vérifiée avant de lire son contenu.
         sizeLimit.check(source.size());
         var target = Optional.ofNullable(command.targetBucket())
@@ -171,6 +181,7 @@ public final class ObjectService implements ObjectUseCases {
     @Override
     public ObjectLocation locate(UUID id, @Nullable UUID transactionId) {
         var object = get(id, transactionId);
+        ensureNotUploading(object);
         var bucket = buckets.findById(object.bucketId()).orElseThrow(() -> new ObjectNotFoundException(id));
         var blob = object.blob();
         var driverType = drivers.typeOf(blob.driverId()).orElseThrow();
@@ -183,6 +194,7 @@ public final class ObjectService implements ObjectUseCases {
     @Override
     public ObjectContent open(UUID id, Optional<RangeRequest> range, @Nullable UUID transactionId) {
         var object = get(id, transactionId);
+        ensureNotUploading(object);
         var resolved = range.map(request -> request.resolve(object.size()));
         // Migration à l'accès (ADR-0019 §3) : la lecture sert le blob en place et met seulement l'objet en file ;
         // avant d'ouvrir le flux, pour qu'un échec de mise en file ne laisse aucun flux ouvert.
@@ -211,6 +223,7 @@ public final class ObjectService implements ObjectUseCases {
             }
             var object = lockObject(id);
             ensureOwnedBy(object, mode);
+            ensureNotUploading(object);
             objects.findPendingReplacement(id).ifPresent(replacement -> {
                 throw new ObjectLockedException(id);
             });
@@ -236,6 +249,7 @@ public final class ObjectService implements ObjectUseCases {
         if (current.isPending()) {
             // Sa propre transaction, déjà verrouillée par join (seul mode accepté pour un objet en attente).
             ensureOwnedBy(current, command.transaction());
+            ensureNotUploading(current);
             return objects.replace(current.withContent(content, command.name(), command.metadata(), now));
         }
         var pending = objects.findPendingReplacement(current.id());
@@ -250,6 +264,7 @@ public final class ObjectService implements ObjectUseCases {
             if (!transactionId.equals(replacement.transactionId())) {
                 throw new ObjectLockedException(current.id());
             }
+            ensureNotUploading(replacement);
             return objects.replace(replacement.withContent(content, command.name(), command.metadata(), now));
         }
         return objects.insert(
@@ -271,11 +286,28 @@ public final class ObjectService implements ObjectUseCases {
 
     /**
      * Échec rapide avant d'envoyer le contenu d'un remplacement : l'objet visé, et son éventuel remplacement en
-     * attente, doivent appartenir à la transaction demandée. Revérifié sous verrou à l'enregistrement.
+     * attente, doivent appartenir à la transaction demandée et n'avoir aucun envoi ouvert. Revérifié sous verrou à
+     * l'enregistrement.
      */
     private void ensureReplaceable(StoredObject target, TransactionMode mode) {
         ensureOwnedBy(target, mode);
-        objects.findPendingReplacement(target.id()).ifPresent(replacement -> ensureOwnedBy(replacement, mode));
+        ensureNotUploading(target);
+        objects.findPendingReplacement(target.id()).ifPresent(replacement -> {
+            ensureOwnedBy(replacement, mode);
+            ensureNotUploading(replacement);
+        });
+    }
+
+    /**
+     * Une ligne en attente dont l'envoi en plusieurs parties est ouvert n'a pas encore de contenu. Un objet validé
+     * n'est jamais vérifié.
+     *
+     * @throws UploadInProgressException si l'envoi de l'objet est ouvert
+     */
+    private void ensureNotUploading(StoredObject object) {
+        if (object.isPending() && openUploads.existsForObject(object.publicId())) {
+            throw new UploadInProgressException(object.publicId());
+        }
     }
 
     /** Transaction rejointe par l'écriture, {@code null} hors transaction ou en transaction implicite. */

@@ -84,6 +84,42 @@ public interface UploadApi {
                     String pendingTtl,
             @Valid @RequestBody StartUploadRequest request);
 
+    /**
+     * Démarre l'envoi en plusieurs parties d'un nouveau contenu pour un objet existant. La version en attente est
+     * enregistrée tout de suite et verrouille l'objet (ADR-0016) : jusqu'à la fin de l'envoi, la lecture sans en-tête
+     * sert le contenu actuel, et un autre remplacement est refusé.
+     */
+    @Operation(
+            summary = "Start an upload in parts replacing the content of an object",
+            description = "The pending version is recorded at once and locks the object: until completion, reads "
+                    + "without transaction header return the current content. Without transaction header, the "
+                    + "upload has its own transaction, committed on completion. A name or metadata left out keeps "
+                    + "the current name; metadata are replaced.")
+    @ApiResponse(responseCode = "201", description = "Upload started")
+    @ApiResponse(
+            responseCode = "400",
+            description = "INVALID_OBJECT_NAME, INVALID_METADATA, INVALID_CONTENT_TYPE, INVALID_TTL,"
+                    + " CONFLICTING_TRANSACTION_HEADERS")
+    @ApiResponse(responseCode = "404", description = "OBJECT_NOT_FOUND, TRANSACTION_NOT_FOUND")
+    @ApiResponse(
+            responseCode = "409",
+            description = "OBJECT_LOCKED (another pending replacement, or a pending object of another transaction),"
+                    + " UPLOAD_IN_PROGRESS, TRANSACTION_CLOSED")
+    @ApiResponse(responseCode = "501", description = "MULTIPART_DISABLED")
+    @PostMapping(path = ApiPaths.OBJECT_UPLOADS, consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    UploadResponse startReplacement(
+            @PathVariable("id") UUID id,
+            @Parameter(description = "Join this open transaction (new content stays pending until commit)")
+                    @RequestHeader(value = OStoreHeaders.TRANSACTION_ID, required = false)
+                    @Nullable
+                    UUID transactionId,
+            @Parameter(description = "Create a transaction for this upload only, with this ISO-8601 lifetime")
+                    @RequestHeader(value = OStoreHeaders.PENDING_TTL, required = false)
+                    @Nullable
+                    String pendingTtl,
+            @Valid @RequestBody StartUploadRequest request);
+
     /** Envoie une partie, en flux ; un numéro déjà reçu est remplacé. */
     @Operation(
             summary = "Send a part (a number already received is replaced)",

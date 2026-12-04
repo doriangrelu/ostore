@@ -46,7 +46,10 @@ public interface StoredObjectEntityRepository extends ListCrudRepository<StoredO
     String PAGE = " ORDER BY ID FETCH FIRST :limit ROWS ONLY";
     String PENDING_OF = "TRANSACTION_ID = :transactionId AND STATUS = 'PENDING'";
     String REPLACEMENTS_OF = PENDING_OF + " AND REPLACES_OBJECT_ID IS NOT NULL";
-    /** Même ligne de purge que {@code JdbcBlobPurgeQueue}, en ensembliste : toute nouvelle colonne va aux deux. */
+    /**
+     * Même ligne de purge que {@code JdbcBlobPurgeQueue} et {@code JdbcUploadRepository}, en ensembliste : toute
+     * nouvelle colonne va aux trois.
+     */
     String PURGE_INSERT = "INSERT INTO OST_BLOB_PURGE (DRIVER_ID, BLOB_PATH, NOT_BEFORE, ATTEMPTS, CREATED_AT)"
             + " SELECT DRIVER_ID, BLOB_PATH, :notBefore, 0, :now FROM OST_OBJECT WHERE ";
 

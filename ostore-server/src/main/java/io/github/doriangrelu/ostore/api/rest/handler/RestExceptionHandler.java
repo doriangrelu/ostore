@@ -46,6 +46,7 @@ import io.github.doriangrelu.ostore.domain.exception.TransactionClosedException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.UnknownStorageDriverException;
 import io.github.doriangrelu.ostore.domain.exception.UploadClosedException;
+import io.github.doriangrelu.ostore.domain.exception.UploadInProgressException;
 import io.github.doriangrelu.ostore.domain.exception.UploadNotFoundException;
 import io.github.doriangrelu.ostore.driver.spi.exception.StorageException;
 import org.slf4j.Logger;
@@ -135,6 +136,7 @@ public class RestExceptionHandler {
             case MultipartDisabledException _ -> ErrorCode.MULTIPART_DISABLED;
             case UploadNotFoundException _ -> ErrorCode.UPLOAD_NOT_FOUND;
             case UploadClosedException _ -> ErrorCode.UPLOAD_CLOSED;
+            case UploadInProgressException _ -> ErrorCode.UPLOAD_IN_PROGRESS;
             case InvalidPartNumberException _ -> ErrorCode.INVALID_PART_NUMBER;
             case InvalidPartListException _ -> ErrorCode.INVALID_PART_LIST;
             case PartTooSmallException _ -> ErrorCode.PART_TOO_SMALL;

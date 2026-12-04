@@ -57,6 +57,9 @@ public final class ApiPaths {
     /** Envois en plusieurs parties d'un nouvel objet du bucket ({@code {bucket}} = nom du bucket). */
     public static final String BUCKET_UPLOADS = BUCKETS + "/{bucket}/uploads";
 
+    /** Envois en plusieurs parties remplaçant le contenu d'un objet existant ({@code {id}} = son identifiant). */
+    public static final String OBJECT_UPLOADS = OBJECT + "/uploads";
+
     /** Un envoi en plusieurs parties, désigné par son identifiant ({@code {uploadId}}). */
     public static final String UPLOAD = API_V1 + "/uploads/{uploadId}";
 

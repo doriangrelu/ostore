@@ -18,6 +18,7 @@ package io.github.doriangrelu.ostore.application.service;
 import io.github.doriangrelu.ostore.application.command.CompleteUploadCommand;
 import io.github.doriangrelu.ostore.application.command.CreateObjectCommand;
 import io.github.doriangrelu.ostore.application.command.PutPartCommand;
+import io.github.doriangrelu.ostore.application.command.ReplaceObjectCommand;
 import io.github.doriangrelu.ostore.application.command.StartUploadCommand;
 import io.github.doriangrelu.ostore.application.command.TransactionMode;
 import io.github.doriangrelu.ostore.application.port.in.ObjectUseCases;
@@ -50,6 +51,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -57,9 +59,10 @@ import java.util.stream.Collectors;
 /**
  * Implémentation des envois en plusieurs parties (ADR-0010).
  *
- * <p>Au démarrage, l'objet est enregistré par le chemin d'écriture ordinaire ({@link ObjectUseCases#create}), avec un
- * contenu vide : c'est une ligne {@code PENDING} de la transaction de l'envoi, à laquelle s'appliquent les règles
- * d'ADR-0016 (visibilité, annulation, expiration). Chaque partie est un blob ordinaire, écrit par {@link BlobWriter}
+ * <p>Au démarrage, l'objet est enregistré par le chemin d'écriture ordinaire ({@link ObjectUseCases#create} ou
+ * {@link ObjectUseCases#replace}), avec un contenu vide : c'est une ligne {@code PENDING} de la transaction de l'envoi
+ * (nouvel objet, ou version en attente de l'objet remplacé), à laquelle s'appliquent les règles d'ADR-0016
+ * (visibilité, verrou de l'objet remplacé, annulation, expiration). Chaque partie est un blob ordinaire, écrit par {@link BlobWriter}
  * hors de tout verrou, puis enregistrée sous le verrou de l'envoi : des parties envoyées en parallèle sont
  * enregistrées l'une après l'autre, et la dernière d'un même numéro l'emporte.
  *
@@ -110,9 +113,9 @@ public final class UploadService implements UploadUseCases {
     }
 
     /**
-     * L'objet est créé par le chemin ordinaire, dans ses propres unités de travail (l'écriture de son blob vide ne se
-     * fait jamais sous une transaction SQL), puis l'envoi est enregistré. Si ce dernier enregistrement échoue, l'objet
-     * en attente est retiré de sa transaction.
+     * L'objet est créé, ou sa version en attente enregistrée, par le chemin ordinaire, dans ses propres unités de
+     * travail (l'écriture de son blob vide ne se fait jamais sous une transaction SQL), puis l'envoi est enregistré. Si
+     * ce dernier enregistrement échoue, la ligne en attente est retirée de sa transaction.
      */
     @Override
     public UploadDetails start(StartUploadCommand command) {
@@ -120,21 +123,19 @@ public final class UploadService implements UploadUseCases {
         // Sans en-tête : une transaction interne, propre à l'envoi, validée par la finalisation.
         boolean autoCommit = command.transaction() instanceof TransactionMode.None;
         var mode = autoCommit ? new TransactionMode.Pending(policy.defaultTtl()) : command.transaction();
-        var object = objectUseCases.create(new CreateObjectCommand(
-                command.bucket(),
-                command.name(),
-                0,
-                command.contentType(),
-                command.metadata(),
-                mode,
-                InputStream.nullInputStream()));
-        var transactionId = Objects.requireNonNull(object.transactionId(), "a pending object has a transaction");
+        var replaced = command.replaces();
+        var pending = replaced == null ? createEmpty(command, mode) : replaceWithEmpty(replaced, command, mode);
+        var objectId = pending.publicId();
+        var transactionId = Objects.requireNonNull(pending.transactionId(), "a pending object has a transaction");
+        var now = clock.instant();
         try {
             var upload = uploads.insert(
-                    Upload.startNew(object.bucketId(), object.id(), transactionId, autoCommit, clock.instant()));
+                    replaced == null
+                            ? Upload.startNew(pending.bucketId(), objectId, transactionId, autoCommit, now)
+                            : Upload.startReplacement(pending.bucketId(), objectId, transactionId, autoCommit, now));
             return details(upload, List.of());
         } catch (RuntimeException e) {
-            discard(object.id(), transactionId, mode instanceof TransactionMode.Pending, e);
+            discard(objectId, transactionId, mode instanceof TransactionMode.Pending, e);
             throw e;
         }
     }
@@ -175,7 +176,9 @@ public final class UploadService implements UploadUseCases {
         ensureAccepting(upload, clock.instant());
         var assembled = partList(upload.id(), command.parts());
         sizeLimit.check(assembled.size());
-        var pending = objects.find(upload.objectId()).orElseThrow(() -> new ObjectNotFoundException(upload.objectId()));
+        var pending = objects.find(upload.objectId())
+                .flatMap(object -> pendingRowOf(object, upload.transactionId()))
+                .orElseThrow(() -> new ObjectNotFoundException(upload.objectId()));
         var blobs = assembled.parts().stream().map(UploadPart::blob).toList();
         var content = writer.compose(
                 bucketOf(upload), blobs, assembled.size(), assembled.etag(), pending.contentType(), clock.instant());
@@ -200,8 +203,8 @@ public final class UploadService implements UploadUseCases {
                 // Transaction interne : son annulation retire l'objet en attente et purge son blob.
                 transactionUseCases.rollback(upload.transactionId());
             } else {
-                // Transaction du client : seul l'objet de l'envoi en est retiré, elle reste ouverte.
-                objects.lock(upload.objectId()).filter(StoredObject::isPending).ifPresent(objects::delete);
+                // Transaction du client : seule la ligne en attente de l'envoi en est retirée, elle reste ouverte.
+                removePending(upload.objectId(), upload.transactionId());
             }
             return current;
         });
@@ -220,15 +223,65 @@ public final class UploadService implements UploadUseCases {
         if (!partList(upload.id(), command.parts()).equals(assembled)) {
             throw new InvalidPartListException("a part was sent again during the assembly");
         }
-        var object = objects.lock(upload.objectId()).orElseThrow(() -> new ObjectNotFoundException(upload.objectId()));
+        var pending = objects.lock(upload.objectId())
+                .flatMap(object -> pendingRowOf(object, upload.transactionId()))
+                .orElseThrow(() -> new ObjectNotFoundException(upload.objectId()));
         // Le blob vide enregistré au démarrage est planifié pour purge par le remplacement.
-        objects.replace(object.withContent(content, null, object.metadata(), now));
+        objects.replace(pending.withContent(content, null, pending.metadata(), now));
         uploads.markCompleted(upload.id());
         purgeParts(upload.id());
         if (upload.autoCommit()) {
             transactionUseCases.commit(upload.transactionId());
         }
-        return objects.find(upload.objectId()).orElseThrow(() -> new ObjectNotFoundException(upload.objectId()));
+        // Vu de la transaction de l'envoi : la version en attente d'un remplacement, tant qu'elle n'est pas validée.
+        return objectUseCases.get(upload.objectId(), upload.transactionId());
+    }
+
+    /** Nouvel objet en attente, sans contenu. */
+    private StoredObject createEmpty(StartUploadCommand command, TransactionMode mode) {
+        var bucket = Objects.requireNonNull(command.bucket(), "a new object has a bucket");
+        return objectUseCases.create(new CreateObjectCommand(
+                bucket,
+                command.name(),
+                0,
+                command.contentType(),
+                command.metadata(),
+                mode,
+                InputStream.nullInputStream()));
+    }
+
+    /**
+     * Version en attente de l'objet, sans contenu : le remplacement ordinaire verrouille l'objet (ADR-0016), et refuse
+     * de démarrer si un autre remplacement est en attente.
+     */
+    private StoredObject replaceWithEmpty(UUID objectId, StartUploadCommand command, TransactionMode mode) {
+        return objectUseCases.replace(new ReplaceObjectCommand(
+                objectId,
+                command.name(),
+                0,
+                command.contentType(),
+                command.metadata(),
+                mode,
+                InputStream.nullInputStream()));
+    }
+
+    /**
+     * Ligne en attente d'un envoi dans sa transaction : l'objet lui-même s'il est en attente (création, ou
+     * remplacement d'un objet en attente de la même transaction), sinon la version en attente de l'objet remplacé.
+     */
+    private Optional<StoredObject> pendingRowOf(StoredObject object, UUID transactionId) {
+        var row = object.isPending() ? Optional.of(object) : objects.findPendingReplacement(object.id());
+        return row.filter(found -> transactionId.equals(found.transactionId()));
+    }
+
+    /**
+     * Retire la ligne en attente d'un envoi de la transaction du client, verrouillée par l'appelant ; l'objet est
+     * verrouillé ensuite (ordre du commit). Un objet remplacé garde son contenu validé.
+     */
+    private void removePending(UUID objectId, UUID transactionId) {
+        objects.lock(objectId)
+                .flatMap(object -> pendingRowOf(object, transactionId))
+                .ifPresent(objects::delete);
     }
 
     /** Liste finale vérifiée contre les parties reçues. */
@@ -265,15 +318,19 @@ public final class UploadService implements UploadUseCases {
 
     /**
      * Défait le démarrage d'un envoi dont l'enregistrement a échoué ; l'erreur d'origine reste. Une transaction ouverte
-     * pour l'envoi (sans en-tête ou avec {@code X-OStore-Pending-Ttl}) est annulée, ce qui retire l'objet ; dans une
-     * transaction du client, seul l'objet en est retiré.
+     * pour l'envoi (sans en-tête ou avec {@code X-OStore-Pending-Ttl}) est annulée, ce qui retire la ligne en attente ;
+     * dans une transaction du client, seule cette ligne en est retirée.
      */
     private void discard(UUID objectId, UUID transactionId, boolean ownTransaction, RuntimeException failure) {
         try {
             if (ownTransaction) {
                 transactionUseCases.rollback(transactionId);
             } else {
-                objectUseCases.delete(objectId, transactionId);
+                unitOfWork.execute(() -> {
+                    transactions.lock(transactionId);
+                    removePending(objectId, transactionId);
+                    return objectId;
+                });
             }
         } catch (RuntimeException discardFailure) {
             failure.addSuppressed(discardFailure);

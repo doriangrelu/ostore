@@ -231,6 +231,16 @@
               }
             }
           },
+          "409" : {
+            "description" : "UPLOAD_IN_PROGRESS (pending object still uploaded in parts)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
           "416" : {
             "description" : "RANGE_NOT_SATISFIABLE",
             "content" : {
@@ -380,7 +390,7 @@
             }
           },
           "409" : {
-            "description" : "CONCURRENT_UPDATE, TRANSACTION_CLOSED, OBJECT_LOCKED",
+            "description" : "CONCURRENT_UPDATE, TRANSACTION_CLOSED, OBJECT_LOCKED, UPLOAD_IN_PROGRESS",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -1100,7 +1110,133 @@
             }
           },
           "409" : {
-            "description" : "TRANSACTION_CLOSED (rolled back or expired)",
+            "description" : "TRANSACTION_CLOSED (rolled back or expired), UPLOAD_IN_PROGRESS (an upload in parts of the transaction is still open)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/objects/{id}/uploads" : {
+      "post" : {
+        "tags" : [ "Uploads" ],
+        "summary" : "Start an upload in parts replacing the content of an object",
+        "description" : "The pending version is recorded at once and locks the object: until completion, reads without transaction header return the current content. Without transaction header, the upload has its own transaction, committed on completion. A name or metadata left out keeps the current name; metadata are replaced.",
+        "operationId" : "startReplacement",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "X-OStore-Transaction-Id",
+          "in" : "header",
+          "description" : "Join this open transaction (new content stays pending until commit)",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "X-OStore-Pending-Ttl",
+          "in" : "header",
+          "description" : "Create a transaction for this upload only, with this ISO-8601 lifetime",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StartUploadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Upload started",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_OBJECT_NAME, INVALID_METADATA, INVALID_CONTENT_TYPE, INVALID_TTL, CONFLICTING_TRANSACTION_HEADERS",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "OBJECT_NOT_FOUND, TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "OBJECT_LOCKED (another pending replacement, or a pending object of another transaction), UPLOAD_IN_PROGRESS, TRANSACTION_CLOSED",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "501" : {
+            "description" : "MULTIPART_DISABLED",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -1205,7 +1341,7 @@
             }
           },
           "409" : {
-            "description" : "TRANSACTION_CLOSED, OBJECT_LOCKED (pending source outside its transaction)",
+            "description" : "TRANSACTION_CLOSED, OBJECT_LOCKED (pending source outside its transaction), UPLOAD_IN_PROGRESS (pending source still uploaded in parts)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -2208,7 +2344,7 @@
             }
           },
           "409" : {
-            "description" : "OBJECT_LOCKED (a replacement is pending, or a pending object outside its transaction), TRANSACTION_CLOSED",
+            "description" : "OBJECT_LOCKED (a replacement is pending, or a pending object outside its transaction), TRANSACTION_CLOSED, UPLOAD_IN_PROGRESS (pending object still uploaded in parts: abort the upload instead)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -2286,6 +2422,16 @@
           },
           "404" : {
             "description" : "OBJECT_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "UPLOAD_IN_PROGRESS (pending object still uploaded in parts)",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -2956,59 +3102,6 @@
         },
         "required" : [ "ttl" ]
       },
-      "CopyObjectRequest" : {
-        "type" : "object",
-        "description" : "Object copy request",
-        "properties" : {
-          "targetBucket" : {
-            "type" : "string",
-            "description" : "Target bucket, source bucket when absent"
-          },
-          "name" : {
-            "type" : "string",
-            "description" : "Name of the copy, source name when absent"
-          }
-        }
-      },
-      "BucketStorageRequest" : {
-        "type" : "object",
-        "description" : "Storage settings of a new bucket",
-        "properties" : {
-          "layout" : {
-            "type" : "string",
-            "description" : "Path layout (see GET /api/v1/layouts), the driver's when absent",
-            "example" : "hashed"
-          },
-          "location" : {
-            "type" : "string",
-            "description" : "Relative location in the driver instance: lowercase segments [a-z0-9._-] separated by '/', no '.' or '..'; the root when absent",
-            "example" : "tenants/acme",
-            "maxLength" : 255
-          }
-        }
-      },
-      "CreateBucketRequest" : {
-        "type" : "object",
-        "description" : "Bucket creation request",
-        "properties" : {
-          "name" : {
-            "type" : "string",
-            "description" : "Bucket name: 3-63 lowercase letters, digits, dots or hyphens",
-            "example" : "invoices-2026",
-            "maxLength" : 63,
-            "minLength" : 3
-          },
-          "driver" : {
-            "type" : "string",
-            "description" : "Storage driver instance (see GET /api/v1/drivers), default driver when absent or blank"
-          },
-          "storage" : {
-            "$ref" : "#/components/schemas/BucketStorageRequest",
-            "description" : "Storage settings (path layout, location), the driver's when absent"
-          }
-        },
-        "required" : [ "name" ]
-      },
       "StartUploadRequest" : {
         "type" : "object",
         "description" : "Start of an upload in parts of a new object",
@@ -3074,6 +3167,59 @@
             }
           }
         }
+      },
+      "CopyObjectRequest" : {
+        "type" : "object",
+        "description" : "Object copy request",
+        "properties" : {
+          "targetBucket" : {
+            "type" : "string",
+            "description" : "Target bucket, source bucket when absent"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Name of the copy, source name when absent"
+          }
+        }
+      },
+      "BucketStorageRequest" : {
+        "type" : "object",
+        "description" : "Storage settings of a new bucket",
+        "properties" : {
+          "layout" : {
+            "type" : "string",
+            "description" : "Path layout (see GET /api/v1/layouts), the driver's when absent",
+            "example" : "hashed"
+          },
+          "location" : {
+            "type" : "string",
+            "description" : "Relative location in the driver instance: lowercase segments [a-z0-9._-] separated by '/', no '.' or '..'; the root when absent",
+            "example" : "tenants/acme",
+            "maxLength" : 255
+          }
+        }
+      },
+      "CreateBucketRequest" : {
+        "type" : "object",
+        "description" : "Bucket creation request",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "Bucket name: 3-63 lowercase letters, digits, dots or hyphens",
+            "example" : "invoices-2026",
+            "maxLength" : 63,
+            "minLength" : 3
+          },
+          "driver" : {
+            "type" : "string",
+            "description" : "Storage driver instance (see GET /api/v1/drivers), default driver when absent or blank"
+          },
+          "storage" : {
+            "$ref" : "#/components/schemas/BucketStorageRequest",
+            "description" : "Storage settings (path layout, location), the driver's when absent"
+          }
+        },
+        "required" : [ "name" ]
       },
       "TransactionListResponse" : {
         "type" : "object",
@@ -3421,7 +3567,7 @@
           "code" : {
             "type" : "string",
             "description" : "OStore error code, absent on a request rejected by the framework",
-            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "UNKNOWN_STORAGE_DRIVER", "INVALID_STORAGE_SETTINGS", "INVALID_PART_NUMBER", "INVALID_PART_LIST", "PART_TOO_SMALL", "UNAUTHENTICATED", "ACCESS_DENIED", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "UPLOAD_NOT_FOUND", "STORAGE_DRIVER_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "UPLOAD_CLOSED", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR", "MULTIPART_DISABLED" ]
+            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "UNKNOWN_STORAGE_DRIVER", "INVALID_STORAGE_SETTINGS", "INVALID_PART_NUMBER", "INVALID_PART_LIST", "PART_TOO_SMALL", "UNAUTHENTICATED", "ACCESS_DENIED", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "UPLOAD_NOT_FOUND", "STORAGE_DRIVER_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "UPLOAD_CLOSED", "UPLOAD_IN_PROGRESS", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR", "MULTIPART_DISABLED" ]
           },
           "transactionStatus" : {
             "type" : "string",

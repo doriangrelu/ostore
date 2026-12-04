@@ -27,6 +27,7 @@ import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.OBJECT;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.OBJECT_CONTENT;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.OBJECT_COPY;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.OBJECT_STORAGE;
+import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.OBJECT_UPLOADS;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.TRANSACTION;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.TRANSACTIONS;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.TRANSACTION_COMMIT;
@@ -76,7 +77,7 @@ final class ApiAuthorizationRules
         require(routes, AccessRight.WRITE, DELETE, OBJECT);
         // Envois en plusieurs parties : tout est écriture, lecture de l'état comprise (ADR-0010).
         reads(routes, AccessRight.WRITE, UPLOAD);
-        require(routes, AccessRight.WRITE, POST, BUCKET_UPLOADS, UPLOAD_COMPLETE);
+        require(routes, AccessRight.WRITE, POST, BUCKET_UPLOADS, OBJECT_UPLOADS, UPLOAD_COMPLETE);
         require(routes, AccessRight.WRITE, PUT, UPLOAD_PART);
         require(routes, AccessRight.WRITE, DELETE, UPLOAD);
         require(

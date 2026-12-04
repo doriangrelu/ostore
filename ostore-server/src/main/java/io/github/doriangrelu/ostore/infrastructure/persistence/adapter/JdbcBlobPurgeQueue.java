@@ -80,7 +80,10 @@ public class JdbcBlobPurgeQueue implements BlobPurgeQueue {
                 .update();
     }
 
-    /** Ligne de purge ; la clôture d'une transaction écrit la même en ensembliste (StoredObjectEntityRepository). */
+    /**
+     * Ligne de purge ; la clôture d'une transaction écrit la même en ensembliste (StoredObjectEntityRepository, et
+     * JdbcUploadRepository pour les parties de ses envois ouverts).
+     */
     private void insert(BlobLocation location, Instant notBefore) {
         jdbc.sql("""
                         INSERT INTO OST_BLOB_PURGE (DRIVER_ID, BLOB_PATH, NOT_BEFORE, ATTEMPTS, CREATED_AT)

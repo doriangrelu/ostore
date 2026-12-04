@@ -32,7 +32,7 @@ import java.util.UUID;
  *
  * @param id identifiant (UUID v7)
  * @param bucketId bucket de l'objet
- * @param objectId objet visé : nouvel objet en attente, ou objet dont le contenu est remplacé
+ * @param objectId objet visé (identifiant public) : nouvel objet en attente, ou objet dont le contenu est remplacé
  * @param replaces vrai si l'envoi remplace le contenu d'un objet existant
  * @param transactionId transaction de l'envoi (interne, implicite ou rejointe)
  * @param autoCommit vrai si la finalisation valide elle-même la transaction (envoi sans en-tête transactionnel)
@@ -62,6 +62,16 @@ public record Upload(
     public static Upload startNew(UUID bucketId, UUID objectId, UUID transactionId, boolean autoCommit, Instant now) {
         return new Upload(
                 Identifiers.newId(now), bucketId, objectId, false, transactionId, autoCommit, UploadStatus.OPEN, now);
+    }
+
+    /**
+     * Nouvel envoi ouvert pour remplacer le contenu d'un objet existant, dont la version en attente est enregistrée
+     * dans la transaction donnée.
+     */
+    public static Upload startReplacement(
+            UUID bucketId, UUID objectId, UUID transactionId, boolean autoCommit, Instant now) {
+        return new Upload(
+                Identifiers.newId(now), bucketId, objectId, true, transactionId, autoCommit, UploadStatus.OPEN, now);
     }
 
     /**

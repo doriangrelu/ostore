@@ -118,7 +118,10 @@ public interface TransactionApi {
     @Operation(summary = "Commit a transaction (idempotent)")
     @ApiResponse(responseCode = "200", description = "Transaction committed")
     @ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND")
-    @ApiResponse(responseCode = "409", description = "TRANSACTION_CLOSED (rolled back or expired)")
+    @ApiResponse(
+            responseCode = "409",
+            description = "TRANSACTION_CLOSED (rolled back or expired), UPLOAD_IN_PROGRESS (an upload in parts of "
+                    + "the transaction is still open)")
     @PostMapping(path = ApiPaths.TRANSACTION_COMMIT, produces = APPLICATION_JSON_VALUE)
     TransactionResponse commit(@PathVariable("id") UUID id);
 
