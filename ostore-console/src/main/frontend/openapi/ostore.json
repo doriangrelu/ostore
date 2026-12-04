@@ -2296,6 +2296,20 @@
           }
         }
       },
+      "ActorResponse" : {
+        "type" : "object",
+        "description" : "Caller who acted on a transaction (a trace, not an access control)",
+        "properties" : {
+          "sub" : {
+            "type" : "string",
+            "description" : "Subject of the caller's token"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Readable name at the time of the action (preferred_username, else the subject)"
+          }
+        }
+      },
       "TransactionResponse" : {
         "type" : "object",
         "description" : "Transaction",
@@ -2326,6 +2340,15 @@
           "objectCount" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "openedBy" : {
+            "$ref" : "#/components/schemas/ActorResponse"
+          },
+          "closedBy" : {
+            "$ref" : "#/components/schemas/ActorResponse"
+          },
+          "lastExtendedBy" : {
+            "$ref" : "#/components/schemas/ActorResponse"
           }
         }
       },
@@ -2436,6 +2459,15 @@
           "closedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "openedBy" : {
+            "$ref" : "#/components/schemas/ActorResponse"
+          },
+          "closedBy" : {
+            "$ref" : "#/components/schemas/ActorResponse"
+          },
+          "lastExtendedBy" : {
+            "$ref" : "#/components/schemas/ActorResponse"
           }
         }
       },

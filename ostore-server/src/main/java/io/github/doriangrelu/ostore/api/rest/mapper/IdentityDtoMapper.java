@@ -15,23 +15,21 @@
  */
 package io.github.doriangrelu.ostore.api.rest.mapper;
 
+import io.github.doriangrelu.ostore.api.rest.security.SecurityContextActor;
 import io.github.doriangrelu.ostore.contract.dto.AccessRight;
 import io.github.doriangrelu.ostore.contract.dto.IdentityResponse;
+import io.github.doriangrelu.ostore.domain.model.vo.Actor;
 import java.util.EnumSet;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
-import org.springframework.security.oauth2.server.resource.authentication.AbstractOAuth2TokenAuthenticationToken;
 
 /** Identité de l'appelant pour l'API (ADR-0008 §3). */
 public final class IdentityDtoMapper {
 
     private static final String ANONYMOUS = "anonymous";
-
-    private static final String PREFERRED_USERNAME = "preferred_username";
 
     private IdentityDtoMapper() {}
 
@@ -50,18 +48,7 @@ public final class IdentityDtoMapper {
                         io.github.doriangrelu.ostore.domain.model.AccessRight.fromAuthority(authority).stream())
                 .map(right -> AccessRight.valueOf(right.name()))
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(AccessRight.class)));
-        return new IdentityResponse(nameOf(authentication), true, rights);
-    }
-
-    private static String nameOf(Authentication authentication) {
-        if (authentication instanceof AbstractOAuth2TokenAuthenticationToken<?> token
-                && token.getTokenAttributes().get(PREFERRED_USERNAME) instanceof String username) {
-            return username;
-        }
-        // Administrateur connecté à la console (ADR-0008 §4)
-        if (authentication.getPrincipal() instanceof OidcUser user && user.getPreferredUsername() != null) {
-            return user.getPreferredUsername();
-        }
-        return authentication.getName();
+        var name = SecurityContextActor.actorOf(authentication).map(Actor::name).orElse(authentication.getName());
+        return new IdentityResponse(name, true, rights);
     }
 }

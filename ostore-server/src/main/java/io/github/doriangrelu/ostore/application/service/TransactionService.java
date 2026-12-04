@@ -18,6 +18,7 @@ package io.github.doriangrelu.ostore.application.service;
 import io.github.doriangrelu.ostore.application.command.OpenTransactionCommand;
 import io.github.doriangrelu.ostore.application.port.in.ObjectUseCases;
 import io.github.doriangrelu.ostore.application.port.in.TransactionUseCases;
+import io.github.doriangrelu.ostore.application.port.out.CurrentActor;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
 import io.github.doriangrelu.ostore.application.port.out.TransactionRepository;
 import io.github.doriangrelu.ostore.application.port.out.UnitOfWork;
@@ -27,6 +28,7 @@ import io.github.doriangrelu.ostore.application.result.TransactionPage;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import io.github.doriangrelu.ostore.domain.model.Transaction;
+import io.github.doriangrelu.ostore.domain.model.vo.Actor;
 import io.github.doriangrelu.ostore.domain.model.vo.TransactionPolicy;
 import io.github.doriangrelu.ostore.domain.model.vo.TransactionStatus;
 import java.time.Clock;
@@ -53,25 +55,28 @@ public final class TransactionService implements TransactionUseCases {
     private final UnitOfWork unitOfWork;
     private final TransactionPolicy policy;
     private final Clock clock;
+    private final CurrentActor actor;
 
     public TransactionService(
             TransactionRepository transactions,
             ObjectRepository objects,
             UnitOfWork unitOfWork,
             TransactionPolicy policy,
-            Clock clock) {
+            Clock clock,
+            CurrentActor actor) {
         this.transactions = transactions;
         this.objects = objects;
         this.unitOfWork = unitOfWork;
         this.policy = policy;
         this.clock = clock;
+        this.actor = actor;
     }
 
     @Override
     public TransactionDetails open(OpenTransactionCommand command) {
         var now = clock.instant();
-        var transaction =
-                transactions.insert(Transaction.open(command.reference(), policy.resolve(command.ttl()), now));
+        var transaction = transactions.insert(
+                Transaction.open(command.reference(), policy.resolve(command.ttl()), now, caller()));
         return details(transaction);
     }
 
@@ -91,7 +96,7 @@ public final class TransactionService implements TransactionUseCases {
     public TransactionDetails commit(UUID id) {
         return unitOfWork.execute(() -> {
             var current = lock(id);
-            var committed = current.commit(clock.instant());
+            var committed = current.commit(clock.instant(), caller());
             if (committed != current) {
                 commitReplacements(id);
                 objects.activatePending(id);
@@ -105,13 +110,14 @@ public final class TransactionService implements TransactionUseCases {
     public TransactionDetails rollback(UUID id) {
         return unitOfWork.execute(() -> {
             var current = lock(id);
-            return close(current, current.rollback(clock.instant()));
+            return close(current, current.rollback(clock.instant(), caller()));
         });
     }
 
     @Override
     public TransactionDetails extend(UUID id, Duration ttl) {
-        return unitOfWork.execute(() -> details(transactions.update(lock(id).extend(ttl, clock.instant(), policy))));
+        return unitOfWork.execute(
+                () -> details(transactions.update(lock(id).extend(ttl, clock.instant(), policy, caller()))));
     }
 
     @Override
@@ -179,6 +185,11 @@ public final class TransactionService implements TransactionUseCases {
         }
         objects.deletePending(current.id());
         return details(transactions.update(closed));
+    }
+
+    /** Appelant à tracer (ADR-0008 §5) ; aucun sécurité coupée. */
+    private @Nullable Actor caller() {
+        return actor.get().orElse(null);
     }
 
     private Transaction find(UUID id) {

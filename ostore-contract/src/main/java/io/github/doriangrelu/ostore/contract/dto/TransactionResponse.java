@@ -30,6 +30,9 @@ import org.jspecify.annotations.Nullable;
  * @param expiresAt échéance (UTC)
  * @param closedAt date de clôture (UTC), absente tant qu'elle est ouverte
  * @param objectCount nombre d'objets rattachés
+ * @param openedBy qui l'a ouverte, absent sécurité coupée
+ * @param closedBy qui l'a validée ou annulée, absent tant qu'elle est ouverte ou si elle a expiré
+ * @param lastExtendedBy qui l'a prolongée en dernier, absent si elle ne l'a jamais été
  */
 @Schema(description = "Transaction")
 public record TransactionResponse(
@@ -39,4 +42,7 @@ public record TransactionResponse(
         Instant createdAt,
         Instant expiresAt,
         @Nullable Instant closedAt,
-        long objectCount) {}
+        long objectCount,
+        @Nullable ActorResponse openedBy,
+        @Nullable ActorResponse closedBy,
+        @Nullable ActorResponse lastExtendedBy) {}

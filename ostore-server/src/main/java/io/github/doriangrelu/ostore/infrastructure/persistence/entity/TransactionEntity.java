@@ -22,6 +22,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
+import org.springframework.data.relational.core.mapping.Embedded;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Ligne de la table {@code OST_TRANSACTION}. Une version nulle signifie « nouvelle ligne à insérer ». */
@@ -33,6 +34,12 @@ public record TransactionEntity(
         Instant createdAt,
         Instant expiresAt,
         @Nullable Instant closedAt,
+        @Embedded.Nullable(prefix = "OPENED_BY_") @Nullable ActorColumns openedBy,
+        @Embedded.Nullable(prefix = "CLOSED_BY_") @Nullable ActorColumns closedBy,
+
+        @Embedded.Nullable(prefix = "EXTENDED_BY_") @Nullable
+        ActorColumns lastExtendedBy,
+
         @Version @Nullable Long version) {
 
     public static TransactionEntity newRow(Transaction transaction) {
@@ -45,7 +52,16 @@ public record TransactionEntity(
     }
 
     public Transaction toDomain() {
-        return new Transaction(id, TransactionStatus.valueOf(status), clientReference, createdAt, expiresAt, closedAt);
+        return new Transaction(
+                id,
+                TransactionStatus.valueOf(status),
+                clientReference,
+                createdAt,
+                expiresAt,
+                closedAt,
+                ActorColumns.toDomain(openedBy),
+                ActorColumns.toDomain(closedBy),
+                ActorColumns.toDomain(lastExtendedBy));
     }
 
     private static TransactionEntity of(Transaction transaction, @Nullable Long version) {
@@ -56,6 +72,9 @@ public record TransactionEntity(
                 transaction.createdAt(),
                 transaction.expiresAt(),
                 transaction.closedAt(),
+                ActorColumns.of(transaction.openedBy()),
+                ActorColumns.of(transaction.closedBy()),
+                ActorColumns.of(transaction.lastExtendedBy()),
                 version);
     }
 }

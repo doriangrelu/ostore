@@ -18,12 +18,14 @@ package io.github.doriangrelu.ostore.api.rest.mapper;
 import io.github.doriangrelu.ostore.application.command.TransactionMode;
 import io.github.doriangrelu.ostore.application.result.TransactionDetails;
 import io.github.doriangrelu.ostore.application.result.TransactionPage;
+import io.github.doriangrelu.ostore.contract.dto.ActorResponse;
 import io.github.doriangrelu.ostore.contract.dto.TransactionListResponse;
 import io.github.doriangrelu.ostore.contract.dto.TransactionResponse;
 import io.github.doriangrelu.ostore.contract.dto.TransactionStatus;
 import io.github.doriangrelu.ostore.contract.dto.TransactionSummaryResponse;
 import io.github.doriangrelu.ostore.domain.exception.ConflictingTransactionOptionsException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidTtlException;
+import io.github.doriangrelu.ostore.domain.model.vo.Actor;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
@@ -43,7 +45,10 @@ public final class TransactionDtoMapper {
                 transaction.createdAt(),
                 transaction.expiresAt(),
                 transaction.closedAt(),
-                details.objectCount());
+                details.objectCount(),
+                toActorResponse(transaction.openedBy()),
+                toActorResponse(transaction.closedBy()),
+                toActorResponse(transaction.lastExtendedBy()));
     }
 
     /** Page de transactions, chacune avec son statut réel. */
@@ -55,10 +60,17 @@ public final class TransactionDtoMapper {
                         state.transaction().reference(),
                         state.transaction().createdAt(),
                         state.transaction().expiresAt(),
-                        state.transaction().closedAt()))
+                        state.transaction().closedAt(),
+                        toActorResponse(state.transaction().openedBy()),
+                        toActorResponse(state.transaction().closedBy()),
+                        toActorResponse(state.transaction().lastExtendedBy())))
                 .toList();
         return new TransactionListResponse(
                 transactions, page.resumeAfter().map(UUID::toString).orElse(null));
+    }
+
+    private static @Nullable ActorResponse toActorResponse(@Nullable Actor actor) {
+        return actor == null ? null : new ActorResponse(actor.sub(), actor.name());
     }
 
     /** Statut du domaine correspondant au filtre reçu, {@code null} s'il est absent. */

@@ -172,6 +172,23 @@ class ConsoleLoginPostgresIT extends SecuredPostgresIntegrationTest {
     }
 
     @Test
+    void should_record_the_console_user_on_a_transaction() {
+        // Given : un administrateur connecté à la console
+        var browser = browser();
+        browser.login(USER, USER);
+        browser.get(ApiPaths.ME);
+
+        // When : il ouvre une transaction depuis la console
+        var opened = browser.send("POST", ApiPaths.TRANSACTIONS, "{}", true);
+
+        // Then : la transaction porte son nom lisible et son sujet
+        assertThat(opened.statusCode()).as(opened.body()).isEqualTo(201);
+        var openedBy = json(opened).get("openedBy");
+        assertThat(openedBy.get("name").asString()).isEqualTo(USER);
+        assertThat(openedBy.get("sub").asString()).isNotBlank().isNotEqualTo(USER);
+    }
+
+    @Test
     void should_keep_token_calls_stateless() {
         // When : un client de l'API appelle avec un jeton, sans jeton CSRF
         var response = rest(token("ostore-admin")).exchange(HttpMethod.POST, ApiPaths.BUCKETS, bucketJson());

@@ -23,6 +23,7 @@ import io.github.doriangrelu.ostore.application.port.in.TransactionUseCases;
 import io.github.doriangrelu.ostore.application.port.out.BlobMigrations;
 import io.github.doriangrelu.ostore.application.port.out.BlobPurgeQueue;
 import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
+import io.github.doriangrelu.ostore.application.port.out.CurrentActor;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
 import io.github.doriangrelu.ostore.application.port.out.TransactionRepository;
@@ -105,9 +106,20 @@ class UseCaseConfiguration {
             TransactionPolicy policy,
             ObjectSizeLimit sizeLimit,
             Clock clock,
-            BlobMigrations migrations) {
+            BlobMigrations migrations,
+            CurrentActor actor) {
         return new ObjectService(
-                buckets, objects, transactions, purgeQueue, drivers, unitOfWork, policy, sizeLimit, clock, migrations);
+                buckets,
+                objects,
+                transactions,
+                purgeQueue,
+                drivers,
+                unitOfWork,
+                policy,
+                sizeLimit,
+                clock,
+                migrations,
+                actor);
     }
 
     @Bean
@@ -116,7 +128,8 @@ class UseCaseConfiguration {
             ObjectRepository objects,
             UnitOfWork unitOfWork,
             TransactionPolicy policy,
-            Clock clock) {
-        return new TransactionService(transactions, objects, unitOfWork, policy, clock);
+            Clock clock,
+            CurrentActor actor) {
+        return new TransactionService(transactions, objects, unitOfWork, policy, clock, actor);
     }
 }

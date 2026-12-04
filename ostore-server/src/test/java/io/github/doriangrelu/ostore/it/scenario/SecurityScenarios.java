@@ -22,7 +22,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
 import io.github.doriangrelu.ostore.contract.dto.AccessRight;
+import io.github.doriangrelu.ostore.contract.dto.ActorResponse;
 import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
+import io.github.doriangrelu.ostore.contract.dto.ExtendTransactionRequest;
+import io.github.doriangrelu.ostore.contract.dto.OpenTransactionRequest;
 import io.github.doriangrelu.ostore.it.support.IntegrationScenario;
 import io.github.doriangrelu.ostore.it.support.IntegrationScenario.Problem;
 import io.github.doriangrelu.ostore.it.support.KeycloakContainerSupport;
@@ -123,6 +126,40 @@ public interface SecurityScenarios extends IntegrationScenario {
         assertRefused(
                 rest(writer).exchange(HttpMethod.DELETE, ApiPaths.BUCKETS + "/" + bucket, null), 403, "ACCESS_DENIED");
         assertRefused(rest(writer).exchange(HttpMethod.GET, ApiPaths.DRIVERS, null), 403, "ACCESS_DENIED");
+    }
+
+    @Test
+    default void should_record_who_acts_on_a_transaction() {
+        var writer = token("ostore-writer");
+        var admin = token("ostore-admin");
+
+        // When : l'écrivain ouvre une transaction, l'administration la prolonge, l'écrivain la valide
+        var reference = "actors-" + UUID.randomUUID();
+        var opened = transactions(writer).open(new OpenTransactionRequest(null, reference));
+        var extended = transactions(admin).extend(opened.id(), new ExtendTransactionRequest(Duration.ofMinutes(30)));
+        var committed = transactions(writer).commit(opened.id());
+
+        // Then : chaque acteur est tracé, par son sujet et son nom lisible ; personne n'a été refusé
+        var writerActor = opened.openedBy();
+        assertThat(writerActor).isNotNull();
+        assertThat(writerActor.name()).isEqualTo("service-account-ostore-writer");
+        assertThat(writerActor.sub()).isNotBlank().isNotEqualTo(writerActor.name());
+        assertThat(opened.closedBy()).isNull();
+        assertThat(extended.lastExtendedBy()).extracting(ActorResponse::name).isEqualTo("service-account-ostore-admin");
+        assertThat(committed.openedBy()).isEqualTo(writerActor);
+        assertThat(committed.lastExtendedBy()).isEqualTo(extended.lastExtendedBy());
+        assertThat(committed.closedBy()).isEqualTo(writerActor);
+
+        // And : la liste montre qui a ouvert
+        var listed = transactions(admin)
+                .list(null, reference, null, 10, null)
+                .transactions()
+                .getFirst();
+        assertThat(listed.openedBy()).isEqualTo(writerActor);
+
+        // And : un dépôt qui ouvre lui-même sa transaction trace aussi son auteur
+        var pending = objects(writer).createPending(adminBucket(), "p.txt", HELLO, "PT10M");
+        assertThat(transactions(admin).get(pending.transactionId()).openedBy()).isEqualTo(writerActor);
     }
 
     @Test

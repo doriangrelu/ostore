@@ -23,6 +23,7 @@ import io.github.doriangrelu.ostore.application.port.in.ObjectUseCases;
 import io.github.doriangrelu.ostore.application.port.out.BlobMigrations;
 import io.github.doriangrelu.ostore.application.port.out.BlobPurgeQueue;
 import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
+import io.github.doriangrelu.ostore.application.port.out.CurrentActor;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
 import io.github.doriangrelu.ostore.application.port.out.TransactionRepository;
@@ -78,6 +79,7 @@ public final class ObjectService implements ObjectUseCases {
     private final ObjectSizeLimit sizeLimit;
     private final Clock clock;
     private final BlobMigrations migrations;
+    private final CurrentActor actor;
     private final BlobWriter writer;
 
     public ObjectService(
@@ -90,7 +92,8 @@ public final class ObjectService implements ObjectUseCases {
             TransactionPolicy policy,
             ObjectSizeLimit sizeLimit,
             Clock clock,
-            BlobMigrations migrations) {
+            BlobMigrations migrations,
+            CurrentActor actor) {
         this.buckets = buckets;
         this.objects = objects;
         this.transactions = transactions;
@@ -101,6 +104,7 @@ public final class ObjectService implements ObjectUseCases {
         this.sizeLimit = sizeLimit;
         this.clock = clock;
         this.migrations = migrations;
+        this.actor = actor;
         this.writer = new BlobWriter(drivers, purgeQueue, unitOfWork);
     }
 
@@ -315,7 +319,8 @@ public final class ObjectService implements ObjectUseCases {
             case TransactionMode.Join(UUID id) -> lockOpen(id, now).id();
             case TransactionMode.Pending(var ttl) ->
                 transactions
-                        .insert(Transaction.open(null, policy.resolve(ttl), now))
+                        .insert(Transaction.open(
+                                null, policy.resolve(ttl), now, actor.get().orElse(null)))
                         .id();
         };
     }

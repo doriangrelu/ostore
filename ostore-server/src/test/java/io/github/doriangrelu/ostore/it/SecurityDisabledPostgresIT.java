@@ -19,7 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
 import io.github.doriangrelu.ostore.contract.dto.AccessRight;
+import io.github.doriangrelu.ostore.contract.dto.ExtendTransactionRequest;
 import io.github.doriangrelu.ostore.it.support.PostgresIntegrationTest;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 
@@ -47,5 +49,18 @@ class SecurityDisabledPostgresIT extends PostgresIntegrationTest {
         assertThat(identity.securityEnabled()).isFalse();
         assertThat(identity.name()).isEqualTo("anonymous");
         assertThat(identity.rights()).containsExactlyInAnyOrder(AccessRight.READ, AccessRight.WRITE, AccessRight.ADMIN);
+    }
+
+    @Test
+    void should_record_no_actor_when_security_is_disabled() {
+        // When : une transaction est ouverte, prolongée et validée sans jeton
+        var opened = transactions().open((Duration) null);
+        transactions().extend(opened.id(), new ExtendTransactionRequest(Duration.ofMinutes(30)));
+        var committed = transactions().commit(opened.id());
+
+        // Then : aucun acteur, et aucun refus
+        assertThat(committed.openedBy()).isNull();
+        assertThat(committed.lastExtendedBy()).isNull();
+        assertThat(committed.closedBy()).isNull();
     }
 }
