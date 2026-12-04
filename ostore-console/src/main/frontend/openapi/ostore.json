@@ -35,7 +35,7 @@
         "tags" : [ "Uploads" ],
         "summary" : "Send a part (a number already received is replaced)",
         "description" : "The body is streamed. Content-Length is required and checked.",
-        "operationId" : "putPart",
+        "operationId" : "putUploadPart",
         "parameters" : [ {
           "name" : "uploadId",
           "in" : "path",
@@ -611,7 +611,7 @@
         "tags" : [ "Uploads" ],
         "summary" : "Complete an upload: assemble the listed parts into the object content",
         "description" : "Synchronous. The ETag of the object is the MD5 of the concatenated binary MD5 of the parts, followed by -N. Without transaction header at start, the object is ACTIVE.",
-        "operationId" : "complete",
+        "operationId" : "completeUpload",
         "parameters" : [ {
           "name" : "uploadId",
           "in" : "path",
@@ -1157,7 +1157,7 @@
         "tags" : [ "Uploads" ],
         "summary" : "Start an upload in parts replacing the content of an object",
         "description" : "The pending version is recorded at once and locks the object: until completion, reads without transaction header return the current content. Without transaction header, the upload has its own transaction, committed on completion. A name left out keeps the current name; metadata are replaced by those sent (left out: the object has none).",
-        "operationId" : "startReplacement",
+        "operationId" : "startReplacementUpload",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1524,7 +1524,7 @@
         "tags" : [ "Uploads" ],
         "summary" : "Start an upload in parts of a new object",
         "description" : "The object is recorded as PENDING at once. Without transaction header, the upload has its own transaction, committed on completion.",
-        "operationId" : "start",
+        "operationId" : "startUpload",
         "parameters" : [ {
           "name" : "bucket",
           "in" : "path",
@@ -1911,7 +1911,7 @@
       "get" : {
         "tags" : [ "Uploads" ],
         "summary" : "Get an upload and its received parts",
-        "operationId" : "get",
+        "operationId" : "getUpload",
         "parameters" : [ {
           "name" : "uploadId",
           "in" : "path",
@@ -1988,7 +1988,7 @@
         "tags" : [ "Uploads" ],
         "summary" : "Abort an upload (idempotent)",
         "description" : "Parts are discarded and the pending object removed. Without transaction header at start, the internal transaction is rolled back; with X-OStore-Pending-Ttl or X-OStore-Transaction-Id, the transaction stays open. Aborting again is a no-op (204).",
-        "operationId" : "abort",
+        "operationId" : "abortUpload",
         "parameters" : [ {
           "name" : "uploadId",
           "in" : "path",
@@ -2069,7 +2069,7 @@
       "get" : {
         "tags" : [ "Transactions" ],
         "summary" : "Get a transaction",
-        "operationId" : "get_1",
+        "operationId" : "get",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2624,7 +2624,7 @@
       "get" : {
         "tags" : [ "Drivers" ],
         "summary" : "Get a storage driver instance, with the number of buckets it stores",
-        "operationId" : "get_2",
+        "operationId" : "get_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2692,7 +2692,7 @@
       "get" : {
         "tags" : [ "Buckets" ],
         "summary" : "Get a bucket, with the count and total size of its committed objects",
-        "operationId" : "get_3",
+        "operationId" : "get_2",
         "parameters" : [ {
           "name" : "name",
           "in" : "path",

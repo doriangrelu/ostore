@@ -55,10 +55,13 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  * transaction (ADR-0016). Les contenus transitent en flux, comme pour un dépôt simple.
  */
 @Tag(name = "Uploads", description = "Objects uploaded in parts, assembled on completion")
+// Identifiants d'opération explicites : les noms de méthode get, start… existent dans d'autres ressources, et springdoc
+// renommerait sinon des opérations existantes (get → get_1…), donc les méthodes des clients générés.
 public interface UploadApi {
 
     /** Démarre l'envoi en plusieurs parties d'un nouvel objet. */
     @Operation(
+            operationId = "startUpload",
             summary = "Start an upload in parts of a new object",
             description = "The object is recorded as PENDING at once. Without transaction header, the upload has its "
                     + "own transaction, committed on completion.")
@@ -91,6 +94,7 @@ public interface UploadApi {
      * sont remplacées par celles envoyées (omises : l'objet n'en a plus), comme pour un remplacement simple.
      */
     @Operation(
+            operationId = "startReplacementUpload",
             summary = "Start an upload in parts replacing the content of an object",
             description = "The pending version is recorded at once and locks the object: until completion, reads "
                     + "without transaction header return the current content. Without transaction header, the "
@@ -123,6 +127,7 @@ public interface UploadApi {
 
     /** Envoie une partie, en flux ; un numéro déjà reçu est remplacé. */
     @Operation(
+            operationId = "putUploadPart",
             summary = "Send a part (a number already received is replaced)",
             description = "The body is streamed. Content-Length is required and checked.",
             requestBody =
@@ -148,7 +153,7 @@ public interface UploadApi {
             @RequestBody InputStreamResource content);
 
     /** État de l'envoi et parties reçues : un client qui reprend n'envoie que les parties manquantes. */
-    @Operation(summary = "Get an upload and its received parts")
+    @Operation(operationId = "getUpload", summary = "Get an upload and its received parts")
     @ApiResponse(responseCode = "200", description = "Upload")
     @ApiResponse(responseCode = "404", description = "UPLOAD_NOT_FOUND")
     @ApiResponse(responseCode = "501", description = "MULTIPART_DISABLED")
@@ -160,6 +165,7 @@ public interface UploadApi {
      * purgées. Synchrone : la réponse arrive une fois l'assemblage fini.
      */
     @Operation(
+            operationId = "completeUpload",
             summary = "Complete an upload: assemble the listed parts into the object content",
             description = "Synchronous. The ETag of the object is the MD5 of the concatenated binary MD5 of the "
                     + "parts, followed by -N. Without transaction header at start, the object is ACTIVE.")
@@ -175,6 +181,7 @@ public interface UploadApi {
 
     /** Abandonne l'envoi : ses parties sont purgées et l'objet en attente retiré. */
     @Operation(
+            operationId = "abortUpload",
             summary = "Abort an upload (idempotent)",
             description = "Parts are discarded and the pending object removed. Without transaction header at start,"
                     + " the internal transaction is rolled back; with X-OStore-Pending-Ttl or X-OStore-Transaction-Id,"

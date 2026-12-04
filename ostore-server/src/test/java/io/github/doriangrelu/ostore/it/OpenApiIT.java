@@ -118,6 +118,27 @@ class OpenApiIT extends PostgresIntegrationTest {
                 .contains("401", "403"));
     }
 
+    /**
+     * Un client généré nomme ses méthodes d'après les {@code operationId} : ajouter une opération ne doit pas renommer
+     * les existantes. Springdoc suffixe ({@code _1}, {@code _2}…) les noms de méthode Java en double, dans l'ordre de
+     * découverte : les opérations des envois portent donc des identifiants propres.
+     */
+    @Test
+    void should_keep_the_operation_ids_of_existing_operations() {
+        var ids = operationIds(JSON.readTree(rest().openApiDocument()));
+
+        assertThat(ids)
+                .containsEntry("GET /api/v1/transactions/{id}", "get")
+                .containsEntry("GET /api/v1/drivers/{id}", "get_1")
+                .containsEntry("GET /api/v1/buckets/{name}", "get_2")
+                .containsEntry("POST /api/v1/buckets/{bucket}/uploads", "startUpload")
+                .containsEntry("POST /api/v1/objects/{id}/uploads", "startReplacementUpload")
+                .containsEntry("PUT /api/v1/uploads/{uploadId}/parts/{partNumber}", "putUploadPart")
+                .containsEntry("GET /api/v1/uploads/{uploadId}", "getUpload")
+                .containsEntry("POST /api/v1/uploads/{uploadId}/complete", "completeUpload")
+                .containsEntry("DELETE /api/v1/uploads/{uploadId}", "abortUpload");
+    }
+
     @Test
     void should_not_serve_the_console_by_default() {
         // La console est désactivée par défaut (ADR-0017) : /console n'existe pas
@@ -133,6 +154,17 @@ class OpenApiIT extends PostgresIntegrationTest {
                         method.getKey().toUpperCase(Locale.ROOT) + " " + path.getKey(),
                         method.getValue().get("responses"))));
         return operations;
+    }
+
+    /** Identifiant de chaque opération, indexé par « MÉTHODE chemin ». */
+    private static Map<String, String> operationIds(JsonNode specification) {
+        var ids = new TreeMap<String, String>();
+        specification.get("paths").properties().forEach(path -> path.getValue()
+                .properties()
+                .forEach(method -> ids.put(
+                        method.getKey().toUpperCase(Locale.ROOT) + " " + path.getKey(),
+                        method.getValue().get("operationId").asString())));
+        return ids;
     }
 
     /** Sans la liste des serveurs, qui porte le port aléatoire du test. */
