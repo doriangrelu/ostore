@@ -47,6 +47,12 @@ class ConsolePostgresIT extends PostgresIntegrationTest {
         assertThat(home.getHeaders().getFirst("X-Frame-Options")).isEqualTo("DENY");
         assertThat(home.getHeaders().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
 
+        // And : la page porte sa politique de contenu, avec l'empreinte de son script de démarrage
+        assertThat(home.getBody())
+                .contains("<meta http-equiv=\"content-security-policy\"")
+                .contains("script-src 'self' 'sha256-")
+                .contains("object-src 'none'");
+
         // And : une route de la SPA, même avec un point (nom de bucket ou d'objet), reçoit la même page
         var route = rest().page("/console/buckets/invoices.2026/objects/report.pdf");
         assertThat(route.getStatusCode().value()).isEqualTo(200);
