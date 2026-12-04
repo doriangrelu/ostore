@@ -9,6 +9,7 @@ Documentation pour **utiliser et exploiter** OStore. Pour comprendre ou faire é
 | Lancer OStore et déposer mon premier fichier | [Démarrage rapide](demarrage.md) |
 | Comprendre les transactions (dépôt en attente, validation, expiration) | [Transactions](transactions.md) |
 | Appeler l'API : buckets, objets, erreurs | [Utiliser l'API](api.md) |
+| Envoyer un très gros fichier en parties parallèles et reprises | [Envoi en plusieurs parties](multipart.md) |
 | Régler OStore : base, drivers, limites, purge | [Configuration](configuration.md) |
 | Déployer : image Docker, Compose, base de données, sécurité | [Déploiement](deploiement.md) |
 | Administrer par une interface web | [Console d'administration](../console.md) |

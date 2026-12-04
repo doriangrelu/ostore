@@ -102,7 +102,17 @@ du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 | T5.5 | Documentation (guide, configuration Keycloak d'exemple, Docker, SECURITY.md), CSP complète de la console, démonstration | ✅ | ✔ `ConsolePostgresIT` (CSP de la page) ; aucune violation CSP sur les écrans, sécurité active ; Docker Compose lancé sur volumes vides : jetons `curl` acceptés (bucket `201` par `demo-admin`, dépôt `201` et drivers `403` pour `demo-app`), console en `reader` (lecture seule) et `admin`, déconnexion ; CI verte |
 | T5.6 | Transactions partagées, acteurs tracés (ADR-0008 §5) : qui ouvre, clôt et prolonge en dernier (sujet du jeton et nom lisible), dans l'API et la console ; aucune opération réservée (décision du 2026-12-04) | ✅ | ✔ `TransactionTest`, `ActorTest`, `SecurityJwtPostgresIT` et `SecurityOpaquePostgresIT` (`should_record_who_acts_on_a_transaction`, transaction implicite comprise), `SecurityDisabledPostgresIT` (rien tracé), `ConsoleLoginPostgresIT` (nom de l'administrateur) ; console vérifiée ; CI verte |
 
-## M6 — Multipart · M7 — Exploitation · M8 — Release
+## M6 — Multipart (ADR-0010)
+
+| ID | Tâche | Statut | Critères de validation |
+|---|---|---|---|
+| T6.1 | SPI : `compose(parts, target)` facultatif (ADR-0007, ADR-0018 §3), implémenté par FileSystem (concaténation par canal) et S3 (`UploadPartCopy`) | ✅ | Commit `570c85d` : kit de conformité étendu à `compose` ; test du driver S3 sur S3Mock |
+| T6.2 | Envoi d'un nouvel objet en parties : démarrer, envoyer (flux, parallèle, renvoi), lister, finaliser (assemblage), abandonner ; migrations `V1_8_0` (`OST_UPLOAD`, `OST_UPLOAD_PART`) ; `ostore.multipart.*` | ✅ | Commits `d73bb0d` et `a071b5f` : `MultipartScenarios` (`MultipartPostgresIT`, `MultipartOracleIT`, `MultipartS3IT`) ; `MultipartDisabledPostgresIT` (501) ; `MultipartLimitPostgresIT` (413) ; copie et migration d'un objet assemblé (`StreamedCopyScenarios`) |
+| T6.3 | Remplacement en parties, modes transactionnels (sans en-tête, `Pending-Ttl`, transaction rejointe), verrou à l'enregistrement, `commit` refusé avec un envoi ouvert, abandon à la clôture de la transaction | ✅ | Commit `ce928fa` : `MultipartScenarios` (`should_replace_an_object_in_parts`, `should_lock_the_target_at_start`, `should_refuse_commit_and_content_while_uploading`, `should_abort_open_uploads_when_the_transaction_ends`) sur PostgreSQL, Oracle et S3 |
+| T6.4 | Preuve de charge légère et documentation : guide « Envoi en plusieurs parties », configuration, ADR-0010 révisé, PLAN | ✅ | `MultipartPostgresIT.should_upload_hundreds_of_megabytes_in_parallel_parts_with_bounded_memory` : 600 Mio en 38 parties de 16 Mio, 8 fils, `-Xmx512m` (`maxMemory` < 600 Mio vérifié), SHA-256 identique et `Range` d'1 Mio à cheval sur deux parties ; commit `docs(multipart): document uploads in parts` |
+| T6.5 | Console : envoi en parties au-delà d'un seuil (parallèle, progression, reprise) | ⬜ | À faire |
+
+## M7 — Exploitation · M8 — Release
 
 _Détaillés à l'ouverture de chaque jalon (voir [PLAN.md](PLAN.md) §5)._
 

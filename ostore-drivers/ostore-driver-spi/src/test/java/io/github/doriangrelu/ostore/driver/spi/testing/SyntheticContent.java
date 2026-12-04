@@ -35,20 +35,26 @@ public final class SyntheticContent {
 
     /** Flux de {@code size} octets pseudo-aléatoires. */
     public static InputStream stream(long size, long seed) {
+        return stream(0, size, seed);
+    }
+
+    /** Flux des {@code size} octets qui suivent la position {@code start} du contenu : une partie d'un envoi. */
+    public static InputStream stream(long start, long size, long seed) {
+        var end = start + size;
         return new InputStream() {
-            private long position;
+            private long position = start;
 
             @Override
             public int read() {
-                return position < size ? byteAt(seed, position++) : -1;
+                return position < end ? byteAt(seed, position++) : -1;
             }
 
             @Override
             public int read(byte[] buffer, int offset, int length) {
-                if (position >= size) {
+                if (position >= end) {
                     return -1;
                 }
-                int count = (int) Math.min(length, size - position);
+                int count = (int) Math.min(length, end - position);
                 for (int i = 0; i < count; i++) {
                     buffer[offset + i] = (byte) byteAt(seed, position++);
                 }

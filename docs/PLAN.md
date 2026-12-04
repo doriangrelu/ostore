@@ -138,6 +138,8 @@ Le driver ne connaît **ni** les transactions **ni** les clés utilisateur : il 
 | `OST_OBJECT` | `ID` (= resourceId), `BUCKET_ID`, `OBJECT_KEY`, `STATUS` (PENDING/ACTIVE/SUPERSEDED/DELETED), `TRANSACTION_ID`, `STORAGE_KEY`, `SIZE_BYTES`, `ETAG`, `CONTENT_TYPE`, `CREATED_AT`, `ACTIVATED_AT` |
 | `OST_OBJECT_METADATA` | `OBJECT_ID`, `NAME`, `VALUE` |
 | `OST_BLOB_PURGE` | `ID`, `DRIVER_ID`, `STORAGE_KEY`, `NOT_BEFORE`, `ATTEMPTS`, `LAST_ERROR` |
+| `OST_UPLOAD` | `ID`, `BUCKET_ID`, `OBJECT_ID`, `REPLACES`, `TRANSACTION_ID`, `AUTO_COMMIT`, `STATUS` (OPEN/COMPLETED/ABORTED), `CREATED_AT`, `VERSION` (ADR-0010) |
+| `OST_UPLOAD_PART` | `UPLOAD_ID`, `PART_NUMBER`, `DRIVER_ID`, `BLOB_PATH`, `SIZE_BYTES`, `MD5`, `CREATED_AT` (ADR-0010) |
 
 Unicité « un seul objet ACTIVE par (bucket, clé) » : index unique partiel (PostgreSQL) /
 index unique fonctionnel `CASE WHEN STATUS='ACTIVE' …` (Oracle).
@@ -161,7 +163,7 @@ reste derrière un feature flag.
 | **M3b — Durcissement** | Correctifs de la revue du 2026-11-27 : objets `PENDING` réservés à leur transaction, verrous, contenu jamais affiché, taille maximale, multipart S3 natif, copie native (ADR-0016 révisé, ADR-0018) | Règles `PENDING` et concurrence sur PG et Oracle ; dépôt trop gros refusé ; envoi S3 au-delà du seuil à mémoire bornée |
 | **M4 — Console** | Console d'administration Svelte désactivable (ADR-0017) : buckets, objets, transactions ; liste des transactions et statistiques de bucket dans le contrat | Console servie si activée, `404` sinon ; liste des transactions filtrée ; spécification OpenAPI à jour |
 | **M5 — Sécurité** | Authentification de l'API **et** de la console (ADR-0008) | Appels non authentifiés refusés ; console accessible après connexion |
-| **M6 — Multipart** | Endpoints multipart JSON (flag, ADR-0010) | Upload multipart parallèle et repris → lecture complète et par `Range` |
+| **M6 — Multipart** | Endpoints multipart JSON (flag, ADR-0010 révisé : parties assemblées en un seul blob à la finalisation, remplacement par envoi) ; console | Upload multipart parallèle et repris → lecture complète et par `Range` ; 600 Mio en parties parallèles à mémoire bornée (`MultipartPostgresIT`) |
 | **M7 — Exploitation** | Rendu SQL des migrations, tablespaces/synonymes Oracle | Migrations Oracle avec tablespaces et synonymes ; SQL rendu exécutable |
 | **M8 — Release OSS** | CONTRIBUTING, image Docker, publication du contrat et des drivers | Tag `v0.1.0` |
 
@@ -173,4 +175,4 @@ Le détail des tâches est dans [TASKS.md](TASKS.md).
 |---|---|
 | Clés d'objet jusqu'à 1024 octets → limites de taille d'index (Oracle ~6,4 Ko, PG ~2,7 Ko) | `VARCHAR2(1024 CHAR)` OK en composite ; test explicite sur clés longues multi-octets |
 | Divergence des scripts PG / Oracle | Tests de migration automatisés sur les 2 SGBD + même numérotation |
-| Streaming et virtual threads | Pas de `synchronized` long ni de buffer mémoire ; tests de charge légers en M6 |
+| Streaming et virtual threads | Pas de `synchronized` long ni de buffer mémoire ; preuve de charge légère en M6 : 600 Mio en parties parallèles à mémoire bornée (`MultipartPostgresIT`), sans outil de charge ✅ |

@@ -14,7 +14,7 @@ supprimé : une décision remplacée passe en « Remplacé par ADR-XXXX ».
 | [0007](0007-storage-driver-spi.md) | SPI des drivers de stockage | Accepté |
 | [0008](0008-api-authentication.md) | Authentification de l'API et de la console | Accepté |
 | [0009](0009-pending-objects-visibility.md) | Visibilité des objets en attente | Accepté |
-| [0010](0010-multipart-upload.md) | Upload multipart en v1 (non systématique, JSON) | Accepté |
+| [0010](0010-multipart-upload.md) | Upload multipart en v1 (non systématique, JSON), assemblé à la finalisation | Accepté (révisé le 2026-12-04) |
 | [0011](0011-test-strategy.md) | Stratégie de tests : TI traversants d'abord | Accepté |
 | [0012](0012-trunk-based-development.md) | Trunk-based development | Accepté |
 | [0013](0013-http-routing.md) | Routage HTTP : S3 sous `/s3`, REST sous `/api/v1` | Remplacé par ADR-0014 |

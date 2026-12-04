@@ -59,7 +59,8 @@ transaction n'est pas validée, aucune donnée n'est perdue en cas d'échec.
 - **Objets désignés par leur identifiant** (UUID v7) : pas de chemin à inventer ni de collision de noms. Le nom
   reste libre, facultatif et sert au filtrage et au téléchargement.
 - **Gros fichiers** : contenus transmis en flux de bout en bout, mémoire bornée, taille maximale configurable,
-  multipart et copie natifs côté S3.
+  multipart et copie natifs côté S3 ; envoi en parties parallèles et reprises à l'initiative du client
+  ([guide](docs/guide/multipart.md)).
 - **Stockage au choix** : système de fichiers ou S3 (AWS, MinIO, Ceph…), plusieurs instances en parallèle, une par
   bucket si besoin. Un nouveau backend s'ajoute en implémentant une SPI.
 - **Métadonnées en base relationnelle** : **PostgreSQL** ou **Oracle**, schéma migré automatiquement.
@@ -112,7 +113,7 @@ L'image est publiée dans le registre GitHub : `ghcr.io/doriangrelu/ostore`
 | Console d'administration | Fait |
 | Réglages de stockage par bucket, drivers décrits | Fait |
 | Authentification de l'API et de la console | Fait |
-| Multipart à l'initiative du client | À venir (M6) |
+| Multipart à l'initiative du client | API faite, console à venir (M6) |
 | Exploitation : migrations rendues en SQL, tablespaces Oracle | À venir (M7) |
 | Première release publique | À venir (M8) |
 

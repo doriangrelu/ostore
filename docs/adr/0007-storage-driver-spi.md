@@ -1,6 +1,7 @@
 # ADR-0007 — SPI des drivers de stockage
 
-- Statut : **Accepté**. Complété le 2026-11-27 par ADR-0018 : copie native optionnelle (méthode par défaut).
+- Statut : **Accepté**. Complété le 2026-11-27 par ADR-0018 : copie native optionnelle (méthode par défaut) ; le 2026-12-04,
+  assemblage natif optionnel `compose` (ADR-0010 révisé, ADR-0018 §3).
 
 ## Décision
 - Module agrégateur `ostore-drivers`, un sous-module par driver (`ostore-driver-<type>`).

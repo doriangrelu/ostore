@@ -52,6 +52,10 @@ La revue du 2026-11-27 a relevé trois limites liées à la taille des objets :
   l'écriture) ; S3 (`CopyObject` jusqu'à 5 Gio, `UploadPartCopy` au-delà).
 - Le kit de conformité vérifie que, si un driver annonce une copie native, le contenu copié est identique et
   la source intacte.
+- Même principe pour l'assemblage des parties d'un envoi client (ADR-0010 révisé, jalon M6) : méthode par défaut
+  `boolean compose(List<BlobPath> parts, BlobPath target)`, qui renvoie `false` (le serveur assemble alors en flux).
+  FileSystem concatène par canal puis déplace atomiquement ; S3 copie les parties côté S3 (`UploadPartCopy`, par
+  plages au-delà de 5 Gio) et abandonne l'upload en cas d'échec (§2).
 
 ### 4. Ressources du driver S3
 - Le téléchargement renvoie un flux qui **abandonne** la connexion (`abort()`) s'il est fermé avant la fin :

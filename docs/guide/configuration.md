@@ -130,6 +130,18 @@ Le chemin d'un blob est calculé à l'écriture puis **stocké en base** : chang
 | `ostore.transactions.expiration-interval` | `PT30S` | Fréquence du job d'expiration |
 | `ostore.transactions.expiration-batch-size` | `100` | Transactions traitées par passage |
 
+## Envoi en plusieurs parties
+
+Voir le [guide](multipart.md) et [ADR-0010](../adr/0010-multipart-upload.md).
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `ostore.multipart.enabled` | `true` | `false` : les routes d'envoi en parties répondent `501 MULTIPART_DISABLED` |
+| `ostore.multipart.default-ttl` | `PT24H` | Durée de la transaction interne d'un envoi démarré sans en-tête transactionnel ; au plus `ostore.transactions.max-ttl` (démarrage refusé sinon) |
+| `ostore.multipart.min-part-size` | `5MB` | Taille minimale de chaque partie sauf la dernière, en unités binaires (5MB = 5 Mio, minimum de S3) |
+
+La taille totale reste bornée par `ostore.limits.max-object-size`.
+
 ## Purge des contenus
 
 Un blob remplacé, supprimé ou jamais enregistré est supprimé de façon **asynchrone et idempotente**
