@@ -18,14 +18,18 @@ package io.github.doriangrelu.ostore.contract.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
  * Finalisation d'un envoi : liste des parties à assembler, par numéro strictement croissant.
  *
- * @param parts parties à assembler, dans l'ordre ; les parties reçues absentes de la liste sont purgées
+ * @param parts parties à assembler, dans l'ordre, 10 000 au plus et sans élément nul ; les parties reçues absentes de
+ *     la liste sont purgées
  */
 @Schema(description = "Completion of an upload: parts to assemble, by strictly increasing number")
 public record CompleteUploadRequest(
-        @Schema(description = "Parts to assemble, in order; received parts not listed are discarded") @NotNull
-        List<@Valid CompletedPart> parts) {}
+        @Schema(description = "Parts to assemble, in order; received parts not listed are discarded")
+        @NotNull
+        @Size(max = 10_000)
+        List<@Valid @NotNull CompletedPart> parts) {}

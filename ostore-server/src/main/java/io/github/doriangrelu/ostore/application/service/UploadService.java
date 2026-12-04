@@ -34,6 +34,7 @@ import io.github.doriangrelu.ostore.application.port.out.UploadRepository;
 import io.github.doriangrelu.ostore.application.result.UploadDetails;
 import io.github.doriangrelu.ostore.domain.exception.InvalidPartListException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectNotFoundException;
+import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.UploadClosedException;
 import io.github.doriangrelu.ostore.domain.exception.UploadNotFoundException;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
@@ -114,8 +115,9 @@ public final class UploadService implements UploadUseCases {
 
     /**
      * L'objet est créé, ou sa version en attente enregistrée, par le chemin ordinaire, dans ses propres unités de
-     * travail (l'écriture de son blob vide ne se fait jamais sous une transaction SQL), puis l'envoi est enregistré. Si
-     * ce dernier enregistrement échoue, la ligne en attente est retirée de sa transaction.
+     * travail (l'écriture de son blob vide ne se fait jamais sous une transaction SQL), puis l'envoi est enregistré,
+     * sous le verrou de la transaction, à condition qu'elle soit encore ouverte : validée, annulée ou expirée entre les
+     * deux, elle ne reçoit pas d'envoi ouvert. Si cet enregistrement échoue, le démarrage est défait.
      */
     @Override
     public UploadDetails start(StartUploadCommand command) {
@@ -127,12 +129,19 @@ public final class UploadService implements UploadUseCases {
         var pending = replaced == null ? createEmpty(command, mode) : replaceWithEmpty(replaced, command, mode);
         var objectId = pending.publicId();
         var transactionId = Objects.requireNonNull(pending.transactionId(), "a pending object has a transaction");
-        var now = clock.instant();
         try {
-            var upload = uploads.insert(
-                    replaced == null
-                            ? Upload.startNew(pending.bucketId(), objectId, transactionId, autoCommit, now)
-                            : Upload.startReplacement(pending.bucketId(), objectId, transactionId, autoCommit, now));
+            var upload = unitOfWork.execute(() -> {
+                var now = clock.instant();
+                transactions
+                        .lock(transactionId)
+                        .orElseThrow(() -> new TransactionNotFoundException(transactionId))
+                        .ensureOpen(now);
+                return uploads.insert(
+                        replaced == null
+                                ? Upload.startNew(pending.bucketId(), objectId, transactionId, autoCommit, now)
+                                : Upload.startReplacement(
+                                        pending.bucketId(), objectId, transactionId, autoCommit, now));
+            });
             return details(upload, List.of());
         } catch (RuntimeException e) {
             discard(objectId, transactionId, mode instanceof TransactionMode.Pending, e);
@@ -203,7 +212,8 @@ public final class UploadService implements UploadUseCases {
                 // Transaction interne : son annulation retire l'objet en attente et purge son blob.
                 transactionUseCases.rollback(upload.transactionId());
             } else {
-                // Transaction du client : seule la ligne en attente de l'envoi en est retirée, elle reste ouverte.
+                // Transaction du client (rejointe, ou créée par X-OStore-Pending-Ttl) : seule la ligne en attente
+                // de l'envoi en est retirée, elle reste ouverte.
                 removePending(upload.objectId(), upload.transactionId());
             }
             return current;
@@ -317,13 +327,17 @@ public final class UploadService implements UploadUseCases {
     }
 
     /**
-     * Défait le démarrage d'un envoi dont l'enregistrement a échoué ; l'erreur d'origine reste. Une transaction ouverte
-     * pour l'envoi (sans en-tête ou avec {@code X-OStore-Pending-Ttl}) est annulée, ce qui retire la ligne en attente ;
-     * dans une transaction du client, seule cette ligne en est retirée.
+     * Défait le démarrage d'un envoi dont l'enregistrement a échoué ; l'erreur d'origine reste. Une transaction créée
+     * par ce démarrage (sans en-tête, ou avec {@code X-OStore-Pending-Ttl}) est annulée, ce qui retire la ligne en
+     * attente : le client n'en a pas encore reçu l'identifiant, elle ne contient rien d'autre. Dans une transaction
+     * rejointe ({@code X-OStore-Transaction-Id}), seule cette ligne en est retirée.
+     *
+     * <p>L'abandon ({@link #abort}) diffère avec {@code X-OStore-Pending-Ttl} : le client connaît alors la transaction
+     * et a pu y mettre d'autres écritures ; elle reste ouverte.
      */
-    private void discard(UUID objectId, UUID transactionId, boolean ownTransaction, RuntimeException failure) {
+    private void discard(UUID objectId, UUID transactionId, boolean createdByStart, RuntimeException failure) {
         try {
-            if (ownTransaction) {
+            if (createdByStart) {
                 transactionUseCases.rollback(transactionId);
             } else {
                 unitOfWork.execute(() -> {

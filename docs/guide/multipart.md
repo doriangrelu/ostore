@@ -64,8 +64,10 @@ Toutes demandent le droit d'écriture, sécurité active. L'objet est enregistr�
   `INVALID_PART_LIST` (`400`). Les parties reçues mais non listées sont supprimées.
 - Taille : chaque partie, puis la somme des parties, ne dépasse pas `ostore.limits.max-object-size` : sinon
   `OBJECT_TOO_LARGE` (`413`). Une partie qui ferait dépasser la somme est refusée **avant** d'être lue.
-- Un envoi finalisé, abandonné, ou dont la transaction est close ou expirée n'accepte plus rien :
-  `UPLOAD_CLOSED` (`409`). Un envoi inconnu : `UPLOAD_NOT_FOUND` (`404`).
+- Un envoi finalisé, abandonné, ou dont la transaction est close ou expirée n'accepte plus de partie ni de
+  finalisation : `UPLOAD_CLOSED` (`409`). L'abandon reste idempotent : abandonner à nouveau répond `204` ; seul un
+  envoi finalisé le refuse (`UPLOAD_CLOSED`). Un envoi inconnu : `UPLOAD_NOT_FOUND` (`404`).
+- La liste finale compte au plus 10 000 parties, sans élément nul : sinon `400` (erreur de validation).
 - Multipart désactivé (`ostore.multipart.enabled=false`) : `MULTIPART_DISABLED` (`501`) sur toutes ces routes.
 
 ## Transactions
@@ -88,10 +90,12 @@ Les deux en-têtes ensemble sont refusés (`CONFLICTING_TRANSACTION_HEADERS`, `4
   ouverte. Finaliser ou abandonner d'abord.
 - **`rollback` ou expiration** de la transaction : les envois ouverts sont abandonnés, leurs parties supprimées.
 - **Abandon (`DELETE`)** :
-  - sans en-tête ou avec `Pending-Ttl`, l'envoi a sa propre transaction : elle est **annulée** ;
-  - dans une transaction du client, seul l'objet (ou le remplacement) en attente créé par l'envoi est retiré, et la
-    transaction **reste ouverte**. Un contenu déjà en attente dans cette transaction pour le même objet, avant l'envoi,
-    est supprimé avec lui et **n'est pas restitué**.
+  - sans en-tête, l'envoi a sa transaction interne : elle est **annulée** ;
+  - avec `Pending-Ttl` ou dans une transaction du client (`Transaction-Id`), seul l'objet (ou le remplacement) en
+    attente créé par l'envoi est retiré, et la transaction **reste ouverte** : le client la connaît et a pu y écrire
+    autre chose ; à lui de la valider ou de l'annuler. Un contenu déjà en attente dans cette transaction pour le même
+    objet, avant l'envoi, est supprimé avec lui et **n'est pas restitué**.
+  - l'abandon d'un remplacement laisse l'objet tel qu'il était : contenu, ETag et statut actifs inchangés.
 - **Remplacement** : dès le démarrage, la version en attente **verrouille** l'objet
   ([ADR-0016](../adr/0016-transaction-api.md)). Un autre remplacement est refusé (`OBJECT_LOCKED`, `409`). Jusqu'à la
   finalisation, une lecture sans en-tête sert encore le contenu actuel ; lire ou copier la
@@ -128,3 +132,5 @@ délai de lecture plus court coupe la connexion alors que l'assemblage continue.
 - La console envoie en parties à partir de 100 Mio ([console](../console.md)) ; en dessous, en un seul flux.
 - Pas de lecture d'un envoi non finalisé, ni d'URL signées vers le backend de stockage.
 - Les parties reçues occupent le stockage jusqu'à la finalisation, l'abandon ou l'expiration de la transaction.
+- Les envois clos (finalisés ou abandonnés) restent en base (`OST_UPLOAD`), sans purge ni durée de rétention, comme
+  les transactions closes ; leurs parties, elles, sont supprimées.

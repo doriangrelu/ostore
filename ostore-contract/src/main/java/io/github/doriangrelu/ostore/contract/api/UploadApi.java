@@ -87,14 +87,15 @@ public interface UploadApi {
     /**
      * Démarre l'envoi en plusieurs parties d'un nouveau contenu pour un objet existant. La version en attente est
      * enregistrée tout de suite et verrouille l'objet (ADR-0016) : jusqu'à la fin de l'envoi, la lecture sans en-tête
-     * sert le contenu actuel, et un autre remplacement est refusé.
+     * sert le contenu actuel, et un autre remplacement est refusé. Un nom omis garde le nom actuel ; les métadonnées
+     * sont remplacées par celles envoyées (omises : l'objet n'en a plus), comme pour un remplacement simple.
      */
     @Operation(
             summary = "Start an upload in parts replacing the content of an object",
             description = "The pending version is recorded at once and locks the object: until completion, reads "
                     + "without transaction header return the current content. Without transaction header, the "
-                    + "upload has its own transaction, committed on completion. A name or metadata left out keeps "
-                    + "the current name; metadata are replaced.")
+                    + "upload has its own transaction, committed on completion. A name left out keeps the current "
+                    + "name; metadata are replaced by those sent (left out: the object has none).")
     @ApiResponse(responseCode = "201", description = "Upload started")
     @ApiResponse(
             responseCode = "400",
@@ -176,7 +177,8 @@ public interface UploadApi {
     @Operation(
             summary = "Abort an upload (idempotent)",
             description = "Parts are discarded and the pending object removed. Without transaction header at start,"
-                    + " the internal transaction is rolled back; otherwise the client's transaction stays open.")
+                    + " the internal transaction is rolled back; with X-OStore-Pending-Ttl or X-OStore-Transaction-Id,"
+                    + " the transaction stays open. Aborting again is a no-op (204).")
     @ApiResponse(responseCode = "204", description = "Upload aborted")
     @ApiResponse(responseCode = "404", description = "UPLOAD_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "UPLOAD_CLOSED (completed)")

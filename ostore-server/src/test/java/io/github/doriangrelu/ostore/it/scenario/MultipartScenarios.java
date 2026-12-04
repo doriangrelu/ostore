@@ -44,6 +44,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -287,8 +288,93 @@ public interface MultipartScenarios extends IntegrationScenario {
                 .containsExactly(400, "INVALID_PART_LIST");
         assertThat(problemOf(() -> uploads().complete(id, last, small)).code()).isEqualTo("INVALID_PART_LIST");
 
+        // And : une liste avec un élément nul, ou de plus de 10 000 parties, est refusée par la validation
+        var withNull = new CompleteUploadRequest(Arrays.asList(new CompletedPart(2, last.etag()), null));
+        assertThat(problemOf(() -> uploads().complete(id, withNull)).status()).isEqualTo(400);
+        var tooLong = new CompleteUploadRequest(IntStream.rangeClosed(1, 10_001)
+                .mapToObj(number -> new CompletedPart(number, last.etag()))
+                .toList());
+        assertThat(problemOf(() -> uploads().complete(id, tooLong)).status()).isEqualTo(400);
+
         // And : l'envoi reste ouvert, la partie 2 seule est finalisable
         assertThat(uploads().complete(id, last).size()).isEqualTo(3);
+
+        // And : une fois finalisé, il n'accepte plus de partie
+        assertThat(problemOf(() -> uploads().putPart(id, 3, new byte[] {1})))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(409, "UPLOAD_CLOSED");
+    }
+
+    @Test
+    default void should_keep_a_pending_ttl_transaction_open_when_its_upload_is_aborted() {
+        var bucket = newBucket();
+        var upload = uploads().start(bucket, null, "PT10M", NO_DETAILS);
+        uploads().putPart(upload.uploadId(), 1, SyntheticContent.slice(SEED, 0, 99));
+        var partBlobs = storage().partBlobsOf(upload.uploadId());
+
+        // When : l'envoi démarré avec X-OStore-Pending-Ttl est abandonné
+        uploads().abort(upload.uploadId());
+
+        // Then : l'objet en attente est retiré, ses parties purgées, mais la transaction reste ouverte
+        assertThat(uploads().get(upload.uploadId()).status()).isEqualTo(UploadStatus.ABORTED);
+        assertThat(problemOf(() -> objects().metadata(upload.objectId(), upload.transactionId()))
+                        .code())
+                .isEqualTo("OBJECT_NOT_FOUND");
+        assertThat(transactions().get(upload.transactionId()).status()).isEqualTo(TransactionStatus.OPEN);
+        await().atMost(TIMEOUT)
+                .until(() -> partBlobs.stream().noneMatch(blob -> storage().exists(blob)));
+    }
+
+    @Test
+    default void should_keep_the_joined_transaction_and_its_other_objects_when_an_upload_is_aborted() {
+        var bucket = newBucket();
+        var transaction = transactions().open(Duration.ofMinutes(5));
+        var other = objects().createIn(transaction.id(), bucket, "other.txt", new byte[] {1, 2});
+
+        // Given : un envoi qui rejoint la transaction, où un autre objet attend déjà
+        var upload = uploads().start(bucket, transaction.id(), null, NO_DETAILS);
+        uploads().putPart(upload.uploadId(), 1, SyntheticContent.slice(SEED, 0, 99));
+
+        // When : l'envoi est abandonné
+        uploads().abort(upload.uploadId());
+
+        // Then : seul son objet est retiré ; la transaction reste ouverte avec l'autre objet
+        assertThat(problemOf(() -> objects().metadata(upload.objectId(), transaction.id()))
+                        .code())
+                .isEqualTo("OBJECT_NOT_FOUND");
+        assertThat(transactions().get(transaction.id()).status()).isEqualTo(TransactionStatus.OPEN);
+        assertThat(objects().read(other.id(), transaction.id())).containsExactly(1, 2);
+
+        // And : le commit de la transaction rend l'autre objet actif
+        assertThat(transactions().commit(transaction.id()).status()).isEqualTo(TransactionStatus.COMMITTED);
+        assertThat(objects().metadata(other.id()).status()).isEqualTo(ObjectStatus.ACTIVE);
+        assertThat(objects().read(other.id())).containsExactly(1, 2);
+    }
+
+    @Test
+    default void should_keep_the_current_content_when_a_replacement_upload_is_aborted() {
+        var v1 = SyntheticContent.slice(SEED, 0, 1023);
+        var document = objects().create(newBucket(), "contract.pdf", "application/pdf", v1);
+        var v1Blob = storage().blobOf(document.id());
+        var upload = uploads().startReplacement(document.id(), NO_DETAILS);
+        uploads().putPart(upload.uploadId(), 1, SyntheticContent.slice(SEED + 1, 0, 99));
+
+        // When : le remplacement en plusieurs parties est abandonné
+        uploads().abort(upload.uploadId());
+
+        // Then : l'objet garde son contenu actuel, actif, même ETag, même blob
+        var current = objects().metadata(document.id());
+        assertThat(current.status()).isEqualTo(ObjectStatus.ACTIVE);
+        assertThat(current.etag()).isEqualTo(document.etag());
+        assertThat(objects().read(document.id())).isEqualTo(v1);
+        assertThat(storage().blobOf(document.id())).isEqualTo(v1Blob);
+        assertThat(storage().exists(v1Blob)).isTrue();
+
+        // And : il n'est plus verrouillé, un remplacement simple passe
+        assertThat(objects()
+                        .replace(document.id(), "text/plain", new byte[] {9})
+                        .size())
+                .isEqualTo(1);
     }
 
     @Test

@@ -80,6 +80,22 @@ class TransactionTest {
                         .isEqualTo(closedStatus));
     }
 
+    /** Garde d'une écriture qui rejoint la transaction, dont l'enregistrement d'un envoi en plusieurs parties. */
+    @Test
+    void should_accept_a_write_only_while_open() {
+        open().ensureOpen(BEFORE_EXPIRY);
+
+        assertThatThrownBy(() -> open().ensureOpen(AFTER_EXPIRY))
+                .isInstanceOfSatisfying(TransactionClosedException.class, e -> assertThat(e.status())
+                        .isEqualTo(EXPIRED));
+        assertThatThrownBy(() -> open().commit(BEFORE_EXPIRY, WRITER).ensureOpen(BEFORE_EXPIRY))
+                .isInstanceOfSatisfying(TransactionClosedException.class, e -> assertThat(e.status())
+                        .isEqualTo(COMMITTED));
+        assertThatThrownBy(() -> open().rollback(BEFORE_EXPIRY, WRITER).ensureOpen(BEFORE_EXPIRY))
+                .isInstanceOfSatisfying(TransactionClosedException.class, e -> assertThat(e.status())
+                        .isEqualTo(ROLLED_BACK));
+    }
+
     @Test
     void should_refuse_to_roll_back_or_extend_a_committed_transaction() {
         var committed = open().commit(BEFORE_EXPIRY, WRITER);

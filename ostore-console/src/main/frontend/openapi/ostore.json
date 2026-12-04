@@ -1156,7 +1156,7 @@
       "post" : {
         "tags" : [ "Uploads" ],
         "summary" : "Start an upload in parts replacing the content of an object",
-        "description" : "The pending version is recorded at once and locks the object: until completion, reads without transaction header return the current content. Without transaction header, the upload has its own transaction, committed on completion. A name or metadata left out keeps the current name; metadata are replaced.",
+        "description" : "The pending version is recorded at once and locks the object: until completion, reads without transaction header return the current content. Without transaction header, the upload has its own transaction, committed on completion. A name left out keeps the current name; metadata are replaced by those sent (left out: the object has none).",
         "operationId" : "startReplacement",
         "parameters" : [ {
           "name" : "id",
@@ -1987,7 +1987,7 @@
       "delete" : {
         "tags" : [ "Uploads" ],
         "summary" : "Abort an upload (idempotent)",
-        "description" : "Parts are discarded and the pending object removed. Without transaction header at start, the internal transaction is rolled back; otherwise the client's transaction stays open.",
+        "description" : "Parts are discarded and the pending object removed. Without transaction header at start, the internal transaction is rolled back; with X-OStore-Pending-Ttl or X-OStore-Transaction-Id, the transaction stays open. Aborting again is a no-op (204).",
         "operationId" : "abort",
         "parameters" : [ {
           "name" : "uploadId",
@@ -2994,7 +2994,9 @@
             "description" : "Parts to assemble, in order; received parts not listed are discarded",
             "items" : {
               "$ref" : "#/components/schemas/CompletedPart"
-            }
+            },
+            "maxItems" : 10000,
+            "minItems" : 0
           }
         },
         "required" : [ "parts" ]

@@ -59,9 +59,12 @@ stockage ne vérifient alors que la taille.
    un blob neuf, puis, en une unité de travail, renseigne le contenu de l'objet en attente, marque l'envoi terminé et
    planifie la purge des blobs des parties.
 4. **Abandonner** (`DELETE`), rollback ou expiration de la transaction : les parties partent dans `OST_BLOB_PURGE`.
-   Un `commit` avec un envoi ouvert est refusé (`409 UPLOAD_IN_PROGRESS`). L'abandon d'un envoi sans en-tête ou avec
-   `Pending-Ttl` annule sa transaction ; dans une transaction du client, il retire seulement l'objet (ou le
-   remplacement) en attente, et la transaction reste ouverte.
+   Un `commit` avec un envoi ouvert est refusé (`409 UPLOAD_IN_PROGRESS`). L'abandon d'un envoi démarré sans en-tête
+   annule sa transaction interne ; avec `Pending-Ttl` ou `Transaction-Id`, le client connaît la transaction et a pu y
+   écrire autre chose : l'abandon retire seulement l'objet (ou le remplacement) en attente, et la transaction reste
+   ouverte. Un démarrage qui échoue après avoir créé l'objet en attente est défait : une transaction créée par ce
+   démarrage (sans en-tête ou `Pending-Ttl`), que le client ne connaît pas encore, est annulée ; dans une transaction
+   rejointe, seul l'objet en attente est retiré.
 
 ## Conséquences
 - **La SPI des drivers évolue de façon compatible** : méthode par défaut `compose(parts, target)`, qui renvoie `false`
