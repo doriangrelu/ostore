@@ -78,7 +78,6 @@ class FakeApi implements PartsApi {
 }
 
 const quick = { retryDelayMs: 0 };
-
 describe('splitParts', () => {
   it('cuts 40 MiB into 16, 16 and 8 MiB numbered from 1', () => {
     const parts = splitParts(40 * MIB, 16 * MIB);
@@ -135,13 +134,57 @@ describe('uploadInParts', () => {
 
   it('does not retry a part the server rejects', async () => {
     const api = new FakeApi();
+    let calls = 0;
     api.putPart = async () => {
+      calls++;
       throw new ApiProblemError(400, { code: 'PART_TOO_SMALL' });
+    };
+
+    const failure = await uploadInParts(fileOf(40 * MIB), { bucket: 'demo' }, { api, concurrency: 1, ...quick }).catch((e) => e);
+
+    expect(failure).toBeInstanceOf(ApiProblemError);
+    expect(calls).toBe(1);
+    expect(api.aborted).toEqual(['upload-1']);
+  });
+
+  it('aborts the upload and keeps the error when completion is rejected', async () => {
+    const api = new FakeApi();
+    api.complete = async () => {
+      throw new ApiProblemError(409, { code: 'UPLOAD_CLOSED' });
     };
 
     const failure = await uploadInParts(fileOf(40 * MIB), { bucket: 'demo' }, { api, ...quick }).catch((e) => e);
 
     expect(failure).toBeInstanceOf(ApiProblemError);
+    expect(api.aborted).toEqual(['upload-1']);
+  });
+
+  it('keeps the original error when the best-effort abort fails', async () => {
+    const api = new FakeApi();
+    api.putPart = async () => {
+      throw new ApiProblemError(413, { code: 'OBJECT_TOO_LARGE' });
+    };
+    api.abort = async () => {
+      throw new Error('network down');
+    };
+
+    const failure = await uploadInParts(fileOf(40 * MIB), { bucket: 'demo' }, { api, ...quick }).catch((e) => e);
+
+    expect(failure).toBeInstanceOf(ApiProblemError);
+    expect(failure.status).toBe(413);
+  });
+
+  it('still reports the cancellation when the abort call fails', async () => {
+    const api = new FakeApi();
+    api.abort = async () => {
+      throw new Error('network down');
+    };
+    const controller = new AbortController();
+    controller.abort();
+
+    const failure = await uploadInParts(fileOf(40 * MIB), { bucket: 'demo' }, { api, ...quick, signal: controller.signal }).catch((e) => e);
+
+    expect(failure).toBeInstanceOf(UploadCancelledError);
   });
 
   it('reaches 100 % progress', async () => {
@@ -222,6 +265,18 @@ describe('sendContent', () => {
     const result = await sendContent(fileOf(MULTIPART_THRESHOLD), { bucket: 'demo' }, simple, { api, ...quick });
 
     expect(result.data?.id).toBe('object-1');
+  });
+
+  it('reports a cancellation when the simple upload is aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const aborted = async () => {
+      throw new DOMException('aborted', 'AbortError');
+    };
+
+    const failure = await sendContent(fileOf(MIB), { bucket: 'demo' }, aborted, { api: new FakeApi(), ...quick, signal: controller.signal }).catch((e) => e);
+
+    expect(failure).toBeInstanceOf(UploadCancelledError);
   });
 
   it('falls back to the simple upload when multipart is disabled', async () => {

@@ -67,7 +67,7 @@ function send(
 export function uploadObject(bucket: string, upload: ContentUpload, control?: UploadControl): Promise<UploadResult> {
   const { header, query, body, bodySerializer } = contentRequest(upload);
   const simple = () =>
-    api.POST('/api/v1/buckets/{bucket}/objects', { params: { path: { bucket }, query, header }, body, bodySerializer });
+    api.POST('/api/v1/buckets/{bucket}/objects', { params: { path: { bucket }, query, header }, body, bodySerializer, signal: control?.signal });
   return send(upload, { bucket }, simple, control);
 }
 
@@ -75,6 +75,6 @@ export function uploadObject(bucket: string, upload: ContentUpload, control?: Up
 export function replaceObject(id: string, upload: ContentUpload, control?: UploadControl): Promise<UploadResult> {
   const { header, query, body, bodySerializer } = contentRequest(upload);
   const simple = () =>
-    api.PUT('/api/v1/objects/{id}/content', { params: { path: { id }, query, header }, body, bodySerializer });
+    api.PUT('/api/v1/objects/{id}/content', { params: { path: { id }, query, header }, body, bodySerializer, signal: control?.signal });
   return send(upload, { objectId: id }, simple, control);
 }

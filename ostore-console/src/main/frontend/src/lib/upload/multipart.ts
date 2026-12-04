@@ -1,104 +1,24 @@
-import type { ObjectDetails, Problem } from '$lib/api/client';
+import type { ObjectDetails } from '$lib/api/client';
+import {
+  ApiProblemError,
+  MultipartDisabledError,
+  type MultipartOptions,
+  type Part,
+  type ReceivedPart,
+  ResumableUploadError,
+  type UploadInfo,
+  UploadCancelledError,
+  type UploadResult,
+  type UploadTarget,
+} from './types';
+
+export * from './types';
 
 /** Taille à partir de laquelle la console envoie un fichier en parties plutôt qu'en un seul flux. */
 export const MULTIPART_THRESHOLD = 100 * 1024 * 1024;
 
 const DEFAULT_PART_SIZE = 16 * 1024 * 1024;
 const MAX_PARTS = 10_000;
-
-/** Où va le contenu : un nouvel objet dans un bucket, ou le remplacement du contenu d'un objet. */
-export type UploadTarget = { bucket: string } | { objectId: string };
-
-/** Nom, type et métadonnées de l'objet, communiqués au démarrage de l'envoi. */
-export interface UploadRequest {
-  name?: string;
-  contentType?: string;
-  metadata?: Record<string, string>;
-}
-
-export interface UploadInfo {
-  uploadId: string;
-  objectId: string;
-  minPartSize: number;
-  status: 'OPEN' | 'COMPLETED' | 'ABORTED';
-  parts: ReceivedPart[];
-}
-
-export interface ReceivedPart {
-  partNumber: number;
-  size: number;
-  etag: string;
-}
-
-/** Appels du serveur dont l'envoi en parties a besoin ; chacun lève une erreur si l'appel échoue. */
-export interface PartsApi {
-  start(target: UploadTarget, request: UploadRequest): Promise<UploadInfo>;
-  putPart(uploadId: string, partNumber: number, content: Blob, signal?: AbortSignal): Promise<ReceivedPart>;
-  get(uploadId: string): Promise<UploadInfo>;
-  complete(uploadId: string, parts: { partNumber: number; etag: string }[]): Promise<ObjectDetails>;
-  abort(uploadId: string): Promise<void>;
-  getObject(objectId: string): Promise<ObjectDetails>;
-}
-
-export interface MultipartOptions {
-  api: PartsApi;
-  request?: UploadRequest;
-  partSize?: number;
-  concurrency?: number;
-  /** Nouvelles tentatives par partie, après le premier essai. */
-  retries?: number;
-  retryDelayMs?: number;
-  /** Octets acquittés par le serveur, sur le total du fichier. */
-  onProgress?: (sent: number, total: number) => void;
-  signal?: AbortSignal;
-}
-
-/** Le serveur a refusé un appel (réponse d'erreur) : inutile de le rejouer tel quel. */
-export class ApiProblemError extends Error {
-  constructor(
-    readonly status: number,
-    readonly problem?: Problem,
-  ) {
-    super(problem?.code ?? `HTTP ${status}`);
-  }
-}
-
-/** L'envoi en parties est désactivé sur ce serveur (501) : la console revient à l'envoi simple. */
-export class MultipartDisabledError extends Error {
-  constructor() {
-    super('MULTIPART_DISABLED');
-  }
-}
-
-/** Des parties n'ont pas pu partir : l'envoi reste ouvert côté serveur et peut être repris. */
-export class ResumableUploadError extends Error {
-  constructor(
-    readonly uploadId: string,
-    readonly reason: unknown,
-  ) {
-    super('Upload interrupted');
-  }
-}
-
-/** L'utilisateur a annulé l'envoi ; il a été abandonné côté serveur. */
-export class UploadCancelledError extends Error {
-  constructor() {
-    super('Upload cancelled');
-  }
-}
-
-/** Résultat d'un envoi, de la même forme que celui du client de l'API : data ou error. */
-export interface UploadResult {
-  data?: ObjectDetails;
-  error?: Problem;
-  response?: Response;
-}
-
-export interface Part {
-  number: number;
-  start: number;
-  end: number;
-}
 
 /** Découpe `size` octets en parties de `partSize` (la dernière peut être plus courte), numérotées à partir de 1. */
 export function splitParts(size: number, partSize: number): Part[] {
@@ -180,9 +100,27 @@ function reusableParts(upload: UploadInfo, parts: Part[]): Map<number, string> {
   return etags;
 }
 
+/** Abandonne l'envoi côté serveur sans masquer l'erreur en cours : un échec de l'abandon est tracé, pas relancé. */
+async function abortQuietly(uploadId: string, options: MultipartOptions): Promise<void> {
+  try {
+    await options.api.abort(uploadId);
+  } catch (error) {
+    console.warn('OStore upload abort failed', error);
+  }
+}
+
 async function cancelled(uploadId: string, options: MultipartOptions): Promise<never> {
-  await options.api.abort(uploadId);
+  await abortQuietly(uploadId, options);
   throw new UploadCancelledError();
+}
+
+/** Erreur à relancer : reprenable si elle est passagère ; sinon le serveur a refusé, l'envoi est abandonné. */
+async function failed(uploadId: string, error: unknown, options: MultipartOptions): Promise<never> {
+  if (isRetryable(error)) {
+    throw new ResumableUploadError(uploadId, error);
+  }
+  await abortQuietly(uploadId, options);
+  throw error;
 }
 
 /** Envoie les parties qui manquent à un envoi ouvert, puis le finalise. */
@@ -211,7 +149,7 @@ async function transfer(upload: UploadInfo, file: File, options: MultipartOption
     if (options.signal?.aborted) {
       return cancelled(uploadId, options);
     }
-    throw isRetryable(error) ? new ResumableUploadError(uploadId, error) : error;
+    return failed(uploadId, error, options);
   }
 
   return complete(uploadId, parts, etags, options);
@@ -229,7 +167,7 @@ async function complete(
       parts.map((part) => ({ partNumber: part.number, etag: etags.get(part.number) as string })),
     );
   } catch (error) {
-    throw isRetryable(error) ? new ResumableUploadError(uploadId, error) : error;
+    return failed(uploadId, error, options);
   }
 }
 
@@ -269,6 +207,18 @@ export function toResult(error: unknown): UploadResult {
   throw error;
 }
 
+/** Envoi en un seul flux : interrompu par le signal, il se signale comme une annulation. */
+async function simpleUnlessCancelled(simple: () => Promise<UploadResult>, options: MultipartOptions): Promise<UploadResult> {
+  try {
+    return await simple();
+  } catch (error) {
+    if (options.signal?.aborted) {
+      throw new UploadCancelledError();
+    }
+    throw error;
+  }
+}
+
 /**
  * Envoie le contenu : en parties à partir du seuil, en un seul flux (`simple`) en dessous, ou quand le serveur
  * désactive l'envoi en parties.
@@ -280,14 +230,14 @@ export async function sendContent(
   options: MultipartOptions,
 ): Promise<UploadResult> {
   if (file.size < MULTIPART_THRESHOLD) {
-    return simple();
+    return simpleUnlessCancelled(simple, options);
   }
 
   try {
     return { data: await uploadInParts(file, target, options) };
   } catch (error) {
     if (error instanceof MultipartDisabledError) {
-      return simple();
+      return simpleUnlessCancelled(simple, options);
     }
     return toResult(error);
   }
