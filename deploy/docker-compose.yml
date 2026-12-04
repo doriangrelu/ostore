@@ -23,8 +23,9 @@ services:
       retries: 20
 
   keycloak:
-    # Fournisseur d'identité d'exemple, en mode développement (base en mémoire : le realm est réimporté à chaque
-    # démarrage, les sessions sont perdues).
+    # Fournisseur d'identité d'exemple, en mode développement (base H2 dans le conteneur). Le realm n'est importé que
+    # s'il n'existe pas encore : après une modification de keycloak/ostore-realm.json, recréer le conteneur
+    # (docker compose up -d --force-recreate keycloak).
     image: quay.io/keycloak/keycloak:26.8
     command: ["start-dev", "--import-realm"]
     environment:
@@ -49,7 +50,7 @@ services:
         - >-
           exec 3<>/dev/tcp/127.0.0.1/9000 &&
           printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
-          grep -q '"UP"' <&3
+          head -n 1 <&3 | grep -q ' 200'
       interval: 5s
       timeout: 3s
       retries: 40

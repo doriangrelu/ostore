@@ -68,8 +68,8 @@ docker compose -f deploy/docker-compose.yml logs -f ostore
 OStore démarre une fois la base et Keycloak prêts (une minute environ au premier lancement). Une image construite
 localement remplace celle du registre par `OSTORE_IMAGE=ostore docker compose -f deploy/docker-compose.yml up -d`.
 
-> ⚠️ **Exemple local.** Keycloak tourne en mode développement (realm réimporté à chaque démarrage), et les mots de
-> passe et secrets sont des valeurs de démonstration : les changer, et utiliser un fournisseur d'identité de
+> ⚠️ **Exemple local.** Keycloak tourne en mode développement, et les mots de passe et secrets sont des valeurs de
+> démonstration : les changer, et utiliser un fournisseur d'identité de
 > production, pour tout autre usage.
 
 ### Keycloak d'exemple
@@ -88,6 +88,13 @@ par des rôles de realm, lus dans le claim `realm_access.roles`
 | `ostore-read` | Lecture |
 | `ostore-write` | Écriture (lecture comprise) |
 | `ostore-admin` | Administration (tous les droits) |
+
+Les rôles de realm vont dans les jetons de tous les clients du realm : OStore n'accepte donc que les jetons émis pour
+lui (audience `ostore`, ajoutée par la portée `ostore-audience` des clients d'exemple, et
+`spring.security.oauth2.resourceserver.jwt.audiences`). À reprendre avec tout fournisseur partagé entre applications.
+
+Le realm n'est importé qu'au premier démarrage de Keycloak : après l'avoir modifié, recréer le conteneur
+(`docker compose -f deploy/docker-compose.yml up -d --force-recreate keycloak`).
 
 | Compte | Type | Rôles | Usage |
 |---|---|---|---|

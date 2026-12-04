@@ -8,10 +8,12 @@
 spring:
   security:
     oauth2:
-      # API : jetons JWT signés par le realm ostore.
+      # API : jetons JWT signés par le realm ostore, émis pour OStore. Sans contrôle d'audience, un jeton émis pour
+      # n'importe quel client du realm serait accepté, rôles de realm compris.
       resourceserver:
         jwt:
           issuer-uri: http://keycloak.localhost:8180/realms/ostore
+          audiences: ostore
       # Console : connexion par code d'autorisation (ADR-0008 §4).
       client:
         registration:

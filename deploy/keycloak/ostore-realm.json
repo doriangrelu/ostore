@@ -65,6 +65,25 @@
           }
         }
       ]
+    },
+    {
+      "name": "ostore-audience",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "ostore audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ostore",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "roles": {
@@ -105,7 +124,8 @@
       "defaultClientScopes": [
         "basic",
         "roles",
-        "profile"
+        "profile",
+        "ostore-audience"
       ],
       "optionalClientScopes": []
     },
@@ -121,7 +141,8 @@
       "protocol": "openid-connect",
       "defaultClientScopes": [
         "basic",
-        "roles"
+        "roles",
+        "ostore-audience"
       ],
       "optionalClientScopes": []
     },
@@ -137,7 +158,8 @@
       "protocol": "openid-connect",
       "defaultClientScopes": [
         "basic",
-        "roles"
+        "roles",
+        "ostore-audience"
       ],
       "optionalClientScopes": []
     }

@@ -12,6 +12,7 @@ points et tirets remplacés par des `_`). Les valeurs par défaut sont dans
 | `server.address` | toutes les interfaces (IPv4 et IPv6) si la sécurité est active, `127.0.0.1` sinon | Interface d'écoute (ADR-0008). L'image Docker la met à `0.0.0.0` |
 | `ostore.security.enabled` | `true` | Authentification de l'API par jeton OAuth2 ([ADR-0008](../adr/0008-api-authentication.md)). `false` : API ouverte, pour le développement seulement |
 | `ostore.security.token-type` | `jwt` | `jwt` (`spring.security.oauth2.resourceserver.jwt.issuer-uri`) ou `opaque` (`…opaquetoken.introspection-uri`, `client-id`, `client-secret`). Sécurité active sans ces réglages : démarrage refusé |
+| `spring.security.oauth2.resourceserver.jwt.audiences` | — | Audiences acceptées (JWT) : à renseigner dès que le fournisseur émet des jetons pour d'autres applications, sinon leurs jetons sont acceptés |
 | `ostore.security.authorities.claim` | `scope` | Claim des droits, chemin à points (ex. `realm_access.roles`) |
 | `ostore.security.authorities.read` / `write` / `admin` | `ostore.read` / `ostore.write` / `ostore.admin` | Valeurs du claim qui donnent chaque droit |
 | `server.port` | `8080` | Port HTTP |
