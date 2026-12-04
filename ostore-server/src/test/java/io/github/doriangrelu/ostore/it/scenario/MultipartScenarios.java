@@ -421,8 +421,8 @@ public interface MultipartScenarios extends IntegrationScenario {
         var bucket = newBucket();
         var transaction = transactions().open(Duration.ofMinutes(5));
 
-        // Given : un envoi dans une transaction annulée ensuite, un autre dans une transaction implicite d'une seconde
-        var expiring = uploads().start(bucket, null, "PT1S", NO_DETAILS);
+        // Given : un envoi dans une transaction annulée ensuite, un autre dans une transaction implicite de 3 s
+        var expiring = uploads().start(bucket, null, "PT3S", NO_DETAILS);
         uploads().putPart(expiring.uploadId(), 1, new byte[] {1});
         var expiringParts = storage().partBlobsOf(expiring.uploadId());
         var rolledBack = uploads().start(bucket, transaction.id(), null, NO_DETAILS);
