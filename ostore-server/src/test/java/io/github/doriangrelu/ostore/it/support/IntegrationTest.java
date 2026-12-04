@@ -19,11 +19,13 @@ import io.github.doriangrelu.ostore.application.port.in.ObjectUseCases;
 import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
+import io.github.doriangrelu.ostore.application.port.out.UploadRepository;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
 import io.github.doriangrelu.ostore.domain.model.vo.BucketName;
 import io.github.doriangrelu.ostore.it.client.OStoreRestClient;
 import io.github.doriangrelu.ostore.it.client.ObjectRestClient;
 import io.github.doriangrelu.ostore.it.client.TransactionRestClient;
+import io.github.doriangrelu.ostore.it.client.UploadRestClient;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,6 +67,9 @@ abstract class IntegrationTest implements IntegrationScenario {
     private StorageDrivers drivers;
 
     @Autowired
+    private UploadRepository uploadRepository;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     @Autowired
@@ -89,6 +94,11 @@ abstract class IntegrationTest implements IntegrationScenario {
     }
 
     @Override
+    public UploadRestClient uploads() {
+        return new UploadRestClient(baseUrl());
+    }
+
+    @Override
     public OStoreRestClient rest(String bearerToken) {
         return new OStoreRestClient(baseUrl(), bearerToken);
     }
@@ -105,7 +115,7 @@ abstract class IntegrationTest implements IntegrationScenario {
 
     @Override
     public StorageProbe storage() {
-        return new StorageProbe(objectRepository, drivers);
+        return new StorageProbe(objectRepository, uploadRepository, drivers);
     }
 
     @Override

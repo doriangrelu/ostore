@@ -15,6 +15,7 @@
  */
 package io.github.doriangrelu.ostore.application.service;
 
+import io.github.doriangrelu.ostore.application.io.LazySequence;
 import io.github.doriangrelu.ostore.application.io.MeteredInputStream;
 import io.github.doriangrelu.ostore.application.port.out.BlobPurgeQueue;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
@@ -23,17 +24,20 @@ import io.github.doriangrelu.ostore.domain.model.Bucket;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import io.github.doriangrelu.ostore.domain.model.vo.BlobLocation;
 import io.github.doriangrelu.ostore.domain.util.Identifiers;
+import io.github.doriangrelu.ostore.driver.spi.StorageDriver;
 import io.github.doriangrelu.ostore.driver.spi.exception.StorageException;
 import io.github.doriangrelu.ostore.driver.spi.model.BlobPath;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Écriture de blobs neufs, partagée par les objets et la migration des blobs (ADR-0019 §3).
+ * Écriture de blobs neufs, partagée par les objets, les envois en plusieurs parties et la migration des blobs
+ * (ADR-0019 §3).
  *
  * <p>Ordre des écritures (ADR-0006) : une intention de purge du blob neuf est enregistrée et validée, puis le
  * contenu est écrit, puis les métadonnées sont enregistrées dans une {@link UnitOfWork} qui annule l'intention. Si
@@ -116,6 +120,48 @@ final class BlobWriter {
                 throw mismatch;
             }
             return copy;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Assemble des blobs, dans l'ordre, en un blob neuf du bucket (ADR-0010). Le driver assemble lui-même s'il le sait
+     * et si toutes les parties sont sur lui : le contenu ne transite pas par le serveur. Sinon les parties sont relues
+     * en flux, l'une après l'autre, et écrites à la suite. Taille et ETag sont donnés par l'appelant, jamais recalculés
+     * sur le contenu assemblé.
+     */
+    StoredObject.Content compose(
+            Bucket bucket, List<BlobLocation> parts, long size, String etag, String contentType, Instant now) {
+        var location = newLocation(bucket, now);
+        purgeQueue.reserve(location);
+        var driver = drivers.driver(location.driverId());
+        var target = new BlobPath(location.path());
+        try {
+            boolean sameDriver = parts.stream().allMatch(part -> part.driverId().equals(location.driverId()));
+            var paths = parts.stream().map(part -> new BlobPath(part.path())).toList();
+            if (!sameDriver || !driver.compose(paths, target)) {
+                // Rien n'a été écrit par compose : la cible est écrite en flux, sous la même intention de purge.
+                writeChained(driver, target, parts, size);
+            }
+        } catch (RuntimeException e) {
+            purgeAfterFailure(location, e);
+            throw e;
+        }
+        return new StoredObject.Content(
+                location, size, etag, contentType, bucket.storage().revision());
+    }
+
+    /** Écrit les parties à la suite : chacune est ouverte quand la précédente est lue, et fermée après. */
+    private void writeChained(StorageDriver driver, BlobPath target, List<BlobLocation> parts, long size) {
+        var streams = parts.stream()
+                .map(part -> drivers.driver(part.driverId()).read(new BlobPath(part.path()), Optional.empty()))
+                .iterator();
+        // MeteredInputStream ne ferme pas son flux : la séquence est fermée ici, avec la partie en cours de lecture.
+        try (var chained = LazySequence.of(streams)) {
+            var metered = new MeteredInputStream(chained);
+            driver.write(target, metered, size);
+            metered.requireExactly(size);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

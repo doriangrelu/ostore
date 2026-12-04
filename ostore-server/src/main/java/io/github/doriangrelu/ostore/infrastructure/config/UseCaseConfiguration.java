@@ -20,6 +20,7 @@ import io.github.doriangrelu.ostore.application.port.in.BucketUseCases;
 import io.github.doriangrelu.ostore.application.port.in.DriverUseCases;
 import io.github.doriangrelu.ostore.application.port.in.ObjectUseCases;
 import io.github.doriangrelu.ostore.application.port.in.TransactionUseCases;
+import io.github.doriangrelu.ostore.application.port.in.UploadUseCases;
 import io.github.doriangrelu.ostore.application.port.out.BlobMigrations;
 import io.github.doriangrelu.ostore.application.port.out.BlobPurgeQueue;
 import io.github.doriangrelu.ostore.application.port.out.BucketRepository;
@@ -28,13 +29,16 @@ import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
 import io.github.doriangrelu.ostore.application.port.out.TransactionRepository;
 import io.github.doriangrelu.ostore.application.port.out.UnitOfWork;
+import io.github.doriangrelu.ostore.application.port.out.UploadRepository;
 import io.github.doriangrelu.ostore.application.service.BlobMigrationService;
 import io.github.doriangrelu.ostore.application.service.BucketService;
 import io.github.doriangrelu.ostore.application.service.DriverService;
 import io.github.doriangrelu.ostore.application.service.ObjectService;
 import io.github.doriangrelu.ostore.application.service.TransactionService;
+import io.github.doriangrelu.ostore.application.service.UploadService;
 import io.github.doriangrelu.ostore.domain.model.vo.ObjectSizeLimit;
 import io.github.doriangrelu.ostore.domain.model.vo.TransactionPolicy;
+import io.github.doriangrelu.ostore.domain.model.vo.UploadPolicy;
 import io.github.doriangrelu.ostore.infrastructure.properties.LimitProperties;
 import io.github.doriangrelu.ostore.infrastructure.properties.StorageProperties;
 import io.github.doriangrelu.ostore.infrastructure.properties.TransactionProperties;
@@ -131,5 +135,34 @@ class UseCaseConfiguration {
             Clock clock,
             CurrentActor actor) {
         return new TransactionService(transactions, objects, unitOfWork, policy, clock, actor);
+    }
+
+    @Bean
+    UploadUseCases uploadUseCases(
+            UploadRepository uploads,
+            ObjectUseCases objects,
+            TransactionUseCases transactions,
+            BucketRepository buckets,
+            ObjectRepository objectRepository,
+            TransactionRepository transactionRepository,
+            BlobPurgeQueue purgeQueue,
+            StorageDrivers drivers,
+            UnitOfWork unitOfWork,
+            UploadPolicy policy,
+            ObjectSizeLimit sizeLimit,
+            Clock clock) {
+        return new UploadService(
+                uploads,
+                objects,
+                transactions,
+                buckets,
+                objectRepository,
+                transactionRepository,
+                purgeQueue,
+                drivers,
+                unitOfWork,
+                policy,
+                sizeLimit,
+                clock);
     }
 }

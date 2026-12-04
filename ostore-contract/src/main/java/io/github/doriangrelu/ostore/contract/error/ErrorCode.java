@@ -39,6 +39,12 @@ public enum ErrorCode {
     UNKNOWN_STORAGE_DRIVER(400),
     /** Stratégie de chemins inconnue ou emplacement hors des règles (relatif, sans {@code ..}). */
     INVALID_STORAGE_SETTINGS(400),
+    /** Numéro de partie hors de 1 à 10 000 ; refusé avant de recevoir le contenu. */
+    INVALID_PART_NUMBER(400),
+    /** Liste finale des parties vide, non croissante, ou citant une partie non reçue ou un autre ETag. */
+    INVALID_PART_LIST(400),
+    /** Une partie autre que la dernière de la liste finale est plus petite que la taille minimale. */
+    PART_TOO_SMALL(400),
     /** Jeton absent, invalide, expiré ou d'un émetteur inconnu (sécurité active, ADR-0008). */
     UNAUTHENTICATED(401),
     /** Le jeton est valide mais ne porte pas le droit requis par l'opération (ADR-0008 §3). */
@@ -46,6 +52,8 @@ public enum ErrorCode {
     BUCKET_NOT_FOUND(404),
     OBJECT_NOT_FOUND(404),
     TRANSACTION_NOT_FOUND(404),
+    /** Aucun envoi en plusieurs parties ne porte cet identifiant. */
+    UPLOAD_NOT_FOUND(404),
     /** Aucune instance de driver configurée ne porte cet identifiant. */
     STORAGE_DRIVER_NOT_FOUND(404),
     BUCKET_ALREADY_EXISTS(409),
@@ -56,12 +64,16 @@ public enum ErrorCode {
     TRANSACTION_CLOSED(409),
     /** L'objet est engagé dans une autre transaction (écriture ou remplacement en attente). */
     OBJECT_LOCKED(409),
+    /** L'envoi est finalisé ou abandonné, ou sa transaction n'est plus ouverte : il n'accepte plus rien. */
+    UPLOAD_CLOSED(409),
     /** Le contenu dépasse la taille maximale d'un objet ; refusé avant d'être reçu. */
     OBJECT_TOO_LARGE(413),
     RANGE_NOT_SATISFIABLE(416),
     /** Le support de stockage (disque, backend S3…) a échoué. */
     STORAGE_ERROR(500),
-    INTERNAL_ERROR(500);
+    INTERNAL_ERROR(500),
+    /** Les envois en plusieurs parties sont désactivés sur ce serveur ({@code ostore.multipart.enabled}). */
+    MULTIPART_DISABLED(501);
 
     /** Nom de la propriété du {@code ProblemDetail} qui porte le code. */
     public static final String PROPERTY = "code";

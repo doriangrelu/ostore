@@ -54,6 +54,18 @@ public final class ApiPaths {
     /** Copie d'un objet. */
     public static final String OBJECT_COPY = OBJECT + "/copy";
 
+    /** Envois en plusieurs parties d'un nouvel objet du bucket ({@code {bucket}} = nom du bucket). */
+    public static final String BUCKET_UPLOADS = BUCKETS + "/{bucket}/uploads";
+
+    /** Un envoi en plusieurs parties, désigné par son identifiant ({@code {uploadId}}). */
+    public static final String UPLOAD = API_V1 + "/uploads/{uploadId}";
+
+    /** Une partie d'un envoi ({@code {partNumber}} = numéro, de 1 à 10 000). */
+    public static final String UPLOAD_PART = UPLOAD + "/parts/{partNumber}";
+
+    /** Finalisation d'un envoi. */
+    public static final String UPLOAD_COMPLETE = UPLOAD + "/complete";
+
     /** Collection des transactions. */
     public static final String TRANSACTIONS = API_V1 + "/transactions";
 

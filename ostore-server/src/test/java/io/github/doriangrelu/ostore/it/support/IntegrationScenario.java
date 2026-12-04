@@ -22,6 +22,7 @@ import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
 import io.github.doriangrelu.ostore.it.client.OStoreRestClient;
 import io.github.doriangrelu.ostore.it.client.ObjectRestClient;
 import io.github.doriangrelu.ostore.it.client.TransactionRestClient;
+import io.github.doriangrelu.ostore.it.client.UploadRestClient;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jspecify.annotations.Nullable;
@@ -44,6 +45,9 @@ public interface IntegrationScenario {
 
     /** Client REST des transactions, construit sur l'interface {@code TransactionApi} du contrat. */
     TransactionRestClient transactions();
+
+    /** Client REST des envois en plusieurs parties, construit sur l'interface {@code UploadApi} du contrat. */
+    UploadRestClient uploads();
 
     /** Client REST des buckets qui présente ce jeton d'accès (sécurité active, ADR-0008). */
     OStoreRestClient rest(String bearerToken);

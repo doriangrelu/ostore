@@ -17,9 +17,12 @@ package io.github.doriangrelu.ostore.it.support;
 
 import io.github.doriangrelu.ostore.application.port.out.ObjectRepository;
 import io.github.doriangrelu.ostore.application.port.out.StorageDrivers;
+import io.github.doriangrelu.ostore.application.port.out.UploadRepository;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
+import io.github.doriangrelu.ostore.domain.model.UploadPart;
 import io.github.doriangrelu.ostore.domain.model.vo.BlobLocation;
 import io.github.doriangrelu.ostore.driver.spi.model.BlobPath;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -29,16 +32,23 @@ import java.util.UUID;
 public final class StorageProbe {
 
     private final ObjectRepository objects;
+    private final UploadRepository uploads;
     private final StorageDrivers drivers;
 
-    StorageProbe(ObjectRepository objects, StorageDrivers drivers) {
+    StorageProbe(ObjectRepository objects, UploadRepository uploads, StorageDrivers drivers) {
         this.objects = objects;
+        this.uploads = uploads;
         this.drivers = drivers;
     }
 
     /** Emplacement enregistré en base pour le contenu courant de l'objet. */
     public BlobLocation blobOf(UUID objectId) {
         return objects.find(objectId).map(StoredObject::blob).orElseThrow();
+    }
+
+    /** Emplacements enregistrés des parties reçues d'un envoi ouvert, par numéro croissant. */
+    public List<BlobLocation> partBlobsOf(UUID uploadId) {
+        return uploads.parts(uploadId).stream().map(UploadPart::blob).toList();
     }
 
     /** Indique si le blob existe encore sur son driver. */

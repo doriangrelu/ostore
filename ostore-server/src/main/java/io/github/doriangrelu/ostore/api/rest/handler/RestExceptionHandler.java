@@ -31,16 +31,22 @@ import io.github.doriangrelu.ostore.domain.exception.InvalidContentTypeException
 import io.github.doriangrelu.ostore.domain.exception.InvalidContinuationTokenException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidMetadataException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidObjectNameException;
+import io.github.doriangrelu.ostore.domain.exception.InvalidPartListException;
+import io.github.doriangrelu.ostore.domain.exception.InvalidPartNumberException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidStorageSettingsException;
 import io.github.doriangrelu.ostore.domain.exception.InvalidTtlException;
+import io.github.doriangrelu.ostore.domain.exception.MultipartDisabledException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectLockedException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.ObjectTooLargeException;
+import io.github.doriangrelu.ostore.domain.exception.PartTooSmallException;
 import io.github.doriangrelu.ostore.domain.exception.RangeNotSatisfiableException;
 import io.github.doriangrelu.ostore.domain.exception.StorageDriverNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionClosedException;
 import io.github.doriangrelu.ostore.domain.exception.TransactionNotFoundException;
 import io.github.doriangrelu.ostore.domain.exception.UnknownStorageDriverException;
+import io.github.doriangrelu.ostore.domain.exception.UploadClosedException;
+import io.github.doriangrelu.ostore.domain.exception.UploadNotFoundException;
 import io.github.doriangrelu.ostore.driver.spi.exception.StorageException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -126,6 +132,12 @@ public class RestExceptionHandler {
             case UnknownStorageDriverException _ -> ErrorCode.UNKNOWN_STORAGE_DRIVER;
             case DriverNotFoundException _ -> ErrorCode.STORAGE_DRIVER_NOT_FOUND;
             case StorageDriverNotFoundException _ -> ErrorCode.INTERNAL_ERROR;
+            case MultipartDisabledException _ -> ErrorCode.MULTIPART_DISABLED;
+            case UploadNotFoundException _ -> ErrorCode.UPLOAD_NOT_FOUND;
+            case UploadClosedException _ -> ErrorCode.UPLOAD_CLOSED;
+            case InvalidPartNumberException _ -> ErrorCode.INVALID_PART_NUMBER;
+            case InvalidPartListException _ -> ErrorCode.INVALID_PART_LIST;
+            case PartTooSmallException _ -> ErrorCode.PART_TOO_SMALL;
         };
     }
 }

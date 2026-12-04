@@ -8,6 +8,9 @@
     "bearer" : [ ]
   } ],
   "tags" : [ {
+    "name" : "Uploads",
+    "description" : "Objects uploaded in parts, assembled on completion"
+  }, {
     "name" : "Objects",
     "description" : "Binary objects, addressed by their identifier"
   }, {
@@ -27,6 +30,142 @@
     "description" : "Blob path layouts"
   } ],
   "paths" : {
+    "/api/v1/uploads/{uploadId}/parts/{partNumber}" : {
+      "put" : {
+        "tags" : [ "Uploads" ],
+        "summary" : "Send a part (a number already received is replaced)",
+        "description" : "The body is streamed. Content-Length is required and checked.",
+        "operationId" : "putPart",
+        "parameters" : [ {
+          "name" : "uploadId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "partNumber",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "Content-Length",
+          "in" : "header",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/octet-stream" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "binary"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Part received, ETag returned",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_PART_NUMBER, CONTENT_LENGTH_MISMATCH",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "UPLOAD_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "UPLOAD_CLOSED",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "OBJECT_TOO_LARGE (the part, or the parts received with it, over the maximum size). Refused before reading the body",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "501" : {
+            "description" : "MULTIPART_DISABLED",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/objects/{id}/content" : {
       "get" : {
         "tags" : [ "Objects" ],
@@ -416,6 +555,125 @@
           },
           "409" : {
             "description" : "CONCURRENT_UPDATE (settings changed meanwhile, retry)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uploads/{uploadId}/complete" : {
+      "post" : {
+        "tags" : [ "Uploads" ],
+        "summary" : "Complete an upload: assemble the listed parts into the object content",
+        "description" : "Synchronous. The ETag of the object is the MD5 of the concatenated binary MD5 of the parts, followed by -N. Without transaction header at start, the object is ACTIVE.",
+        "operationId" : "complete",
+        "parameters" : [ {
+          "name" : "uploadId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CompleteUploadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Object assembled",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_PART_LIST, PART_TOO_SMALL",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "UPLOAD_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "UPLOAD_CLOSED",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "OBJECT_TOO_LARGE (sum of the parts over the maximum size)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "501" : {
+            "description" : "MULTIPART_DISABLED",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -1125,6 +1383,131 @@
         }
       }
     },
+    "/api/v1/buckets/{bucket}/uploads" : {
+      "post" : {
+        "tags" : [ "Uploads" ],
+        "summary" : "Start an upload in parts of a new object",
+        "description" : "The object is recorded as PENDING at once. Without transaction header, the upload has its own transaction, committed on completion.",
+        "operationId" : "start",
+        "parameters" : [ {
+          "name" : "bucket",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-OStore-Transaction-Id",
+          "in" : "header",
+          "description" : "Join this open transaction (object stays PENDING until commit)",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "X-OStore-Pending-Ttl",
+          "in" : "header",
+          "description" : "Create a transaction for this upload only, with this ISO-8601 lifetime",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StartUploadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Upload started",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_OBJECT_NAME, INVALID_METADATA, INVALID_CONTENT_TYPE, INVALID_TTL, CONFLICTING_TRANSACTION_HEADERS",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "BUCKET_NOT_FOUND, TRANSACTION_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "TRANSACTION_CLOSED",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "501" : {
+            "description" : "MULTIPART_DISABLED",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/buckets/{bucket}/objects" : {
       "get" : {
         "tags" : [ "Objects" ],
@@ -1388,11 +1771,169 @@
         }
       }
     },
+    "/api/v1/uploads/{uploadId}" : {
+      "get" : {
+        "tags" : [ "Uploads" ],
+        "summary" : "Get an upload and its received parts",
+        "operationId" : "get",
+        "parameters" : [ {
+          "name" : "uploadId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Upload",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "UPLOAD_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "501" : {
+            "description" : "MULTIPART_DISABLED",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Uploads" ],
+        "summary" : "Abort an upload (idempotent)",
+        "description" : "Parts are discarded and the pending object removed. Without transaction header at start, the internal transaction is rolled back; otherwise the client's transaction stays open.",
+        "operationId" : "abort",
+        "parameters" : [ {
+          "name" : "uploadId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Upload aborted"
+          },
+          "404" : {
+            "description" : "UPLOAD_NOT_FOUND",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "UPLOAD_CLOSED (completed)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "501" : {
+            "description" : "MULTIPART_DISABLED",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHENTICATED (missing or invalid token)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACCESS_DENIED (right missing)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "STORAGE_ERROR, INTERNAL_ERROR (retry later)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/transactions/{id}" : {
       "get" : {
         "tags" : [ "Transactions" ],
         "summary" : "Get a transaction",
-        "operationId" : "get",
+        "operationId" : "get_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1937,7 +2478,7 @@
       "get" : {
         "tags" : [ "Drivers" ],
         "summary" : "Get a storage driver instance, with the number of buckets it stores",
-        "operationId" : "get_1",
+        "operationId" : "get_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2005,7 +2546,7 @@
       "get" : {
         "tags" : [ "Buckets" ],
         "summary" : "Get a bucket, with the count and total size of its committed objects",
-        "operationId" : "get_2",
+        "operationId" : "get_3",
         "parameters" : [ {
           "name" : "name",
           "in" : "path",
@@ -2131,6 +2672,26 @@
   },
   "components" : {
     "schemas" : {
+      "PartResponse" : {
+        "type" : "object",
+        "description" : "Part received by an upload",
+        "properties" : {
+          "partNumber" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Part number (1-10000)"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Size in bytes"
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "Hexadecimal MD5 of the part, to send back on completion"
+          }
+        }
+      },
       "ObjectResponse" : {
         "type" : "object",
         "description" : "Object (without its content)",
@@ -2278,6 +2839,37 @@
           }
         }
       },
+      "CompleteUploadRequest" : {
+        "type" : "object",
+        "description" : "Completion of an upload: parts to assemble, by strictly increasing number",
+        "properties" : {
+          "parts" : {
+            "type" : "array",
+            "description" : "Parts to assemble, in order; received parts not listed are discarded",
+            "items" : {
+              "$ref" : "#/components/schemas/CompletedPart"
+            }
+          }
+        },
+        "required" : [ "parts" ]
+      },
+      "CompletedPart" : {
+        "type" : "object",
+        "description" : "Part of the final list of an upload",
+        "properties" : {
+          "partNumber" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Part number"
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "ETag returned when the part was sent",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "etag" ]
+      },
       "OpenTransactionRequest" : {
         "type" : "object",
         "description" : "Transaction opening request",
@@ -2416,6 +3008,72 @@
           }
         },
         "required" : [ "name" ]
+      },
+      "StartUploadRequest" : {
+        "type" : "object",
+        "description" : "Start of an upload in parts of a new object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "Free, optional name (e.g. file name)",
+            "example" : "video.mp4"
+          },
+          "contentType" : {
+            "type" : "string",
+            "description" : "MIME type, application/octet-stream when absent",
+            "example" : "video/mp4"
+          },
+          "metadata" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "User metadata"
+          }
+        }
+      },
+      "UploadResponse" : {
+        "type" : "object",
+        "description" : "Upload in parts",
+        "properties" : {
+          "uploadId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Upload identifier, used by the following calls"
+          },
+          "objectId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Identifier of the object, recorded as PENDING from the start"
+          },
+          "transactionId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Transaction of the upload: internal without transaction header, or the client's one"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Deadline of the transaction: complete the upload before it"
+          },
+          "minPartSize" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Minimum size in bytes of every part but the last"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Upload status",
+            "enum" : [ "OPEN", "COMPLETED", "ABORTED" ]
+          },
+          "parts" : {
+            "type" : "array",
+            "description" : "Received parts, by increasing number",
+            "items" : {
+              "$ref" : "#/components/schemas/PartResponse"
+            }
+          }
+        }
       },
       "TransactionListResponse" : {
         "type" : "object",
@@ -2763,7 +3421,7 @@
           "code" : {
             "type" : "string",
             "description" : "OStore error code, absent on a request rejected by the framework",
-            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "UNKNOWN_STORAGE_DRIVER", "INVALID_STORAGE_SETTINGS", "UNAUTHENTICATED", "ACCESS_DENIED", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "STORAGE_DRIVER_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR" ]
+            "enum" : [ "INVALID_BUCKET_NAME", "INVALID_OBJECT_NAME", "INVALID_METADATA", "INVALID_CONTENT_TYPE", "INVALID_TTL", "CONFLICTING_TRANSACTION_HEADERS", "INVALID_CONTINUATION_TOKEN", "CONTENT_LENGTH_MISMATCH", "UNKNOWN_STORAGE_DRIVER", "INVALID_STORAGE_SETTINGS", "INVALID_PART_NUMBER", "INVALID_PART_LIST", "PART_TOO_SMALL", "UNAUTHENTICATED", "ACCESS_DENIED", "BUCKET_NOT_FOUND", "OBJECT_NOT_FOUND", "TRANSACTION_NOT_FOUND", "UPLOAD_NOT_FOUND", "STORAGE_DRIVER_NOT_FOUND", "BUCKET_ALREADY_EXISTS", "BUCKET_NOT_EMPTY", "CONCURRENT_UPDATE", "TRANSACTION_CLOSED", "OBJECT_LOCKED", "UPLOAD_CLOSED", "OBJECT_TOO_LARGE", "RANGE_NOT_SATISFIABLE", "STORAGE_ERROR", "INTERNAL_ERROR", "MULTIPART_DISABLED" ]
           },
           "transactionStatus" : {
             "type" : "string",

@@ -1,0 +1,306 @@
+/*
+ * Copyright 2026 the OStore contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.doriangrelu.ostore.it.scenario;
+
+import static io.github.doriangrelu.ostore.it.support.IntegrationScenario.problemOf;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
+import static org.awaitility.Awaitility.await;
+
+import io.github.doriangrelu.ostore.contract.dto.CompleteUploadRequest;
+import io.github.doriangrelu.ostore.contract.dto.CompletedPart;
+import io.github.doriangrelu.ostore.contract.dto.ObjectStatus;
+import io.github.doriangrelu.ostore.contract.dto.ObjectSummaryResponse;
+import io.github.doriangrelu.ostore.contract.dto.PartResponse;
+import io.github.doriangrelu.ostore.contract.dto.StartUploadRequest;
+import io.github.doriangrelu.ostore.contract.dto.TransactionStatus;
+import io.github.doriangrelu.ostore.contract.dto.UploadStatus;
+import io.github.doriangrelu.ostore.domain.model.vo.BlobLocation;
+import io.github.doriangrelu.ostore.driver.spi.testing.SyntheticContent;
+import io.github.doriangrelu.ostore.it.support.IntegrationScenario;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Scénarios « envoi en plusieurs parties » de bout en bout (ADR-0010) : parties en désordre, en parallèle, renvoyées,
+ * assemblées en un seul contenu lu comme celui d'un dépôt simple ; modes transactionnels (ADR-0016) ; abandon ;
+ * listes et parties invalides.
+ */
+public interface MultipartScenarios extends IntegrationScenario {
+
+    int MIB = 1024 * 1024;
+    long SEED = 61;
+    Duration TIMEOUT = Duration.ofSeconds(30);
+    StartUploadRequest NO_DETAILS = new StartUploadRequest(null, null, null);
+
+    @Test
+    default void should_upload_parts_out_of_order_and_read_the_assembled_object() throws IOException {
+        var bucket = newBucket();
+        var whole = SyntheticContent.slice(SEED, 0, 12L * MIB + 100 * 1024 - 1);
+
+        // Given : un envoi démarré sans en-tête, avec nom, type et métadonnées
+        var upload =
+                uploads().start(bucket, new StartUploadRequest("movie.mp4", "video/mp4", Map.of("origin", "camera")));
+        assertThat(upload.status()).isEqualTo(UploadStatus.OPEN);
+        assertThat(upload.minPartSize()).isEqualTo(5L * MIB);
+        assertThat(upload.parts()).isEmpty();
+        assertThat(objects().metadata(upload.objectId()).status()).isEqualTo(ObjectStatus.PENDING);
+
+        // When : les parties arrivent dans le désordre (6 Mio, 6 Mio, 100 Kio)
+        var part3 = uploads().putPart(upload.uploadId(), 3, slice(whole, 12 * MIB, whole.length));
+        var part1 = uploads().putPart(upload.uploadId(), 1, slice(whole, 0, 6 * MIB));
+        var part2 = uploads().putPart(upload.uploadId(), 2, slice(whole, 6 * MIB, 12 * MIB));
+
+        // Then : l'envoi les liste par numéro
+        assertThat(uploads().get(upload.uploadId()).parts())
+                .extracting(PartResponse::partNumber, PartResponse::size)
+                .containsExactly(tuple(1, 6L * MIB), tuple(2, 6L * MIB), tuple(3, 100L * 1024));
+
+        // When : il est finalisé
+        var object = uploads().complete(upload.uploadId(), part1, part2, part3);
+
+        // Then : un objet actif, de la taille des parties, ETag multipart, lu comme un dépôt simple
+        assertThat(object.id()).isEqualTo(upload.objectId());
+        assertThat(object.status()).isEqualTo(ObjectStatus.ACTIVE);
+        assertThat(object.size()).isEqualTo(whole.length);
+        assertThat(object.etag()).endsWith("-3");
+        assertThat(object.name()).isEqualTo("movie.mp4");
+        assertThat(object.contentType()).isEqualTo("video/mp4");
+        assertThat(object.metadata()).containsEntry("origin", "camera");
+        assertThat(objects().read(object.id())).isEqualTo(whole);
+        var start = 6 * MIB - 10;
+        var end = 6 * MIB + 9;
+        try (var range = objects()
+                .content(object.id(), "bytes=%d-%d".formatted(start, end))
+                .getBody()
+                .getInputStream()) {
+            assertThat(range.readAllBytes()).isEqualTo(slice(whole, start, end + 1));
+        }
+        assertThat(objects().list(bucket, null, 1000, null).objects())
+                .extracting(ObjectSummaryResponse::id)
+                .containsExactly(object.id());
+        assertThat(transactions().get(upload.transactionId()).status()).isEqualTo(TransactionStatus.COMMITTED);
+        assertThat(uploads().get(upload.uploadId()).status()).isEqualTo(UploadStatus.COMPLETED);
+    }
+
+    @Test
+    default void should_accept_parts_in_parallel_and_keep_the_last_resent_part() throws Exception {
+        var bucket = newBucket();
+        var upload = uploads().start(bucket, NO_DETAILS);
+        var id = upload.uploadId();
+        // Sept parties de 5 Mio et une dernière de 1 Kio ; la partie 2 a une autre version, envoyée en même temps.
+        var parts = new ArrayList<byte[]>();
+        for (int number = 1; number <= 8; number++) {
+            long size = number < 8 ? 5L * MIB : 1024;
+            parts.add(SyntheticContent.slice(SEED + number, 0, size - 1));
+        }
+        var otherPart2 = SyntheticContent.slice(SEED + 100, 0, 5L * MIB - 1);
+
+        // When : les parties et les deux versions de la partie 2 sont envoyées par 4 fils en parallèle
+        var sends = new ArrayList<Callable<PartResponse>>();
+        for (int number = 1; number <= 8; number++) {
+            var partNumber = number;
+            sends.add(() -> uploads().putPart(id, partNumber, parts.get(partNumber - 1)));
+        }
+        sends.add(() -> uploads().putPart(id, 2, otherPart2));
+        List<PartResponse> sent;
+        try (var executor = Executors.newFixedThreadPool(4)) {
+            sent = executor.invokeAll(sends).stream()
+                    .map(MultipartScenarios::result)
+                    .toList();
+        }
+
+        // Then : chaque numéro est enregistré une fois ; la partie 2 retenue est l'une des deux versions
+        var received = uploads().get(id).parts();
+        assertThat(received).extracting(PartResponse::partNumber).containsExactly(1, 2, 3, 4, 5, 6, 7, 8);
+        var kept = received.get(1);
+        var lost = sent.get(1).etag().equals(kept.etag()) ? sent.get(8) : sent.get(1);
+        assertThat(List.of(sent.get(1).etag(), sent.get(8).etag())).contains(kept.etag());
+        var keptContent = kept.etag().equals(sent.get(1).etag()) ? parts.get(1) : otherPart2;
+
+        // And : la version perdue n'est plus finalisable
+        var withLost = new ArrayList<>(received);
+        withLost.set(1, lost);
+        assertThat(problemOf(() -> uploads().complete(id, withLost.toArray(PartResponse[]::new))))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(400, "INVALID_PART_LIST");
+
+        // When : la partie 5 est renvoyée, et une partie 9 reçue mais laissée hors de la liste finale
+        var replacedBlob = storage().partBlobsOf(id).get(4);
+        var part5 = uploads().putPart(id, 5, parts.get(4));
+        uploads().putPart(id, 9, SyntheticContent.slice(SEED + 9, 0, 99));
+
+        // Then : le blob de la partie remplacée est purgé
+        await().atMost(TIMEOUT).until(() -> !storage().exists(replacedBlob));
+
+        // When : l'envoi est finalisé avec les parties 1 à 8
+        var partBlobs = storage().partBlobsOf(id);
+        var finalList = new ArrayList<>(received);
+        finalList.set(4, part5);
+        var object = uploads().complete(id, finalList.toArray(PartResponse[]::new));
+
+        // Then : la partie 2 lue est celle retenue, et toutes les parties, listées ou non, sont purgées
+        assertThat(object.size()).isEqualTo(7L * 5 * MIB + 1024);
+        assertThat(object.etag()).endsWith("-8");
+        try (var range = objects()
+                .content(object.id(), "bytes=%d-%d".formatted(5 * MIB, 10 * MIB - 1))
+                .getBody()
+                .getInputStream()) {
+            assertThat(range.readAllBytes()).isEqualTo(keptContent);
+        }
+        assertThat(partBlobs).hasSize(9);
+        await().atMost(TIMEOUT)
+                .until(() -> partBlobs.stream().noneMatch(blob -> storage().exists(blob)));
+    }
+
+    @Test
+    default void should_leave_the_object_pending_with_a_pending_ttl() {
+        var bucket = newBucket();
+        var content = SyntheticContent.slice(SEED, 0, 1023);
+
+        // Given : un envoi dans une transaction implicite de 10 minutes
+        var upload = uploads().start(bucket, null, "PT10M", new StartUploadRequest("report.pdf", null, null));
+        var part = uploads().putPart(upload.uploadId(), 1, content);
+
+        // When : il est finalisé
+        var object = uploads().complete(upload.uploadId(), part);
+
+        // Then : l'objet attend la validation, absent de la liste du bucket
+        assertThat(object.status()).isEqualTo(ObjectStatus.PENDING);
+        assertThat(object.transactionId()).isEqualTo(upload.transactionId());
+        assertThat(objects().list(bucket, null, 1000, null).objects()).isEmpty();
+
+        // When : la transaction est validée
+        transactions().commit(upload.transactionId());
+
+        // Then : il est actif et lisible
+        assertThat(objects().metadata(object.id()).status()).isEqualTo(ObjectStatus.ACTIVE);
+        assertThat(objects().read(object.id())).isEqualTo(content);
+    }
+
+    @Test
+    default void should_join_an_open_transaction() {
+        var bucket = newBucket();
+        var transaction = transactions().open(Duration.ofMinutes(5));
+
+        // Given : un envoi qui rejoint la transaction, finalisé
+        var upload = uploads().start(bucket, transaction.id(), null, NO_DETAILS);
+        assertThat(upload.transactionId()).isEqualTo(transaction.id());
+        var part = uploads().putPart(upload.uploadId(), 1, SyntheticContent.slice(SEED, 0, 2047));
+        var partBlobs = storage().partBlobsOf(upload.uploadId());
+        var object = uploads().complete(upload.uploadId(), part);
+        assertThat(object.status()).isEqualTo(ObjectStatus.PENDING);
+        assertThat(object.transactionId()).isEqualTo(transaction.id());
+        var assembled = storage().blobOf(object.id());
+
+        // When : la transaction est annulée
+        transactions().rollback(transaction.id());
+
+        // Then : l'objet a disparu, blobs des parties et blob assemblé purgés
+        assertThat(problemOf(() -> objects().metadata(object.id())).code()).isEqualTo("OBJECT_NOT_FOUND");
+        var blobs = new ArrayList<BlobLocation>(partBlobs);
+        blobs.add(assembled);
+        await().atMost(TIMEOUT)
+                .until(() -> blobs.stream().noneMatch(blob -> storage().exists(blob)));
+    }
+
+    @Test
+    default void should_discard_an_aborted_upload() {
+        var bucket = newBucket();
+        var upload = uploads().start(bucket, NO_DETAILS);
+        uploads().putPart(upload.uploadId(), 1, SyntheticContent.slice(SEED, 0, 5L * MIB - 1));
+        uploads().putPart(upload.uploadId(), 2, SyntheticContent.slice(SEED, 0, 99));
+        var partBlobs = storage().partBlobsOf(upload.uploadId());
+
+        // When : l'envoi est abandonné (deux fois : sans effet la seconde)
+        uploads().abort(upload.uploadId());
+        uploads().abort(upload.uploadId());
+
+        // Then : l'objet a disparu, les parties sont purgées, la transaction interne est annulée
+        assertThat(problemOf(() -> objects().metadata(upload.objectId())).code())
+                .isEqualTo("OBJECT_NOT_FOUND");
+        await().atMost(TIMEOUT)
+                .until(() -> partBlobs.stream().noneMatch(blob -> storage().exists(blob)));
+        var aborted = uploads().get(upload.uploadId());
+        assertThat(aborted.status()).isEqualTo(UploadStatus.ABORTED);
+        assertThat(aborted.parts()).isEmpty();
+        assertThat(transactions().get(upload.transactionId()).status()).isEqualTo(TransactionStatus.ROLLED_BACK);
+
+        // And : il n'accepte plus de partie ; un envoi inconnu est introuvable
+        assertThat(problemOf(() -> uploads().putPart(upload.uploadId(), 3, new byte[] {1})))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(409, "UPLOAD_CLOSED");
+        assertThat(problemOf(() -> uploads().get(UUID.randomUUID())))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(404, "UPLOAD_NOT_FOUND");
+    }
+
+    @Test
+    default void should_refuse_invalid_parts_and_lists() {
+        var upload = uploads().start(newBucket(), NO_DETAILS);
+        var id = upload.uploadId();
+
+        // Then : un numéro hors de 1 à 10 000 est refusé
+        assertThat(problemOf(() -> uploads().putPart(id, 0, new byte[] {1})))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(400, "INVALID_PART_NUMBER");
+        assertThat(problemOf(() -> uploads().putPart(id, 10_001, new byte[] {1}))
+                        .code())
+                .isEqualTo("INVALID_PART_NUMBER");
+
+        // And : une partie autre que la dernière sous la taille minimale est refusée à la finalisation
+        var small = uploads().putPart(id, 1, SyntheticContent.slice(SEED, 0, 5L * MIB - 2));
+        var last = uploads().putPart(id, 2, new byte[] {1, 2, 3});
+        assertThat(problemOf(() -> uploads().complete(id, small, last)))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(400, "PART_TOO_SMALL");
+
+        // And : un ETag différent de celui reçu, ou une liste non croissante, est refusé
+        var wrongEtag = new CompleteUploadRequest(List.of(new CompletedPart(2, small.etag())));
+        assertThat(problemOf(() -> uploads().complete(id, wrongEtag)))
+                .extracting(Problem::status, Problem::code)
+                .containsExactly(400, "INVALID_PART_LIST");
+        assertThat(problemOf(() -> uploads().complete(id, last, small)).code()).isEqualTo("INVALID_PART_LIST");
+
+        // And : l'envoi reste ouvert, la partie 2 seule est finalisable
+        assertThat(uploads().complete(id, last).size()).isEqualTo(3);
+    }
+
+    private static byte[] slice(byte[] content, int from, int to) {
+        return Arrays.copyOfRange(content, from, to);
+    }
+
+    private static PartResponse result(Future<PartResponse> sent) {
+        try {
+            return sent.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException(e.getCause());
+        }
+    }
+}

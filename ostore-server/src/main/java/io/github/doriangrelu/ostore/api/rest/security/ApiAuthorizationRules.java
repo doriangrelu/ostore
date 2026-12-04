@@ -18,6 +18,7 @@ package io.github.doriangrelu.ostore.api.rest.security;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.BUCKETS;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.BUCKET_OBJECTS;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.BUCKET_STORAGE;
+import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.BUCKET_UPLOADS;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.DRIVER;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.DRIVERS;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.LAYOUTS;
@@ -32,6 +33,9 @@ import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.TRANSACTIO
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.TRANSACTION_EXTEND;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.TRANSACTION_OBJECTS;
 import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.TRANSACTION_ROLLBACK;
+import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.UPLOAD;
+import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.UPLOAD_COMPLETE;
+import static io.github.doriangrelu.ostore.contract.constant.ApiPaths.UPLOAD_PART;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.HEAD;
@@ -70,6 +74,11 @@ final class ApiAuthorizationRules
         require(routes, AccessRight.WRITE, POST, BUCKET_OBJECTS, OBJECT_COPY);
         require(routes, AccessRight.WRITE, PUT, OBJECT_CONTENT);
         require(routes, AccessRight.WRITE, DELETE, OBJECT);
+        // Envois en plusieurs parties : tout est écriture, lecture de l'état comprise (ADR-0010).
+        reads(routes, AccessRight.WRITE, UPLOAD);
+        require(routes, AccessRight.WRITE, POST, BUCKET_UPLOADS, UPLOAD_COMPLETE);
+        require(routes, AccessRight.WRITE, PUT, UPLOAD_PART);
+        require(routes, AccessRight.WRITE, DELETE, UPLOAD);
         require(
                 routes,
                 AccessRight.WRITE,

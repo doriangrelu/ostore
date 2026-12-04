@@ -37,15 +37,21 @@ public abstract sealed class DomainException extends RuntimeException
                 InvalidMetadataException,
                 InvalidStorageSettingsException,
                 InvalidObjectNameException,
+                InvalidPartListException,
+                InvalidPartNumberException,
                 InvalidTtlException,
+                MultipartDisabledException,
                 ObjectLockedException,
                 ObjectNotFoundException,
                 ObjectTooLargeException,
+                PartTooSmallException,
                 RangeNotSatisfiableException,
                 StorageDriverNotFoundException,
                 TransactionClosedException,
                 TransactionNotFoundException,
-                UnknownStorageDriverException {
+                UnknownStorageDriverException,
+                UploadClosedException,
+                UploadNotFoundException {
 
     protected DomainException(String message) {
         super(message);
