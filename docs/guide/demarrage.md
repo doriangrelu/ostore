@@ -1,20 +1,28 @@
 # Démarrage rapide
 
 > 🔐 La sécurité est **active par défaut** : sans émetteur de jetons configuré, OStore refuse de démarrer
-> ([ADR-0008](../adr/0008-api-authentication.md), [configuration](configuration.md)). Les exemples de cette page la
-> coupent (`OSTORE_SECURITY_ENABLED=false`) pour un essai local : ne jamais exposer OStore ainsi, voir
-> [Déploiement](deploiement.md#sécurité).
+> ([ADR-0008](../adr/0008-api-authentication.md), [configuration](configuration.md)). Docker Compose fournit un
+> Keycloak d'exemple ; les autres exemples de cette page la coupent (`OSTORE_SECURITY_ENABLED=false`) pour un essai
+> local : ne jamais exposer OStore ainsi, voir [Déploiement](deploiement.md#sécurité).
 
 ## Avec Docker Compose (le plus rapide)
 
-Le fichier [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) lance OStore avec PostgreSQL et un volume
-pour les contenus :
+Le fichier [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) lance OStore sécurisé, avec PostgreSQL, un
+Keycloak d'exemple et un volume pour les contenus :
 
 ```bash
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
-OStore répond alors sur `http://127.0.0.1:8080`. Le premier démarrage crée le schéma de la base (Flyway).
+OStore répond alors sur `http://127.0.0.1:8080`, une fois Keycloak prêt (une minute environ au premier lancement). Le
+premier démarrage crée le schéma de la base (Flyway).
+
+- Console : <http://localhost:8080/console/>, avec l'utilisateur `admin` (mot de passe `admin`) ou `reader`
+  (`reader`, lecture seule).
+- API : un jeton du client `demo-app` (secret `demo-app-secret`), voir
+  [Keycloak d'exemple](deploiement.md#keycloak-dexemple).
+
+Valeurs de démonstration, à changer pour tout autre usage qu'un essai local.
 
 ## Avec l'image seule
 
@@ -47,6 +55,10 @@ par exemple avec les variables d'environnement `SPRING_DATASOURCE_URL`, `SPRING_
 
 ## Premier dépôt de fichier
 
+Sécurité coupée. Avec Docker Compose, chaque appel porte un jeton (`-H "Authorization: Bearer …"`) : celui de
+`demo-admin` pour créer le bucket, celui de `demo-app` pour le reste ; les obtenir comme indiqué dans
+[Keycloak d'exemple](deploiement.md#keycloak-dexemple).
+
 ```bash
 # 1. Créer un bucket
 curl -s -X POST http://127.0.0.1:8080/api/v1/buckets \
@@ -66,8 +78,11 @@ Suite : [Utiliser l'API](api.md) et [Transactions](transactions.md).
 
 ## Activer la console
 
+Docker Compose l'active, avec sa connexion. Avec l'image seule :
+
 ```bash
 docker run … -e OSTORE_CONSOLE_ENABLED=true …
 ```
 
-La console est servie sur `http://127.0.0.1:8080/console/` ([détails](../console.md)).
+La console est servie sur `http://127.0.0.1:8080/console/` ; sécurité active, elle demande aussi le client OIDC de la
+console ([détails](../console.md)).

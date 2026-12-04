@@ -3,8 +3,9 @@
 ## Sécurité
 
 > 🔐 **L'API est authentifiée par jeton OAuth2**, JWT ou opaque ([ADR-0008](../adr/0008-api-authentication.md)) :
-> sécurité active par défaut, OStore écoute alors sur toutes les interfaces. Réglages : [configuration](configuration.md).
-> La connexion à la console arrive avec T5.4 : d'ici là, ne l'activer que sécurité coupée, en local.
+> sécurité active par défaut, OStore écoute alors sur toutes les interfaces. La console connecte l'administrateur par
+> code d'autorisation OIDC et n'affiche que les actions que ses droits permettent ([console](../console.md)).
+> Réglages : [configuration](configuration.md).
 
 - Sécurité coupée (`ostore.security.enabled=false`) : quiconque atteint le port peut lire, remplacer et supprimer tous
   les objets. OStore n'écoute alors que sur `127.0.0.1` ; dans Docker, publier le port sur une interface de confiance
@@ -56,12 +57,67 @@ docker build -t ostore .
 
 ## Docker Compose
 
-[`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) : OStore, PostgreSQL 18, un volume pour la base et un
-pour les contenus, ports liés à `127.0.0.1`.
+[`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) : OStore sécurisé, PostgreSQL 18, un Keycloak
+d'exemple, un volume pour la base et un pour les contenus, ports liés à `127.0.0.1`.
 
 ```bash
 docker compose -f deploy/docker-compose.yml up -d
 docker compose -f deploy/docker-compose.yml logs -f ostore
+```
+
+OStore démarre une fois la base et Keycloak prêts (une minute environ au premier lancement). Une image construite
+localement remplace celle du registre par `OSTORE_IMAGE=ostore docker compose -f deploy/docker-compose.yml up -d`.
+
+> ⚠️ **Exemple local.** Keycloak tourne en mode développement (realm réimporté à chaque démarrage), et les mots de
+> passe et secrets sont des valeurs de démonstration : les changer, et utiliser un fournisseur d'identité de
+> production, pour tout autre usage.
+
+### Keycloak d'exemple
+
+Keycloak est joint à `http://keycloak.localhost:8180` par le navigateur comme par OStore : les navigateurs et `curl`
+envoient `*.localhost` sur la boucle locale, et le réseau Docker donne ce nom au conteneur Keycloak. L'émetteur des
+jetons est donc le même des deux côtés. Administration de Keycloak : `http://keycloak.localhost:8180/admin/`
+(`admin` / `admin`).
+
+Le realm `ostore` ([`deploy/keycloak/ostore-realm.json`](../../deploy/keycloak/ostore-realm.json)) donne les droits
+par des rôles de realm, lus dans le claim `realm_access.roles`
+([`deploy/ostore/application.yml`](../../deploy/ostore/application.yml), monté dans `/app/config`) :
+
+| Rôle | Droit OStore |
+|---|---|
+| `ostore-read` | Lecture |
+| `ostore-write` | Écriture (lecture comprise) |
+| `ostore-admin` | Administration (tous les droits) |
+
+| Compte | Type | Rôles | Usage |
+|---|---|---|---|
+| `admin` / `admin` | Utilisateur | `ostore-admin` | Console, toutes les actions |
+| `reader` / `reader` | Utilisateur | `ostore-read` | Console en lecture seule |
+| `demo-app` / `demo-app-secret` | Client (service) | `ostore-read`, `ostore-write` | Application qui dépose et lit des objets |
+| `demo-admin` / `demo-admin-secret` | Client (service) | `ostore-admin` | Outil d'administration (buckets, drivers, réglages de stockage) |
+
+Console : <http://localhost:8080/console/>, se connecter avec `admin` ou `reader`.
+
+Appeler l'API avec des jetons de clients (`jq` extrait le jeton de la réponse) :
+
+```bash
+KC=http://keycloak.localhost:8180/realms/ostore/protocol/openid-connect/token
+ADMIN_TOKEN=$(curl -s $KC -d grant_type=client_credentials \
+  -d client_id=demo-admin -d client_secret=demo-admin-secret | jq -r .access_token)
+TOKEN=$(curl -s $KC -d grant_type=client_credentials \
+  -d client_id=demo-app -d client_secret=demo-app-secret | jq -r .access_token)
+
+# 201 : la création d'un bucket relève de l'administration
+curl -i -X POST http://127.0.0.1:8080/api/v1/buckets -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"name":"demo"}'
+
+# 201 : l'application dépose un objet dans le bucket
+echo Bonjour > bonjour.txt
+curl -i -X POST 'http://127.0.0.1:8080/api/v1/buckets/demo/objects?name=bonjour.txt' \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: text/plain' --data-binary @bonjour.txt
+
+# 403 : la liste des drivers relève de l'administration
+curl -i http://127.0.0.1:8080/api/v1/drivers -H "Authorization: Bearer $TOKEN"
 ```
 
 ## Base de données

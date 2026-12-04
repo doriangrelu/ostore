@@ -45,7 +45,8 @@ spring:
             issuer-uri: https://idp.example.org/realms/ostore
 ```
 
-Sans cet enregistrement, OStore refuse de démarrer avec la console activée.
+Sans cet enregistrement, OStore refuse de démarrer avec la console activée. Exemple complet, avec un Keycloak et ses
+utilisateurs : [Docker Compose](guide/deploiement.md#keycloak-dexemple).
 
 - Les droits de l'administrateur viennent de son **jeton d'accès**, lu comme un jeton reçu par l'API (même claim, mêmes
   valeurs) : le client de la console doit obtenir des jetons qui portent ces droits et, en mode opaque, qui ont le
@@ -59,6 +60,14 @@ Sans cet enregistrement, OStore refuse de démarrer avec la console activée.
   connexion qui aboutit sans que la session soit gardée n'est pas relancée en boucle : la console affiche l'erreur.
 - Session expirée : la console renvoie vers la connexion. Déconnexion : menu de l'utilisateur, en haut à droite ; elle
   déconnecte aussi du fournisseur s'il le propose.
+
+## En-têtes de sécurité
+
+Les pages de la console portent une politique de contenu (CSP) : scripts limités à ceux d'OStore et au script de
+démarrage, dont l'empreinte est calculée à la construction ; appels, images et polices vers OStore seulement ; aucun
+objet embarqué. Les styles en ligne restent permis : les composants positionnent leurs éléments par l'attribut `style`.
+La politique est dans la page (balise `<meta>`), sauf l'interdiction d'affichage dans un cadre, portée par l'en-tête
+avec `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy`.
 
 ## Écrans
 

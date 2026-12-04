@@ -11,9 +11,8 @@ OStore est un service de stockage d'objets open source avec une **API JSON** sim
 **transactions** : un fichier est déposé *en attente* et n'est conservé que si un autre service valide la
 transaction avant son expiration. Sinon, il est **entièrement supprimé**, métadonnées et contenu compris.
 
-> ⚠️ **Projet en cours de construction, pas encore de version stable.** L'API et la console ne sont **pas
-> authentifiées** avant le jalon M5 : ne pas exposer OStore hors d'un réseau de confiance
-> ([déploiement](docs/guide/deploiement.md#sécurité)).
+> ⚠️ **Projet en cours de construction, pas encore de version stable.** L'API est authentifiée par jeton OAuth2 et
+> la console par connexion OIDC ([déploiement](docs/guide/deploiement.md#sécurité)).
 
 ## Le problème
 
@@ -95,11 +94,11 @@ curl -X POST http://127.0.0.1:8080/api/v1/transactions/<txId>/commit
 ## Démarrer
 
 ```bash
-docker compose -f deploy/docker-compose.yml up -d     # OStore + PostgreSQL sur http://127.0.0.1:8080
-
-curl -X POST http://127.0.0.1:8080/api/v1/buckets \
-  -H 'Content-Type: application/json' -d '{"name":"demo"}'
+docker compose -f deploy/docker-compose.yml up -d     # OStore + PostgreSQL + Keycloak d'exemple
 ```
+
+Console : <http://localhost:8080/console/> (utilisateur `admin`, mot de passe `admin`, valeurs de démonstration).
+Appels de l'API avec un jeton : [Keycloak d'exemple](docs/guide/deploiement.md#keycloak-dexemple).
 
 L'image est publiée dans le registre GitHub : `ghcr.io/doriangrelu/ostore`
 ([tags et déploiement](docs/guide/deploiement.md)). Suite : [démarrage rapide](docs/guide/demarrage.md).
@@ -112,7 +111,7 @@ L'image est publiée dans le registre GitHub : `ghcr.io/doriangrelu/ostore`
 | Transactions : dépôt en attente, commit, rollback, expiration, purge | Fait |
 | Console d'administration | Fait |
 | Réglages de stockage par bucket, drivers décrits | Fait |
-| Authentification de l'API et de la console | À venir (M5) |
+| Authentification de l'API et de la console | Fait |
 | Multipart à l'initiative du client | À venir (M6) |
 | Exploitation : migrations rendues en SQL, tablespaces Oracle | À venir (M7) |
 | Première release publique | À venir (M8) |

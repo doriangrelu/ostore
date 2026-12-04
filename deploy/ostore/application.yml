@@ -1,0 +1,37 @@
+# Sécurité d'OStore dans l'exemple Docker (docs/guide/deploiement.md), avec le Keycloak d'exemple
+# (deploy/keycloak/ostore-realm.json). Monté dans /app/config, lu en plus de la configuration par défaut.
+#
+# Keycloak est joint à la même adresse par le navigateur et par OStore : keycloak.localhost désigne la boucle locale
+# pour le navigateur, et le conteneur Keycloak sur le réseau Docker. L'émetteur des jetons est donc le même des deux
+# côtés.
+
+spring:
+  security:
+    oauth2:
+      # API : jetons JWT signés par le realm ostore.
+      resourceserver:
+        jwt:
+          issuer-uri: http://keycloak.localhost:8180/realms/ostore
+      # Console : connexion par code d'autorisation (ADR-0008 §4).
+      client:
+        registration:
+          ostore-console:
+            client-id: ostore-console
+            # Valeur de démonstration, à changer avec celle du realm.
+            client-secret: ostore-console-demo-secret
+            scope: openid,profile
+        provider:
+          ostore-console:
+            issuer-uri: http://keycloak.localhost:8180/realms/ostore
+
+ostore:
+  security:
+    enabled: true
+    authorities:
+      # Droits portés par les rôles de realm Keycloak.
+      claim: realm_access.roles
+      read: ostore-read
+      write: ostore-write
+      admin: ostore-admin
+  console:
+    enabled: true

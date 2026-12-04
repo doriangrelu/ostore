@@ -1,9 +1,10 @@
-# OStore avec PostgreSQL et un volume pour les contenus (docs/guide/deploiement.md).
+# OStore sécurisé, avec PostgreSQL, un Keycloak d'exemple et un volume pour les contenus (docs/guide/deploiement.md).
 #
 #   docker compose -f deploy/docker-compose.yml up -d
 #
-# Exemple local, sécurité coupée (ADR-0008) : les ports ne sont publiés que sur la boucle locale. Pour un autre usage,
-# activer la sécurité (docs/guide/configuration.md) et changer le mot de passe de la base.
+# Console : http://localhost:8080/console/ (utilisateurs admin et reader). Exemple local : les ports ne sont publiés
+# que sur la boucle locale, et les mots de passe et secrets sont des valeurs de démonstration, à changer pour tout
+# autre usage (base, Keycloak, deploy/keycloak/ostore-realm.json, deploy/ostore/application.yml).
 name: ostore
 
 services:
@@ -21,23 +22,58 @@ services:
       timeout: 3s
       retries: 20
 
+  keycloak:
+    # Fournisseur d'identité d'exemple, en mode développement (base en mémoire : le realm est réimporté à chaque
+    # démarrage, les sessions sont perdues).
+    image: quay.io/keycloak/keycloak:26.8
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT: "8180"
+      # Adresse publique, identique pour le navigateur et pour OStore : elle fixe l'émetteur des jetons.
+      KC_HOSTNAME: http://keycloak.localhost:8180
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/ostore-realm.json:/opt/keycloak/data/import/ostore-realm.json:ro
+    networks:
+      default:
+        aliases:
+          - keycloak.localhost
+    ports:
+      - "127.0.0.1:8180:8180"
+    healthcheck:
+      # L'image n'a pas curl : requête HTTP écrite à la main sur le port de gestion.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
   ostore:
-    # Image publiée par .github/workflows/docker.yml. Pour une release : ghcr.io/doriangrelu/ostore:<version>
-    image: ghcr.io/doriangrelu/ostore:edge
+    # Image publiée par .github/workflows/docker.yml (edge : dernier état de main). Pour une release :
+    # OSTORE_IMAGE=ghcr.io/doriangrelu/ostore:<version>, ou une image construite localement.
+    image: ${OSTORE_IMAGE:-ghcr.io/doriangrelu/ostore:edge}
     depends_on:
       db:
+        condition: service_healthy
+      # OStore lit la configuration du realm au démarrage.
+      keycloak:
         condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/ostore
       SPRING_DATASOURCE_USERNAME: ostore
       SPRING_DATASOURCE_PASSWORD: ostore
-      OSTORE_CONSOLE_ENABLED: "true"
-      # Sans fournisseur d'identité dans cet exemple : API et console ouvertes.
-      OSTORE_SECURITY_ENABLED: "false"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
       - blobs:/app/data
+      # Sécurité et console (émetteur, droits, client de la console).
+      - ./ostore/application.yml:/app/config/application.yml:ro
 
 volumes:
   db-data:

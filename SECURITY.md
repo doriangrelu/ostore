@@ -10,11 +10,20 @@ que possible ; un correctif est préparé en privé, puis publié avec un avis d
 
 ## État actuel
 
-OStore est en cours de construction (voir la [roadmap](docs/PLAN.md#5-roadmap-par-tranches-verticales)).
-**L'API et la console ne sont pas authentifiées avant le jalon M5**
-([ADR-0008](docs/adr/0008-api-authentication.md)) : c'est une limite connue, pas une vulnérabilité à signaler.
-OStore n'écoute que sur `127.0.0.1` par défaut, la console est désactivée par défaut, et il ne doit pas être exposé
-hors d'un réseau de confiance ([déploiement](docs/guide/deploiement.md#sécurité)).
+OStore est en cours de construction (voir la [roadmap](docs/PLAN.md#5-roadmap-par-tranches-verticales)). Sa sécurité
+([ADR-0008](docs/adr/0008-api-authentication.md), [déploiement](docs/guide/deploiement.md#sécurité)) :
+
+- l'API exige un jeton OAuth2 (JWT ou opaque), active par défaut ; trois droits, lecture, écriture et administration,
+  lus dans un claim du jeton ;
+- la console connecte l'administrateur par code d'autorisation OIDC (PKCE), garde le jeton côté serveur, protège ses
+  appels par un jeton CSRF et porte une politique de contenu (CSP) ;
+- sécurité coupée (`ostore.security.enabled=false`, développement seulement), OStore n'écoute que sur `127.0.0.1` ;
+  la console est désactivée par défaut.
+
+Limite connue, pas une vulnérabilité à signaler : une transaction n'est pas encore rattachée à celui qui l'a ouverte,
+tout détenteur du droit d'écriture peut la valider ou l'abandonner (tâche T5.6). Les valeurs de l'exemple Docker
+Compose (mots de passe, secrets, Keycloak en mode développement) sont faites pour un essai local, pas pour la
+production.
 
 ## Versions prises en charge
 
