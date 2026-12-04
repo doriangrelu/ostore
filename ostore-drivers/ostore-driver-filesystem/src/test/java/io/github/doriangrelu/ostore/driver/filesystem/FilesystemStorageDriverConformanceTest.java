@@ -44,6 +44,11 @@ class FilesystemStorageDriverConformanceTest extends StorageDriverConformanceTes
     }
 
     @Override
+    protected boolean composesNatively() {
+        return true;
+    }
+
+    @Override
     protected StorageDriver driver() {
         return driver;
     }

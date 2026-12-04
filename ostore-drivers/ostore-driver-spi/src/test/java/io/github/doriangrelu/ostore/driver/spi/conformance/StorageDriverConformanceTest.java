@@ -28,7 +28,9 @@ import io.github.doriangrelu.ostore.driver.spi.model.BlobPath;
 import io.github.doriangrelu.ostore.driver.spi.model.ByteRange;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -41,12 +43,18 @@ public abstract class StorageDriverConformanceTest {
 
     private static final long SMALL = 1_000;
     private static final long LARGE = 64L * 1024 * 1024;
+    private static final long MIB = 1024L * 1024;
 
     /** Driver à éprouver, prêt à l'emploi. */
     protected abstract StorageDriver driver();
 
     /** Indique si le driver annonce une copie native ({@link StorageDriver#copy}) ; non par défaut. */
     protected boolean copiesNatively() {
+        return false;
+    }
+
+    /** Indique si le driver annonce un assemblage natif ({@link StorageDriver#compose}) pour ces parties ; non par défaut. */
+    protected boolean composesNatively() {
         return false;
     }
 
@@ -110,6 +118,33 @@ public abstract class StorageDriverConformanceTest {
         var orphan = newPath();
         assertThatThrownBy(() -> driver().copy(newPath(), orphan)).isInstanceOf(BlobNotFoundException.class);
         assertThat(driver().exists(orphan)).isFalse();
+    }
+
+    @Test
+    void should_compose_parts_in_order_when_supported() {
+        // Given : trois parties, les deux premières assez grandes pour tout backend (6 Mio)
+        var sizes = new long[] {6 * MIB, 6 * MIB, SMALL};
+        var parts = List.of(newPath(), newPath(), newPath());
+        for (int i = 0; i < parts.size(); i++) {
+            driver().write(parts.get(i), stream(sizes[i], 10 + i), sizes[i]);
+        }
+        var target = newPath();
+
+        // When : le driver les assemble
+        var composed = driver().compose(parts, target);
+
+        // Then : la cible est la concaténation dans l'ordre, les parties intactes ; sinon rien n'est créé
+        assertThat(composed).isEqualTo(composesNatively());
+        if (!composed) {
+            assertThat(driver().exists(target)).isFalse();
+            return;
+        }
+        var expected = sha256(new SequenceInputStream(
+                new SequenceInputStream(stream(sizes[0], 10), stream(sizes[1], 11)), stream(sizes[2], 12)));
+        assertThat(sha256(driver().read(target, Optional.empty()))).isEqualTo(expected);
+        for (int i = 0; i < parts.size(); i++) {
+            assertThat(sha256(driver().read(parts.get(i), Optional.empty()))).isEqualTo(sha256(sizes[i], 10 + i));
+        }
     }
 
     /** Chemin imbriqué (stratégie par défaut) : le driver doit créer l'arborescence. */

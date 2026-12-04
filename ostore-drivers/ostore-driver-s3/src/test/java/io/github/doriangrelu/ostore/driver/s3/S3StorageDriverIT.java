@@ -23,7 +23,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.doriangrelu.ostore.driver.s3.factory.S3StorageDriverFactory;
 import io.github.doriangrelu.ostore.driver.spi.exception.StorageException;
 import io.github.doriangrelu.ostore.driver.spi.model.BlobPath;
+import java.io.SequenceInputStream;
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -142,5 +144,46 @@ class S3StorageDriverIT {
         assertThat(admin.listMultipartUploads(request -> request.bucket(BUCKET)).uploads())
                 .isEmpty();
         assertThat(driver.exists(key)).isFalse();
+    }
+
+    @Test
+    void should_compose_parts_inside_s3_and_leave_no_upload_open() {
+        // Given : deux parties, la première au minimum de S3 (6 Mio) et la dernière toute petite
+        var first = new BlobPath("parts/" + UUID.randomUUID());
+        var last = new BlobPath("parts/" + UUID.randomUUID());
+        var target = new BlobPath("parts/" + UUID.randomUUID());
+        driver.write(first, stream(6 * MIB, 20), 6 * MIB);
+        driver.write(last, stream(1024, 21), 1024);
+
+        // When : elles sont assemblées
+        var composed = driver.compose(List.of(first, last), target);
+
+        // Then : S3 a assemblé lui-même la concaténation, parties intactes, sans envoi resté ouvert
+        assertThat(composed).isTrue();
+        assertThat(sha256(driver.read(target, Optional.empty())))
+                .isEqualTo(sha256(new SequenceInputStream(stream(6 * MIB, 20), stream(1024, 21))));
+        assertThat(sha256(driver.read(first, Optional.empty()))).isEqualTo(sha256(6 * MIB, 20));
+        assertThat(driver.exists(last)).isTrue();
+        assertThat(admin.listMultipartUploads(request -> request.bucket(BUCKET)).uploads())
+                .isEmpty();
+    }
+
+    @Test
+    void should_decline_to_compose_when_a_part_but_the_last_is_below_the_s3_minimum() {
+        // Given : une première partie de 1 Mio, sous les 5 Mio exigés par S3
+        var first = new BlobPath("parts/" + UUID.randomUUID());
+        var last = new BlobPath("parts/" + UUID.randomUUID());
+        var target = new BlobPath("parts/" + UUID.randomUUID());
+        driver.write(first, stream(MIB, 22), MIB);
+        driver.write(last, stream(1024, 23), 1024);
+
+        // When : le driver est sollicité
+        var composed = driver.compose(List.of(first, last), target);
+
+        // Then : il décline, rien n'est écrit ni ouvert
+        assertThat(composed).isFalse();
+        assertThat(driver.exists(target)).isFalse();
+        assertThat(admin.listMultipartUploads(request -> request.bucket(BUCKET)).uploads())
+                .isEmpty();
     }
 }

@@ -42,7 +42,8 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
  * la limite de 5 Gio d'un envoi unique ; un envoi interrompu est abandonné, pour ne laisser aucun fragment. Un
  * téléchargement fermé avant la fin abandonne sa connexion plutôt que de lire le reste de l'objet. Une copie est
  * faite par S3 lui-même ({@code CopyObject}, ou {@code UploadPartCopy} au-delà du seuil), sans transiter par le
- * serveur (ADR-0018).
+ * serveur ; il en va de même d'un assemblage de blobs ({@code UploadPartCopy} puis {@code CompleteMultipartUpload}),
+ * dès que S3 l'accepte (ADR-0018).
  */
 public final class S3StorageDriver implements StorageDriver, AutoCloseable {
 
@@ -100,6 +101,66 @@ public final class S3StorageDriver implements StorageDriver, AutoCloseable {
             throw new StorageException("Unable to copy blob " + source + " to " + target + " in s3://" + bucket, e);
         }
     }
+
+    /**
+     * Assemble les parties par {@code UploadPartCopy}, sans transit par le serveur. S3 impose au moins 5 Mio à chaque
+     * partie sauf la dernière, et 10 000 parties au plus : sinon l'assemblage est décliné (nul besoin d'écrire quoi
+     * que ce soit, le serveur assemblera en flux). Une partie de plus de 5 Gio est copiée par plages égales.
+     */
+    @Override
+    public boolean compose(List<BlobPath> parts, BlobPath target) {
+        var sizes = parts.stream().map(this::sizeOf).toList();
+        var copies = composeCopies(parts, sizes);
+        if (copies.isEmpty()) {
+            return false;
+        }
+        try {
+            multipartUpload(objectKey(target), uploadId -> copyRanges(copies, objectKey(target), uploadId));
+            return true;
+        } catch (SdkException e) {
+            throw new StorageException(
+                    "Unable to compose " + parts.size() + " parts into " + target + " in s3://" + bucket, e);
+        }
+    }
+
+    /** Copies de plages à faire, dans l'ordre ; vide si S3 ne peut pas assembler ces parties. */
+    private List<RangeCopy> composeCopies(List<BlobPath> parts, List<Long> sizes) {
+        var copies = new ArrayList<RangeCopy>();
+        for (int i = 0; i < parts.size(); i++) {
+            var size = sizes.get(i);
+            if (size < S3Multipart.MIN_PART_SIZE && i < parts.size() - 1) {
+                return List.of();
+            }
+            var chunks = Math.max(1, Math.ceilDiv(size, S3Multipart.MAX_PART_SIZE));
+            var chunkSize = Math.ceilDiv(size, chunks);
+            for (long start = 0; start < size; start += chunkSize) {
+                copies.add(new RangeCopy(objectKey(parts.get(i)), start, Math.min(start + chunkSize, size) - 1));
+            }
+        }
+        return copies.size() > S3Multipart.MAX_PARTS ? List.of() : copies;
+    }
+
+    private List<CompletedPart> copyRanges(List<RangeCopy> copies, String targetKey, String uploadId) {
+        var parts = new ArrayList<CompletedPart>();
+        for (int i = 0; i < copies.size(); i++) {
+            var number = i + 1;
+            var copy = copies.get(i);
+            var etag = client.uploadPartCopy(request -> request.sourceBucket(bucket)
+                            .sourceKey(copy.sourceKey())
+                            .destinationBucket(bucket)
+                            .destinationKey(targetKey)
+                            .uploadId(uploadId)
+                            .partNumber(number)
+                            .copySourceRange("bytes=%d-%d".formatted(copy.start(), copy.end())))
+                    .copyPartResult()
+                    .eTag();
+            parts.add(CompletedPart.builder().partNumber(number).eTag(etag).build());
+        }
+        return parts;
+    }
+
+    /** Plage d'octets d'un objet source à copier dans une partie de l'assemblage. */
+    private record RangeCopy(String sourceKey, long start, long end) {}
 
     /** Taille d'un blob ; seule son absence devient {@link BlobNotFoundException}. */
     private long sizeOf(BlobPath key) {

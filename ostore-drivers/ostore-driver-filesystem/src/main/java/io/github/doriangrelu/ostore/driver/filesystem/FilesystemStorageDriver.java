@@ -33,6 +33,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -46,6 +47,8 @@ import java.util.UUID;
  *       {@code ATOMIC_MOVE}. Un blob partiel n'est jamais visible.
  *   <li>Copie native : copie de fichier par le système, sur le même modèle atomique, sans que le contenu transite
  *       par le serveur (ADR-0018 §3).
+ *   <li>Assemblage natif : concaténation des parties par transfert de canal à canal dans un fichier temporaire,
+ *       puis {@code ATOMIC_MOVE}.
  * </ul>
  */
 public final class FilesystemStorageDriver implements StorageDriver {
@@ -99,6 +102,42 @@ public final class FilesystemStorageDriver implements StorageDriver {
                 throw new BlobNotFoundException(source);
             }
             throw new StorageException("Unable to copy blob " + source + " to " + target + " in " + root, e);
+        }
+    }
+
+    @Override
+    public boolean compose(List<BlobPath> parts, BlobPath target) {
+        var to = pathOf(target);
+        var temporary = to.resolveSibling(target.fileName() + ".tmp-" + UUID.randomUUID());
+        try {
+            Files.createDirectories(to.getParent());
+            try (var output = FileChannel.open(temporary, CREATE_NEW, WRITE)) {
+                for (var part : parts) {
+                    appendTo(output, part);
+                }
+                output.force(true);
+            }
+            Files.move(temporary, to, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (IOException e) {
+            deleteQuietly(temporary);
+            throw new StorageException(
+                    "Unable to compose " + parts.size() + " parts into " + target + " in " + root, e);
+        } catch (BlobNotFoundException e) {
+            deleteQuietly(temporary);
+            throw e;
+        }
+    }
+
+    /** Ajoute le contenu d'une partie à la suite de la sortie, par transfert de canal à canal. */
+    private void appendTo(FileChannel output, BlobPath part) throws IOException {
+        try (var input = FileChannel.open(pathOf(part), READ)) {
+            var size = input.size();
+            for (long position = 0; position < size; ) {
+                position += input.transferTo(position, size - position, output);
+            }
+        } catch (NoSuchFileException e) {
+            throw new BlobNotFoundException(part);
         }
     }
 

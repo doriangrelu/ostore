@@ -22,6 +22,7 @@ import io.github.doriangrelu.ostore.driver.spi.layout.DateBlobPathLayout;
 import io.github.doriangrelu.ostore.driver.spi.model.BlobPath;
 import io.github.doriangrelu.ostore.driver.spi.model.ByteRange;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -83,6 +84,23 @@ public interface StorageDriver {
      * @throws StorageException si la copie échoue
      */
     default boolean copy(BlobPath source, BlobPath target) {
+        return false;
+    }
+
+    /**
+     * Assemble des blobs <b>dans le support</b>, sans que leur contenu transite par le serveur (ADR-0018 §3).
+     * Optionnelle : un driver qui ne sait pas le faire, ou dont le support refuse ces parties (ex. parties trop
+     * petites pour S3), renvoie {@code false} sans rien écrire, et le serveur assemble alors en flux. L'assemblage est
+     * atomique comme une écriture, et les parties restent intactes.
+     *
+     * @param parts blobs existants, dans l'ordre de concaténation
+     * @param target chemin du nouveau blob, inédit
+     * @return {@code true} si {@code target} contient la concaténation des parties, {@code false} si le driver n'a
+     *     pas d'assemblage natif pour elles (rien n'est écrit)
+     * @throws BlobNotFoundException si une partie n'existe pas (seulement si l'assemblage natif est pris en charge)
+     * @throws StorageException si l'assemblage échoue
+     */
+    default boolean compose(List<BlobPath> parts, BlobPath target) {
         return false;
     }
 

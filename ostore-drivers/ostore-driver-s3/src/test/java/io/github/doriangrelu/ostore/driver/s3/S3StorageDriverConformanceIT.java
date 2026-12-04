@@ -76,6 +76,11 @@ class S3StorageDriverConformanceIT extends StorageDriverConformanceTest {
     }
 
     @Override
+    protected boolean composesNatively() {
+        return true;
+    }
+
+    @Override
     protected StorageDriver driver() {
         return driver;
     }
