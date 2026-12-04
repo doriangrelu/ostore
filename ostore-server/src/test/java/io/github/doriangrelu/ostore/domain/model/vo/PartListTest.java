@@ -95,4 +95,11 @@ class PartListTest {
     private static UploadPart part(int number, long size, String md5) {
         return new UploadPart(number, new BlobLocation("local", "parts/" + number), size, md5, Instant.EPOCH);
     }
+
+    @Test
+    void tells_an_assembled_etag_from_a_content_md5() {
+        assertThat(PartList.isAssembledEtag("2ab240db5aaf06ea4f7c39199f74f207-1"))
+                .isTrue();
+        assertThat(PartList.isAssembledEtag("700aa0744adb997ef795992d3cfe9378")).isFalse();
+    }
 }

@@ -134,7 +134,7 @@ public final class UploadService implements UploadUseCases {
                     Upload.startNew(object.bucketId(), object.id(), transactionId, autoCommit, clock.instant()));
             return details(upload, List.of());
         } catch (RuntimeException e) {
-            discard(object.id(), transactionId, e);
+            discard(object.id(), transactionId, mode instanceof TransactionMode.Pending, e);
             throw e;
         }
     }
@@ -263,10 +263,18 @@ public final class UploadService implements UploadUseCases {
         }
     }
 
-    /** Retire de sa transaction l'objet d'un envoi dont l'enregistrement a échoué ; l'erreur d'origine reste. */
-    private void discard(UUID objectId, UUID transactionId, RuntimeException failure) {
+    /**
+     * Défait le démarrage d'un envoi dont l'enregistrement a échoué ; l'erreur d'origine reste. Une transaction ouverte
+     * pour l'envoi (sans en-tête ou avec {@code X-OStore-Pending-Ttl}) est annulée, ce qui retire l'objet ; dans une
+     * transaction du client, seul l'objet en est retiré.
+     */
+    private void discard(UUID objectId, UUID transactionId, boolean ownTransaction, RuntimeException failure) {
         try {
-            objectUseCases.delete(objectId, transactionId);
+            if (ownTransaction) {
+                transactionUseCases.rollback(transactionId);
+            } else {
+                objectUseCases.delete(objectId, transactionId);
+            }
         } catch (RuntimeException discardFailure) {
             failure.addSuppressed(discardFailure);
         }

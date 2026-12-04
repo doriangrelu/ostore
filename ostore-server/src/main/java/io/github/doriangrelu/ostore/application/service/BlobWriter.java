@@ -23,6 +23,7 @@ import io.github.doriangrelu.ostore.application.port.out.UnitOfWork;
 import io.github.doriangrelu.ostore.domain.model.Bucket;
 import io.github.doriangrelu.ostore.domain.model.StoredObject;
 import io.github.doriangrelu.ostore.domain.model.vo.BlobLocation;
+import io.github.doriangrelu.ostore.domain.model.vo.PartList;
 import io.github.doriangrelu.ostore.domain.util.Identifiers;
 import io.github.doriangrelu.ostore.driver.spi.StorageDriver;
 import io.github.doriangrelu.ostore.driver.spi.exception.StorageException;
@@ -83,7 +84,8 @@ final class BlobWriter {
     /**
      * Copie le contenu d'une source vers un blob neuf du bucket cible. Sur la même instance, le driver
      * copie lui-même s'il le sait (ADR-0018 §3) : le contenu ne transite pas par le serveur, et sa taille et son ETag
-     * sont repris de la source. Sinon, ou entre deux instances, la copie se fait en flux.
+     * sont repris de la source. Sinon, ou entre deux instances, la copie se fait en flux : son MD5 doit être l'ETag de
+     * la source, sauf pour un objet assemblé (ETag multipart), dont seule la taille est vérifiée et l'ETag repris.
      */
     StoredObject.Content copy(StoredObject source, Bucket target, Instant now) {
         var driverId = target.driverId();
@@ -112,6 +114,11 @@ final class BlobWriter {
         try (var sourceContent = drivers.driver(source.blob().driverId())
                 .read(new BlobPath(source.blob().path()), Optional.empty())) {
             var copy = write(target, sourceContent, source.size(), source.contentType(), now);
+            if (PartList.isAssembledEtag(source.etag())) {
+                // ETag multipart : non recalculable sur le contenu ; la taille exacte est vérifiée par l'écriture.
+                return new StoredObject.Content(
+                        copy.blob(), copy.size(), source.etag(), copy.contentType(), copy.storageRevision());
+            }
             if (!copy.etag().equals(source.etag())) {
                 // Contenu lu différent de celui enregistré (support altéré) : la copie n'est pas utilisée.
                 var mismatch = new StorageException("Copy of blob %s does not match its ETag (%s, expected %s)"

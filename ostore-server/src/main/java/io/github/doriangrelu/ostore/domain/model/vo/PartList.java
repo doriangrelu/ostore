@@ -95,6 +95,17 @@ public record PartList(List<UploadPart> parts, long size, String etag) {
         return new PartList(parts, size, etagOf(parts));
     }
 
+    /**
+     * Un ETag d'objet assemblé ({@code <md5 des MD5 des parties>-<nombre de parties>}) n'est pas le MD5 de son contenu,
+     * à la différence de celui d'un dépôt simple (MD5 hexadécimal, sans tiret) : il ne se recalcule pas sur une copie.
+     *
+     * @param etag ETag d'un objet
+     * @return {@code true} si l'objet a été assemblé à partir de parties
+     */
+    public static boolean isAssembledEtag(String etag) {
+        return etag.indexOf('-') >= 0;
+    }
+
     private static String etagOf(List<UploadPart> parts) {
         var digest = md5();
         var hex = HexFormat.of();

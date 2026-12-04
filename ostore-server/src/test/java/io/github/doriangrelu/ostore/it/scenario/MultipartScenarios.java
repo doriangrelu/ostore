@@ -22,6 +22,8 @@ import static org.awaitility.Awaitility.await;
 
 import io.github.doriangrelu.ostore.contract.dto.CompleteUploadRequest;
 import io.github.doriangrelu.ostore.contract.dto.CompletedPart;
+import io.github.doriangrelu.ostore.contract.dto.CopyObjectRequest;
+import io.github.doriangrelu.ostore.contract.dto.CreateBucketRequest;
 import io.github.doriangrelu.ostore.contract.dto.ObjectStatus;
 import io.github.doriangrelu.ostore.contract.dto.ObjectSummaryResponse;
 import io.github.doriangrelu.ostore.contract.dto.PartResponse;
@@ -287,6 +289,25 @@ public interface MultipartScenarios extends IntegrationScenario {
 
         // And : l'envoi reste ouvert, la partie 2 seule est finalisable
         assertThat(uploads().complete(id, last).size()).isEqualTo(3);
+    }
+
+    @Test
+    default void should_copy_an_assembled_object_to_a_bucket_on_another_driver() {
+        var whole = SyntheticContent.slice(SEED, 0, 5L * MIB + 999);
+        var upload = uploads().start(newBucket(), new StartUploadRequest("archive.bin", null, null));
+        var first = uploads().putPart(upload.uploadId(), 1, slice(whole, 0, 5 * MIB));
+        var last = uploads().putPart(upload.uploadId(), 2, slice(whole, 5 * MIB, whole.length));
+        var original = uploads().complete(upload.uploadId(), first, last);
+        var archive = uniqueBucketName();
+        rest().create(new CreateBucketRequest(archive, "archive"));
+
+        // When : l'objet assemblé est copié sur un autre driver (copie en flux par le serveur)
+        var copy = objects().copy(original.id(), new CopyObjectRequest(archive, null));
+
+        // Then : même contenu, même ETag multipart
+        assertThat(copy.etag()).isEqualTo(original.etag()).endsWith("-2");
+        assertThat(copy.size()).isEqualTo(whole.length);
+        assertThat(objects().read(copy.id())).isEqualTo(whole);
     }
 
     private static byte[] slice(byte[] content, int from, int to) {
