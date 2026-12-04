@@ -76,7 +76,7 @@ avec `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy`.
 | Tableau de bord | Nombre de buckets, de transactions ouvertes et proches de l'échéance, prochaines échéances, volume par bucket et par driver ; actualisé toutes les 30 s |
 | Buckets | Liste avec le driver de chacun, création (choix du driver, de la stratégie de chemins et de l'emplacement), suppression ; détail avec driver, nombre d'objets et volume, réglages de stockage modifiables (blobs existants laissés en place, tous déplacés en tâche de fond, ou déplacés au fil des lectures ; progression et relance des échecs), objets filtrés par nom |
 | Objets | Détail et métadonnées, emplacement du blob (driver, chemin enregistré, adresse sur le support, révision ; signalé s'il suit d'anciens réglages), dépôt en flux, téléchargement (toujours en pièce jointe), remplacement, copie, suppression |
-| Transactions | Liste filtrée par statut, référence et échéance ; détail et objets ; validation, abandon, prolongation |
+| Transactions | Liste filtrée par statut, référence et échéance, avec qui l'a ouverte (sécurité active) ; détail, qui l'a ouverte, prolongée en dernier et close (nom lisible, sujet du jeton au survol), et objets ; validation, abandon, prolongation |
 | Drivers | Instances configurées : description, type, stratégie de chemins, réglages non secrets (jamais les identifiants), buckets qui les utilisent |
 
 Toute action définitive passe par une confirmation. L'interface existe en anglais et en français, en thème clair ou

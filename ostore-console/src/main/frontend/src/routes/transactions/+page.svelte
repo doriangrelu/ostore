@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { afterNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import { untrack } from 'svelte';
   import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
   import { type TransactionStatus, type TransactionSummary, api } from '$lib/api/client';
   import { attempt, notifyProblem } from '$lib/api/problem';
@@ -9,6 +9,7 @@
   import PageHeader from '$lib/components/page-header.svelte';
   import ResourceId from '$lib/components/resource-id.svelte';
   import TableCard from '$lib/components/table-card.svelte';
+  import ActorName from '$lib/components/actor-name.svelte';
   import TransactionStatusBadge from '$lib/components/transaction-status-badge.svelte';
   import { Button } from '$lib/components/ui/button/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
@@ -17,6 +18,7 @@
   import * as Table from '$lib/components/ui/table/index.js';
   import { formatDateTime } from '$lib/format';
   import { i18n, transactionStatusLabel } from '$lib/i18n/i18n.svelte';
+  import { identity } from '$lib/identity.svelte';
   import { EXPIRY_WINDOWS, expiresBefore } from '$lib/transactions';
 
   /** Taille d'une page de transactions. */
@@ -95,11 +97,15 @@
     reference = params.get('reference') ?? '';
   }
 
-  // À l'arrivée sur la page, et à chaque navigation vers elle (lien du menu ou du tableau de bord), les filtres
-  // reprennent ceux de l'adresse.
-  afterNavigate(() => {
-    filtersFromUrl();
-    apply();
+  // À l'affichage de la page, et à chaque navigation vers elle (lien du menu ou du tableau de bord), les filtres
+  // reprennent ceux de l'adresse. Pas afterNavigate : la page n'est montée qu'une fois l'identité chargée, après la
+  // première navigation, qu'elle manquerait.
+  $effect(() => {
+    void page.url.search;
+    untrack(() => {
+      filtersFromUrl();
+      apply();
+    });
   });
 </script>
 
@@ -161,6 +167,9 @@
           <Table.Head>{i18n.t.common.createdAt}</Table.Head>
           <Table.Head>{i18n.t.transactions.expiresAt}</Table.Head>
           <Table.Head>{i18n.t.transactions.closedAt}</Table.Head>
+          {#if identity.securityEnabled}
+            <Table.Head>{i18n.t.transactions.openedBy}</Table.Head>
+          {/if}
         </Table.Row>
       </Table.Header>
       <Table.Body>
@@ -179,6 +188,9 @@
             <Table.Cell>{formatDateTime(transaction.createdAt, i18n.locale)}</Table.Cell>
             <Table.Cell>{formatDateTime(transaction.expiresAt, i18n.locale)}</Table.Cell>
             <Table.Cell>{formatDateTime(transaction.closedAt, i18n.locale)}</Table.Cell>
+            {#if identity.securityEnabled}
+              <Table.Cell><ActorName actor={transaction.openedBy} /></Table.Cell>
+            {/if}
           </Table.Row>
         {/each}
       </Table.Body>

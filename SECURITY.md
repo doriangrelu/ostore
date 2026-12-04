@@ -20,8 +20,8 @@ OStore est en cours de construction (voir la [roadmap](docs/PLAN.md#5-roadmap-pa
 - sécurité coupée (`ostore.security.enabled=false`, développement seulement), OStore n'écoute que sur `127.0.0.1` ;
   la console est désactivée par défaut.
 
-Limite connue, pas une vulnérabilité à signaler : une transaction n'est pas encore rattachée à celui qui l'a ouverte,
-tout détenteur du droit d'écriture peut la valider ou l'abandonner (tâche T5.6). Les valeurs de l'exemple Docker
+Une transaction est partagée par conception : tout détenteur du droit d'écriture peut y déposer, la valider ou
+l'abandonner ; OStore trace qui l'a ouverte, close et prolongée, sans rien refuser. Les valeurs de l'exemple Docker
 Compose (mots de passe, secrets, Keycloak en mode développement) sont faites pour un essai local, pas pour la
 production.
 

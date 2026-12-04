@@ -11,6 +11,7 @@
   import { toast } from 'svelte-sonner';
   import { type ObjectSummary, type Problem, type Transaction, api } from '$lib/api/client';
   import { attempt, notifyProblem } from '$lib/api/problem';
+  import ActorName from '$lib/components/actor-name.svelte';
   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
   import EmptyState from '$lib/components/empty-state.svelte';
   import ExtendDialog from '$lib/components/extend-dialog.svelte';
@@ -177,6 +178,18 @@
         {#if transaction.closedAt}
           <dt class="text-muted-foreground">{i18n.t.transactions.closedAt}</dt>
           <dd>{formatDateTime(transaction.closedAt, i18n.locale)}</dd>
+        {/if}
+        {#if transaction.openedBy}
+          <dt class="text-muted-foreground">{i18n.t.transactions.openedBy}</dt>
+          <dd><ActorName actor={transaction.openedBy} /></dd>
+        {/if}
+        {#if transaction.lastExtendedBy}
+          <dt class="text-muted-foreground">{i18n.t.transactions.lastExtendedBy}</dt>
+          <dd><ActorName actor={transaction.lastExtendedBy} /></dd>
+        {/if}
+        {#if transaction.closedBy}
+          <dt class="text-muted-foreground">{i18n.t.transactions.closedBy}</dt>
+          <dd><ActorName actor={transaction.closedBy} /></dd>
         {/if}
         <dt class="text-muted-foreground">{i18n.t.transactions.objectCount}</dt>
         <dd>{transaction.objectCount ?? 0}</dd>

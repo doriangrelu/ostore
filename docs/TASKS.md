@@ -68,7 +68,7 @@ suite du jalon M4.
 | T3b.11 🔒 | CI et défauts réseau : `SONAR_TOKEN` limité à l'étape Sonar, `persist-credentials: false` sur les checkouts ; écoute sur `127.0.0.1` par défaut jusqu'à M5 (décision du 2026-11-30) | ✅ | CI verte ; TI verts sur `127.0.0.1`. Somme SHA-256 du wrapper Maven écartée le 2026-11-30 (téléchargement refusé), en suivi |
 
 Suivis hors de ce jalon : listage par préfixe en O(taille du bucket) et rétention de `OST_TRANSACTION`
-(M7, exploitation) ; transaction rattachée à un principal (T5.6) ; refuser les
+(M7, exploitation) ; acteurs des transactions (T5.6) ; refuser les
 caractères de mise en forme Unicode (bidi, catégorie Cf) dans les noms d'objets, qui maquillent l'extension
 du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 
@@ -100,7 +100,7 @@ du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 | T5.3 | Droits globaux tirés d'un claim configurable, contrôle par route, `GET /api/v1/me` ; contrat et OpenAPI | ✅ | ✔ `SecurityJwtPostgresIT`, `SecurityOpaquePostgresIT` (chaque droit sur ses routes, `403` sinon), `SecurityRolesClaimPostgresIT` (`realm_access.roles`), `SecurityPropertiesTest` ; CI verte |
 | T5.4 | Console : connexion OIDC côté serveur, session + CSRF sur `/api`, déconnexion, actions masquées selon les droits | ✅ | ✔ `ConsoleLoginPostgresIT` (connexion, droits du jeton d'accès, CSRF, 401 sans boucle, déconnexion, jeton sans session), `login.test.ts`, `rights.test.ts` ; vérification manuelle (Keycloak local, lecteur et administrateur) ; CI verte |
 | T5.5 | Documentation (guide, configuration Keycloak d'exemple, Docker, SECURITY.md), CSP complète de la console, démonstration | ✅ | ✔ `ConsolePostgresIT` (CSP de la page) ; aucune violation CSP sur les écrans, sécurité active ; Docker Compose lancé sur volumes vides : jetons `curl` acceptés (bucket `201` par `demo-admin`, dépôt `201` et drivers `403` pour `demo-app`), console en `reader` (lecture seule) et `admin`, déconnexion ; CI verte |
-| T5.6 | Transaction rattachée au principal qui l'a ouverte : seul lui (ou l'administration) la valide, l'abandonne ou la prolonge | ⬜ | TI : un autre client avec le droit d'écriture reçoit `403` ; l'administration garde la main ; doc et SECURITY.md à jour |
+| T5.6 | Transactions partagées, acteurs tracés (ADR-0008 §5) : qui ouvre, clôt et prolonge en dernier (sujet du jeton et nom lisible), dans l'API et la console ; aucune opération réservée (décision du 2026-12-04) | ✅ | ✔ `TransactionTest`, `ActorTest`, `SecurityJwtPostgresIT` et `SecurityOpaquePostgresIT` (`should_record_who_acts_on_a_transaction`, transaction implicite comprise), `SecurityDisabledPostgresIT` (rien tracé), `ConsoleLoginPostgresIT` (nom de l'administrateur) ; console vérifiée ; CI verte |
 
 ## M6 — Multipart · M7 — Exploitation · M8 — Release
 

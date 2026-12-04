@@ -4,7 +4,8 @@
   ADR-0014 (plus d'API S3, donc plus de SigV4 : seule l'API JSON est à protéger) ; options tranchées par l'utilisateur
   le 2026-12-03 : OAuth2 au choix JWT ou jeton opaque, connexion de la console par code d'autorisation côté serveur,
   droits globaux tirés d'un claim configurable, console en session avec CSRF, sécurité active par défaut et
-  désactivable, écoute ouverte quand elle est active, TI avec un vrai Keycloak (Testcontainers).
+  désactivable, écoute ouverte quand elle est active, TI avec un vrai Keycloak (Testcontainers). Révisé le
+  2026-12-04 (choix utilisateur, T5.6) : transactions partagées entre appelants, acteurs tracés (§5).
 
 ## Contexte
 Jusqu'ici, l'API et la console ne sont pas authentifiées : OStore n'écoute que sur `127.0.0.1` et la console est
@@ -94,7 +95,18 @@ plutôt qu'un jeton obtenu par la SPA (exposé au JavaScript) ou un compte local
   session, n'en reçoivent pas les droits et ne reçoivent ni cookie de session ni `XSRF-TOKEN` (revue de T5.4,
   2026-12-03). Un appel anonyme ne crée pas de session.
 
-### 5. Tests
+### 5. Transactions partagées, acteurs tracés
+- Une transaction est **partagée par conception** : un service y dépose, un autre la valide ou l'abandonne. Aucune
+  opération n'est réservée à celui qui l'a ouverte ; le droit d'écriture suffit (§3). Décision de l'utilisateur,
+  2026-12-04.
+- OStore **trace** qui l'a ouverte, qui l'a close (validation ou annulation) et qui l'a prolongée en dernier : le
+  sujet du jeton (`sub`, nom de l'authentification) et le nom lisible du moment (`preferred_username`, sinon le
+  sujet ; même règle que `GET /api/v1/me`). Une expiration n'a pas d'acteur ; sécurité coupée, rien n'est tracé.
+- Les cas d'usage reçoivent l'appelant par un port (`CurrentActor`) pour l'enregistrer, sans contrôler de droit :
+  le contrôle reste par route (§3).
+- Exposé dans les réponses de transaction (`openedBy`, `closedBy`, `lastExtendedBy`) et dans la console.
+
+### 6. Tests
 - TI traversants (ADR-0011) contre un **Keycloak en Testcontainers** (directive de l'utilisateur, 2026-12-03) : un
   realm de test importé, des clients pour un appelant par droit, l'introspection et la console.
 - Scénarios : sans jeton `401`, jeton d'un autre émetteur `401`, droits insuffisants `403`, chaque droit sur ses

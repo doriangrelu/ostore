@@ -142,6 +142,7 @@
       "defaultClientScopes": [
         "basic",
         "roles",
+        "profile",
         "ostore-audience"
       ],
       "optionalClientScopes": []
@@ -159,6 +160,7 @@
       "defaultClientScopes": [
         "basic",
         "roles",
+        "profile",
         "ostore-audience"
       ],
       "optionalClientScopes": []

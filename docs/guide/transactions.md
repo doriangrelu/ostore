@@ -48,6 +48,11 @@ curl -s -X POST 'http://127.0.0.1:8080/api/v1/buckets/demo/objects?name=a.pdf' \
 curl -s -X POST http://127.0.0.1:8080/api/v1/transactions/<txId>/commit
 ```
 
+Une transaction est partagée : n'importe quel appelant qui a le droit d'écriture peut y déposer, la valider,
+l'annuler ou la prolonger, par exemple un service qui dépose les pièces et un autre qui valide le dossier. Sécurité
+active, la réponse dit qui l'a ouverte, close et prolongée en dernier (`openedBy`, `closedBy`, `lastExtendedBy` :
+sujet du jeton et nom lisible), pour savoir qui a fait quoi, jamais pour refuser.
+
 ### Transaction implicite : un seul fichier
 
 L'en-tête `X-OStore-Pending-Ttl` crée la transaction à la volée, pour ce seul dépôt :

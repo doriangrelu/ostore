@@ -51,6 +51,7 @@ export type ObjectSummary = Schemas['ObjectSummaryResponse'];
 export type Identity = Schemas['IdentityResponse'];
 export type Problem = Schemas['ProblemDetail'];
 export type Transaction = Schemas['TransactionResponse'];
+export type Actor = Schemas['ActorResponse'];
 export type TransactionSummary = Schemas['TransactionSummaryResponse'];
 export type TransactionStatus = NonNullable<Transaction['status']>;
 

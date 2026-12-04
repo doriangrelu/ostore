@@ -171,7 +171,6 @@ Le détail des tâches est dans [TASKS.md](TASKS.md).
 
 | Risque | Mitigation |
 |---|---|
-| Transactions non rattachées à un principal : tout détenteur du droit d'écriture peut valider ou abandonner celle d'un autre | T5.6 ; d'ici là, un même droit d'écriture ne se donne qu'à des clients de confiance mutuelle |
 | Clés d'objet jusqu'à 1024 octets → limites de taille d'index (Oracle ~6,4 Ko, PG ~2,7 Ko) | `VARCHAR2(1024 CHAR)` OK en composite ; test explicite sur clés longues multi-octets |
 | Divergence des scripts PG / Oracle | Tests de migration automatisés sur les 2 SGBD + même numérotation |
 | Streaming et virtual threads | Pas de `synchronized` long ni de buffer mémoire ; tests de charge légers en M6 |
