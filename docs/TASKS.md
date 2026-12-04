@@ -68,7 +68,7 @@ suite du jalon M4.
 | T3b.11 🔒 | CI et défauts réseau : `SONAR_TOKEN` limité à l'étape Sonar, `persist-credentials: false` sur les checkouts ; écoute sur `127.0.0.1` par défaut jusqu'à M5 (décision du 2026-11-30) | ✅ | CI verte ; TI verts sur `127.0.0.1`. Somme SHA-256 du wrapper Maven écartée le 2026-11-30 (téléchargement refusé), en suivi |
 
 Suivis hors de ce jalon : listage par préfixe en O(taille du bucket) et rétention de `OST_TRANSACTION`
-(M7, exploitation) ; acteurs des transactions (T5.6) ; refuser les
+(M7, exploitation) ; acteurs des transactions (fait en T5.6) ; refuser les
 caractères de mise en forme Unicode (bidi, catégorie Cf) dans les noms d'objets, qui maquillent l'extension
 du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 

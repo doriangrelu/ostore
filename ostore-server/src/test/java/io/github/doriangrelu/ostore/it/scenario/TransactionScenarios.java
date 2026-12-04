@@ -27,6 +27,7 @@ import io.github.doriangrelu.ostore.contract.dto.ObjectSummaryResponse;
 import io.github.doriangrelu.ostore.contract.dto.OpenTransactionRequest;
 import io.github.doriangrelu.ostore.contract.dto.TransactionStatus;
 import io.github.doriangrelu.ostore.contract.dto.TransactionSummaryResponse;
+import io.github.doriangrelu.ostore.it.support.FixedActor;
 import io.github.doriangrelu.ostore.it.support.IntegrationScenario;
 import java.io.ByteArrayInputStream;
 import java.time.Duration;
@@ -346,6 +347,34 @@ public interface TransactionScenarios extends IntegrationScenario {
                 .isEqualTo("INVALID_CONTINUATION_TOKEN");
         transactions().rollback(soon.id());
         transactions().rollback(later.id());
+    }
+
+    @Test
+    default void should_record_the_actors_of_a_transaction() {
+        var actor = FixedActor.EXPECTED;
+        var reference = "actors-" + UUID.randomUUID();
+
+        // When : une transaction est ouverte, prolongée puis validée ; une autre est annulée
+        var opened = transactions().open(new OpenTransactionRequest(Duration.ofMinutes(5), reference));
+        var extended = transactions().extend(opened.id(), new ExtendTransactionRequest(Duration.ofMinutes(30)));
+        var committed = transactions().commit(opened.id());
+        var other = transactions().open(new OpenTransactionRequest(Duration.ofMinutes(5), reference));
+        var rolledBack = transactions().rollback(other.id());
+
+        // Then : chaque acteur est relu de la base
+        assertThat(opened.openedBy()).isEqualTo(actor);
+        assertThat(extended.lastExtendedBy()).isEqualTo(actor);
+        assertThat(committed.closedBy()).isEqualTo(actor);
+        assertThat(rolledBack.closedBy()).isEqualTo(actor);
+        var reloaded = transactions().get(opened.id());
+        assertThat(reloaded.openedBy()).isEqualTo(actor);
+        assertThat(reloaded.lastExtendedBy()).isEqualTo(actor);
+        assertThat(reloaded.closedBy()).isEqualTo(actor);
+
+        // And : la liste montre qui a ouvert
+        assertThat(transactions().list(null, reference, null, 10, null).transactions())
+                .extracting(TransactionSummaryResponse::openedBy)
+                .containsExactly(actor, actor);
     }
 
     @Test

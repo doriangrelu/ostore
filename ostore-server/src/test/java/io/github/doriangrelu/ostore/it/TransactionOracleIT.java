@@ -16,6 +16,10 @@
 package io.github.doriangrelu.ostore.it;
 
 import io.github.doriangrelu.ostore.it.scenario.TransactionScenarios;
+import io.github.doriangrelu.ostore.it.support.FixedActor;
 import io.github.doriangrelu.ostore.it.support.OracleIntegrationTest;
+import org.springframework.context.annotation.Import;
 
+/** Scénarios des transactions, avec un acteur fixe pour éprouver la persistance des acteurs. */
+@Import(FixedActor.class)
 class TransactionOracleIT extends OracleIntegrationTest implements TransactionScenarios {}
