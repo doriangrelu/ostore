@@ -113,7 +113,7 @@ L'image est publiée dans le registre GitHub : `ghcr.io/doriangrelu/ostore`
 | Console d'administration | Fait |
 | Réglages de stockage par bucket, drivers décrits | Fait |
 | Authentification de l'API et de la console | Fait |
-| Multipart à l'initiative du client | API faite, console à venir (M6) |
+| Multipart à l'initiative du client | API et console faites (M6) |
 | Exploitation : migrations rendues en SQL, tablespaces Oracle | À venir (M7) |
 | Première release publique | À venir (M8) |
 

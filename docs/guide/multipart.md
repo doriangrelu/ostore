@@ -125,6 +125,6 @@ délai de lecture plus court coupe la connexion alors que l'assemblage continue.
   **vide**, sans envoi ; si le client valide alors la transaction, cet objet vide devient actif. Le risque est étroit
   mais pas supprimé : ne valider la transaction qu'après avoir reçu la réponse de chaque démarrage et finalisé
   chaque envoi.
-- La console envoie encore en un seul flux (envoi en parties à venir).
+- La console envoie en parties à partir de 100 Mio ([console](../console.md)) ; en dessous, en un seul flux.
 - Pas de lecture d'un envoi non finalisé, ni d'URL signées vers le backend de stockage.
 - Les parties reçues occupent le stockage jusqu'à la finalisation, l'abandon ou l'expiration de la transaction.

@@ -75,9 +75,24 @@ avec `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy`.
 |---|---|
 | Tableau de bord | Nombre de buckets, de transactions ouvertes et proches de l'échéance, prochaines échéances, volume par bucket et par driver ; actualisé toutes les 30 s |
 | Buckets | Liste avec le driver de chacun, création (choix du driver, de la stratégie de chemins et de l'emplacement), suppression ; détail avec driver, nombre d'objets et volume, réglages de stockage modifiables (blobs existants laissés en place, tous déplacés en tâche de fond, ou déplacés au fil des lectures ; progression et relance des échecs), objets filtrés par nom |
-| Objets | Détail et métadonnées, emplacement du blob (driver, chemin enregistré, adresse sur le support, révision ; signalé s'il suit d'anciens réglages), dépôt en flux, téléchargement (toujours en pièce jointe), remplacement, copie, suppression |
+| Objets | Détail et métadonnées, emplacement du blob (driver, chemin enregistré, adresse sur le support, révision ; signalé s'il suit d'anciens réglages), dépôt en flux (en parties au-delà de 100 Mio, voir ci-dessous), téléchargement (toujours en pièce jointe), remplacement, copie, suppression |
 | Transactions | Liste filtrée par statut, référence et échéance, avec qui l'a ouverte (sécurité active) ; détail, qui l'a ouverte, prolongée en dernier et close (nom lisible, sujet du jeton au survol), et objets ; validation, abandon, prolongation |
 | Drivers | Instances configurées : description, type, stratégie de chemins, réglages non secrets (jamais les identifiants), buckets qui les utilisent |
+
+### Dépôt et remplacement d'un gros fichier
+
+À partir de **100 Mio**, la fenêtre de dépôt ou de remplacement envoie le fichier **en parties** (voir
+[Envoi en plusieurs parties](guide/multipart.md)) plutôt qu'en un seul flux :
+
+- parties de 16 Mio, **4 en parallèle** ; chaque partie échouée est renvoyée jusqu'à 3 fois avant de renoncer ;
+- une **barre de progression** suit les octets acquittés par le serveur ;
+- **Annuler** pendant l'envoi l'abandonne côté serveur (les parties reçues sont supprimées) ;
+- si une partie ne passe pas (réseau coupé, par exemple), l'envoi reste ouvert : **Reprendre** ne renvoie que les parties
+  absentes du serveur. Le fichier, le nom et les métadonnées sont alors figés. Fermer la fenêtre abandonne l'envoi ;
+- sans en-tête de transaction : à la fin, l'objet créé ou au contenu remplacé est **actif** ; pendant l'envoi, un
+  remplacement verrouille l'objet et le contenu actuel reste servi ;
+- en dessous du seuil, ou si le serveur désactive l'envoi en parties (`501 MULTIPART_DISABLED`), l'envoi reste en un
+  seul flux. Le seuil et la taille des parties sont des constantes de la console.
 
 Toute action définitive passe par une confirmation. L'interface existe en anglais et en français, en thème clair ou
 sombre (celui du système par défaut).

@@ -14,7 +14,7 @@
   import { untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { type Bucket, type ObjectSummary, api } from '$lib/api/client';
-  import { type ContentUpload, uploadObject } from '$lib/api/objects';
+  import { type ContentUpload, type UploadControl, uploadObject } from '$lib/api/objects';
   import { attempt, notifyProblem } from '$lib/api/problem';
   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
   import ContentDialog from '$lib/components/content-dialog.svelte';
@@ -98,8 +98,8 @@
     return `${resolve('/objects/[id]', { id: objectId })}?bucket=${encodeURIComponent(name)}`;
   }
 
-  async function upload(content: ContentUpload): Promise<boolean> {
-    const result = await attempt(() => uploadObject(name, content));
+  async function upload(content: ContentUpload, control: UploadControl): Promise<boolean> {
+    const result = await attempt(() => uploadObject(name, content, control));
     if (!result) {
       return false;
     }

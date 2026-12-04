@@ -12,7 +12,7 @@
   import { untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { type ObjectDetails, api, contentUrl } from '$lib/api/client';
-  import { type ContentUpload, replaceObject } from '$lib/api/objects';
+  import { type ContentUpload, type UploadControl, replaceObject } from '$lib/api/objects';
   import { attempt, notifyProblem } from '$lib/api/problem';
   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
   import ContentDialog from '$lib/components/content-dialog.svelte';
@@ -68,8 +68,8 @@
     }
   }
 
-  async function replace(content: ContentUpload): Promise<boolean> {
-    const result = await attempt(() => replaceObject(id, content));
+  async function replace(content: ContentUpload, control: UploadControl): Promise<boolean> {
+    const result = await attempt(() => replaceObject(id, content, control));
     if (!result) {
       return false;
     }

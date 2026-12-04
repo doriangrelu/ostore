@@ -48,6 +48,7 @@ export type StorageMigrationMode = NonNullable<Schemas['UpdateBucketStorageReque
 export type ObjectDetails = Schemas['ObjectResponse'];
 export type ObjectStorage = Schemas['ObjectStorageResponse'];
 export type ObjectSummary = Schemas['ObjectSummaryResponse'];
+export type UploadDetails = Schemas['UploadResponse'];
 export type Identity = Schemas['IdentityResponse'];
 export type Problem = Schemas['ProblemDetail'];
 export type Transaction = Schemas['TransactionResponse'];
