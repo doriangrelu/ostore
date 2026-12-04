@@ -44,7 +44,9 @@ class MultipartPostgresIT extends PostgresIntegrationTest implements MultipartSc
     /**
      * Preuve de charge légère d'ADR-0010 : plusieurs centaines de Mio envoyés en parties parallèles, assemblés et
      * relus avec un tas JVM plus petit que le fichier (voir {@code -Xmx} des TI dans le POM parent). Client et
-     * serveur partagent ce tas : tout chargement d'une partie ou du contenu en mémoire ferait échouer le test.
+     * serveur partagent ce tas : tout chargement du contenu entier en mémoire (600 Mio) ferait échouer le test. Les parties
+     * (8 fils x 16 Mio) tiendraient dans le tas : le test ne prouve pas qu'une partie n'est jamais tamponnée, seulement
+     * que le contenu n'est jamais tenu en entier, ni à l'envoi, ni à l'assemblage, ni à la relecture.
      */
     @Test
     void should_upload_hundreds_of_megabytes_in_parallel_parts_with_bounded_memory() throws Exception {
