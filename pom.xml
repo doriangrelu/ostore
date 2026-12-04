@@ -58,7 +58,7 @@
         <!-- Versions non gérées par Spring Boot -->
         <springdoc.version>3.1.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
-        <aws-sdk.version>2.55.5</aws-sdk.version>
+        <aws-sdk.version>2.59.15</aws-sdk.version>
         <!-- Keycloak en Testcontainers pour les TI de sécurité (ADR-0008) ; 4.4.x = Testcontainers 2.0 -->
         <testcontainers-keycloak.version>4.4.0</testcontainers-keycloak.version>
         <frontend-maven-plugin.version>1.15.1</frontend-maven-plugin.version>
