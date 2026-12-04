@@ -161,6 +161,7 @@ async function complete(
   etags: Map<number, string>,
   options: MultipartOptions,
 ): Promise<ObjectDetails> {
+  options.onCompleting?.();
   try {
     return await options.api.complete(
       uploadId,

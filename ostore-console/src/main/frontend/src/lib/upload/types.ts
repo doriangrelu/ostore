@@ -44,6 +44,8 @@ export interface MultipartOptions {
   retryDelayMs?: number;
   /** Octets acquittés par le serveur, sur le total du fichier. */
   onProgress?: (sent: number, total: number) => void;
+  /** Toutes les parties sont parties, la finalisation commence : elle ne s'annule plus. */
+  onCompleting?: () => void;
   signal?: AbortSignal;
 }
 

@@ -15,8 +15,8 @@
   /**
    * Choix d'un fichier, de son nom (prérempli avec celui du fichier, modifiable) et de ses métadonnées, pour un dépôt
    * ou un remplacement. onsubmit renvoie true quand l'envoi a réussi : la fenêtre se ferme alors. Un gros fichier part en
-   * parties : barre de progression, Annuler (abandonne l'envoi) et, après une interruption, Reprendre (renvoie les
-   * seules parties manquantes ; le fichier ne change plus).
+   * parties : barre de progression, Annuler (abandonne l'envoi, désactivé pendant la finalisation, qui ne s'annule
+   * plus) et, après une interruption, Reprendre (renvoie les seules parties manquantes ; le fichier ne change plus).
    */
   let {
     open = $bindable(false),
@@ -42,6 +42,8 @@
   let progress = $state<number | undefined>();
   /** Envoi en parties interrompu, repris par « Reprendre » ou abandonné à la fermeture. */
   let resumeId = $state<string | undefined>();
+  /** Finalisation en cours : le serveur assemble les parties, l'envoi ne peut plus être annulé. */
+  let completing = $state(false);
   let controller: AbortController | undefined;
 
   const parsed = $derived(parseMetadata(metadataText));
@@ -102,6 +104,7 @@
       signal: controller.signal,
       resumeId,
       onProgress: (sent, total) => (progress = total > 0 ? sent / total : 0),
+      onCompleting: () => (completing = true),
     };
     busy = true;
     try {
@@ -111,6 +114,7 @@
       interrupted(error);
     } finally {
       busy = false;
+      completing = false;
       controller = undefined;
     }
   }
@@ -178,7 +182,7 @@
         <p class="text-destructive text-sm">{i18n.t.objects.uploadInterrupted}</p>
       {/if}
       <Dialog.Footer>
-        <Button variant="outline" onclick={cancel}>{i18n.t.common.cancel}</Button>
+        <Button variant="outline" disabled={completing} onclick={cancel}>{i18n.t.common.cancel}</Button>
         <Button type="submit" disabled={busy || !file || !parsed.ok}>
           {resumeId === undefined ? submitLabel : i18n.t.objects.resume}
         </Button>

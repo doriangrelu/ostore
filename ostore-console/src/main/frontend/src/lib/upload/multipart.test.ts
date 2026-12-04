@@ -197,6 +197,20 @@ describe('uploadInParts', () => {
     expect(seen).toEqual([...seen].sort((a, b) => a - b));
   });
 
+  it('announces the completion once every part is sent, just before completing', async () => {
+    const api = new FakeApi();
+    const events: string[] = [];
+    const complete = api.complete.bind(api);
+    api.complete = async (uploadId, parts) => {
+      events.push('complete');
+      return complete(uploadId, parts);
+    };
+
+    await uploadInParts(fileOf(40 * MIB), { bucket: 'demo' }, { api, ...quick, onCompleting: () => events.push(`completing after ${api.sent.length} parts`) });
+
+    expect(events).toEqual(['completing after 3 parts', 'complete']);
+  });
+
   it('aborts the upload when cancelled', async () => {
     const api = new FakeApi();
     const controller = new AbortController();

@@ -86,7 +86,8 @@ avec `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy`.
 
 - parties de 16 Mio, **4 en parallèle** ; chaque partie échouée est renvoyée jusqu'à 3 fois avant de renoncer ;
 - une **barre de progression** suit les octets acquittés par le serveur ;
-- **Annuler** pendant l'envoi l'abandonne côté serveur (les parties reçues sont supprimées) ;
+- **Annuler** pendant l'envoi l'abandonne côté serveur (les parties reçues sont supprimées) ; une fois toutes les
+  parties envoyées, la finalisation ne s'annule plus : le bouton est désactivé jusqu'à sa fin ;
 - si une partie ne passe pas (réseau coupé, par exemple), l'envoi reste ouvert : **Reprendre** ne renvoie que les parties
   absentes du serveur. Le fichier, le nom et les métadonnées sont alors figés. Fermer la fenêtre abandonne l'envoi ;
 - sans en-tête de transaction : à la fin, l'objet créé ou au contenu remplacé est **actif** ; pendant l'envoi, un

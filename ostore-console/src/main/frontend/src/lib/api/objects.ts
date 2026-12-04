@@ -15,6 +15,8 @@ export interface ContentUpload {
 export interface UploadControl {
   /** Octets acquittés par le serveur, sur le total du fichier. */
   onProgress?: (sent: number, total: number) => void;
+  /** La finalisation de l'envoi en parties commence : l'envoi ne s'annule plus. */
+  onCompleting?: () => void;
   signal?: AbortSignal;
   /** Identifiant de l'envoi à reprendre, tel que le porte ResumableUploadError. */
   resumeId?: string;
@@ -54,6 +56,7 @@ function send(
       metadata: upload.metadata,
     },
     onProgress: control.onProgress,
+    onCompleting: control.onCompleting,
     signal: control.signal,
   };
 
