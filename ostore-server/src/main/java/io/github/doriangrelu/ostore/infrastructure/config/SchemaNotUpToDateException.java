@@ -37,12 +37,27 @@ public class SchemaNotUpToDateException extends RuntimeException {
      */
     public SchemaNotUpToDateException(
             String expectedVersion, @Nullable String foundVersion, List<String> pendingOrDivergentScripts) {
+        this(expectedVersion, foundVersion, pendingOrDivergentScripts, null);
+    }
+
+    /**
+     * @param expectedVersion version de la dernière migration embarquée
+     * @param foundVersion version actuelle du schéma, absente si aucune migration n'est appliquée
+     * @param pendingOrDivergentScripts scripts en attente ou dont l'historique diverge
+     * @param diagnosis diagnostic de Flyway (raison des divergences), ajouté au message s'il est présent
+     */
+    public SchemaNotUpToDateException(
+            String expectedVersion,
+            @Nullable String foundVersion,
+            List<String> pendingOrDivergentScripts,
+            @Nullable String diagnosis) {
         super(("Database schema is not up to date: expected version %s, found %s; pending or divergent: %s."
-                        + " Apply the SQL rendered by \"render-sql\" or set ostore.database.migrate=true.")
+                        + " Apply the SQL rendered by \"render-sql\" or set ostore.database.migrate=true.%s")
                 .formatted(
                         expectedVersion,
                         foundVersion == null ? "none" : foundVersion,
-                        String.join(", ", pendingOrDivergentScripts)));
+                        String.join(", ", pendingOrDivergentScripts),
+                        diagnosis == null ? "" : " Flyway: " + diagnosis));
         this.expectedVersion = expectedVersion;
         this.foundVersion = foundVersion;
         this.pendingOrDivergentScripts = List.copyOf(pendingOrDivergentScripts);

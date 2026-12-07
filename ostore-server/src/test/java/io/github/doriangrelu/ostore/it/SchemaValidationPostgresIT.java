@@ -20,10 +20,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.doriangrelu.ostore.contract.constant.ApiPaths;
 import io.github.doriangrelu.ostore.infrastructure.config.SchemaNotUpToDateException;
+import io.github.doriangrelu.ostore.infrastructure.properties.DatabaseProperties;
 import io.github.doriangrelu.ostore.it.client.OStoreRestClient;
 import io.github.doriangrelu.ostore.it.support.ApplicationLauncher;
 import io.github.doriangrelu.ostore.it.support.SchemaMigrations;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.Location;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,6 +90,46 @@ class SchemaValidationPostgresIT {
     }
 
     @Test
+    void should_prepare_the_database_as_the_application_configures_flyway() {
+        // Given : l'application démarrée sur un schéma préparé par le helper de test
+        SchemaMigrations.migrate(dataSource);
+
+        try (var context = startWithoutMigrating()) {
+            // Then : le helper configure Flyway comme l'application (locations, placeholders, table d'historique),
+            // pour qu'une évolution de l'une ne laisse pas l'autre derrière
+            var application = context.getBean(Flyway.class).getConfiguration();
+            var helper = SchemaMigrations.configure(dataSource, context.getBean(DatabaseProperties.class));
+
+            assertThat(descriptors(helper.getLocations())).isEqualTo(descriptors(application.getLocations()));
+            assertThat(helper.getPlaceholders()).isEqualTo(application.getPlaceholders());
+            assertThat(helper.getTable()).isEqualTo(application.getTable());
+        }
+    }
+
+    @Test
+    void should_start_on_a_schema_ahead_of_the_application() {
+        // Given : un schéma à jour, puis une migration d'une version plus récente de l'application (retour arrière
+        // du jar, montée de version progressive)
+        SchemaMigrations.migrate(dataSource);
+        new JdbcTemplate(dataSource).update("""
+                INSERT INTO ost_schema_history (installed_rank, version, description, type, script, checksum,
+                    installed_by, execution_time, success)
+                SELECT MAX(installed_rank) + 1, '9.9.9.001', 'future tables', 'SQL', 'V9_9_9_001__future_tables.sql',
+                    1, current_user, 0, TRUE
+                FROM ost_schema_history
+                """);
+
+        // When : l'application démarre sans migrer
+        try (var context = startWithoutMigrating()) {
+
+            // Then : elle tolère le schéma plus récent et sert l'API
+            var listed = new OStoreRestClient(ApplicationLauncher.baseUrl(context))
+                    .exchange(HttpMethod.GET, ApiPaths.BUCKETS, null);
+            assertThat(listed.getStatusCode().value()).isEqualTo(200);
+        }
+    }
+
+    @Test
     void should_refuse_to_start_on_a_schema_behind() {
         // Given : un schéma resté à une version antérieure
         SchemaMigrations.migrate(dataSource, "1.7.0.006");
@@ -118,16 +163,21 @@ class SchemaValidationPostgresIT {
         SchemaMigrations.migrate(dataSource);
         new JdbcTemplate(dataSource).update("UPDATE ost_schema_history SET checksum = 0 WHERE version = '1.0.0.001'");
 
-        // Then : l'application refuse de démarrer et nomme le script divergent
+        // Then : l'application refuse de démarrer, nomme le script divergent et donne le diagnostic de Flyway
         assertThatThrownBy(this::startWithoutMigrating)
                 .rootCause()
                 .isInstanceOf(SchemaNotUpToDateException.class)
-                .hasMessageContaining("V1_0_0_001__bucket_tables.sql");
+                .hasMessageContaining("V1_0_0_001__bucket_tables.sql")
+                .hasMessageContaining("checksum mismatch");
     }
 
     private ConfigurableApplicationContext startWithoutMigrating() {
         return ApplicationLauncher.start(
                 jdbcUrl, POSTGRES.getUsername(), POSTGRES.getPassword(), "ostore.database.migrate=false");
+    }
+
+    private static List<String> descriptors(Location[] locations) {
+        return Arrays.stream(locations).map(Location::getDescriptor).toList();
     }
 
     private static DriverManagerDataSource dataSource(String url) {

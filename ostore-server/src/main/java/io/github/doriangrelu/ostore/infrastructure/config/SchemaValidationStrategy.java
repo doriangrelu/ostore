@@ -17,15 +17,18 @@ package io.github.doriangrelu.ostore.infrastructure.config;
 
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.CoreErrorCode;
+import org.flywaydb.core.api.ErrorCode;
 import org.flywaydb.core.api.MigrationInfo;
 import org.flywaydb.core.api.MigrationInfoService;
 import org.flywaydb.core.api.MigrationVersion;
 import org.flywaydb.core.api.output.ValidateOutput;
 import org.flywaydb.core.api.output.ValidateResult;
-import org.flywaydb.core.api.pattern.ValidatePattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,37 +36,58 @@ import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 
 /**
  * Schéma appliqué à part ({@code ostore.database.migrate=false}, ADR-0005) : au démarrage, Flyway valide le schéma
- * au lieu de le migrer, et l'application refuse de démarrer s'il n'est pas à jour.
+ * au lieu de le migrer, et l'application refuse de démarrer s'il est en retard ou divergent.
  *
- * <p>La validation compte les migrations en attente (aucun motif d'exclusion), et ne crée rien : sur une base vide,
- * pas même la table d'historique. Elle se fait avec le compte de Flyway : {@code spring.flyway.user} s'il est fourni,
- * sinon celui de la source de données.
+ * <p>La validation suit les motifs d'exclusion configurés ({@code spring.flyway.ignore-migration-patterns}, par défaut
+ * {@code *:future} de Flyway) : une migration en attente ou divergente refuse le démarrage, un schéma plus récent que
+ * l'application est toléré, comme en migration au démarrage (retour arrière du jar, montée de version progressive).
+ * Elle ne crée rien : sur une base vide, pas même la table d'historique. Elle se fait avec le compte de Flyway :
+ * {@code spring.flyway.user} s'il est fourni, sinon celui de la source de données.
  */
 final class SchemaValidationStrategy implements FlywayMigrationStrategy {
 
     private static final Logger LOG = LoggerFactory.getLogger(SchemaValidationStrategy.class);
 
+    /** Erreurs de validation d'une migration seulement en attente. */
+    private static final Set<ErrorCode> NOT_APPLIED = Set.of(
+            CoreErrorCode.RESOLVED_VERSIONED_MIGRATION_NOT_APPLIED,
+            CoreErrorCode.RESOLVED_REPEATABLE_MIGRATION_NOT_APPLIED);
+
     @Override
     public void migrate(Flyway flyway) {
-        Flyway strict = Flyway.configure(flyway.getConfiguration().getClassLoader())
-                .configuration(flyway.getConfiguration())
-                .ignoreMigrationPatterns(new ValidatePattern[0])
-                .load();
-
-        ValidateResult result = strict.validateWithResult();
+        ValidateResult result = flyway.validateWithResult();
         if (result.validationSuccessful) {
             LOG.info("Database schema is up to date, validated without migrating (ostore.database.migrate=false)");
             return;
         }
 
-        MigrationInfoService info = strict.info();
+        MigrationInfoService info = flyway.info();
         MigrationInfo[] migrations = info.all();
         throw new SchemaNotUpToDateException(
                 expectedVersion(migrations),
                 versionOf(info.current()),
                 result.invalidMigrations.stream()
                         .map(invalid -> scriptOf(invalid, migrations))
-                        .toList());
+                        .toList(),
+                diagnosis(result));
+    }
+
+    /**
+     * Diagnostic de Flyway : la raison de chaque divergence (somme de contrôle, description, échec…), ou l'erreur
+     * générale. Les migrations simplement en attente n'y figurent pas : la liste des scripts les nomme déjà.
+     */
+    private static @Nullable String diagnosis(ValidateResult result) {
+        List<String> reasons = result.invalidMigrations.stream()
+                .map(invalid -> invalid.errorDetails)
+                .filter(details -> details != null && !NOT_APPLIED.contains(details.errorCode))
+                .map(details -> details.errorMessage)
+                .toList();
+        if (!reasons.isEmpty()) {
+            return String.join("; ", reasons);
+        }
+        return result.invalidMigrations.isEmpty() && result.errorDetails != null
+                ? result.errorDetails.errorMessage
+                : null;
     }
 
     /** Version de la dernière migration embarquée. */

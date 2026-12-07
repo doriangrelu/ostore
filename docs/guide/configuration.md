@@ -36,7 +36,7 @@ migré par Flyway au démarrage ; un schéma appliqué à part (par le DBA) est 
 | `spring.datasource.username` / `password` | Compte propriétaire du schéma |
 | `spring.datasource.hikari.maximum-pool-size` | `10` par défaut |
 | `spring.datasource.hikari.connection-timeout` | `30000` (millisecondes) |
-| `ostore.database.migrate` | `true` (défaut) : migration au démarrage ; `false` : schéma appliqué à part, validé au démarrage, refus de démarrer s'il n'est pas à jour |
+| `ostore.database.migrate` | `true` (défaut) : migration au démarrage ; `false` : schéma appliqué à part, validé au démarrage, refus de démarrer s'il est en retard ou divergent (un schéma plus récent est toléré) |
 | `spring.flyway.user` / `spring.flyway.password` | Compte de migration ou de validation, s'il diffère du compte de la source de données |
 
 **Dimensionner le pool** : avec les virtual threads, rien ne borne les requêtes simultanées ; au-delà du pool, une

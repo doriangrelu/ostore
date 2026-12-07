@@ -23,7 +23,10 @@
   - `ostore.database.migrate=false` : l'application ne migre jamais ; Flyway **valide** le schéma au démarrage,
     migrations en attente comprises, sans rien créer (pas même la table d'historique sur une base vide). Schéma en
     retard, vide ou divergent (somme de contrôle) : l'application refuse de démarrer, en donnant la version attendue
-    (dernière migration embarquée), la version trouvée et les scripts en attente ou divergents.
+    (dernière migration embarquée), la version trouvée, les scripts en attente ou divergents et le diagnostic de
+    Flyway. Un schéma plus récent que l'application est toléré, comme en migration au démarrage (retour arrière du
+    jar, montée de version progressive) : les motifs `spring.flyway.ignore-migration-patterns` (défaut de Flyway
+    `*:future`) s'appliquent.
   - Compte de migration distinct du compte applicatif : `spring.flyway.user` / `spring.flyway.password` (Spring
     Boot) ; le compte applicatif est celui de la source de données. Sans `spring.flyway.user`, la validation lit
     l'historique avec le compte applicatif (grant et synonyme sur la table d'historique).
