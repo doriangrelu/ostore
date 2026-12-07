@@ -175,6 +175,9 @@ schéma SQL complet PostgreSQL et Oracle.
 - **ops** : Document the M7 operations milestone ([36ac050](https://github.com/doriangrelu/ostore/commit/36ac0508ea95c6e5043bd1ee9bc6b392c41975b0))
 - **ops** : Mark M7 done in the README ([b2a5e48](https://github.com/doriangrelu/ostore/commit/b2a5e48dbb08e5175c41c9781f901da0249fab81))
 - **release** : Design and plan the v0.1.0 release milestone ([a5f8201](https://github.com/doriangrelu/ostore/commit/a5f82019f50037355c10a013fcd7f8d0d5c7da74))
+- **release** : Changelog and v0.1.0 notes ([782d29a](https://github.com/doriangrelu/ostore/commit/782d29a91638d66d644ec1845714a00c9560303b))
+- **release** : Document how to release OStore ([8a3c9b4](https://github.com/doriangrelu/ostore/commit/8a3c9b44a0deb6b8742bf495102b982dd8f48e8f))
+- **release** : Correct the failed release procedure ([c76ac86](https://github.com/doriangrelu/ostore/commit/c76ac86db64449a72918f1b09dc331f9682c9b51))
 
 ### Build et CI
 
