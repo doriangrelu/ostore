@@ -175,8 +175,8 @@ docker run --rm ghcr.io/doriangrelu/ostore render-sql --vendor postgresql > osto
   - PostgreSQL : `psql -v ON_ERROR_STOP=1 --single-transaction -f ostore.sql`. Le DDL de PostgreSQL étant
     transactionnel, une erreur n'applique rien.
   - Oracle : le fichier commence par les directives SQL\*Plus `WHENEVER SQLERROR EXIT FAILURE ROLLBACK` (arrêt à la
-    première erreur) et `SET DEFINE OFF` (`&` non interprété), et finit par `COMMIT;`. Les exécuter avec SQL\*Plus
-    ou SQLcl (`sqlplus OSTORE_OWNER@ORCL @ostore.sql`) ; un autre outil doit s'arrêter de même à la première erreur.
+    première erreur) et `SET DEFINE OFF` (`&` non interprété), et finit par `COMMIT;` puis `EXIT` (SQL\*Plus rend la main au
+    shell, sans `</dev/null`). Les exécuter avec SQL\*Plus ou SQLcl (`sqlplus OSTORE_OWNER@ORCL @ostore.sql`) ; un autre outil doit s'arrêter de même à la première erreur.
     Oracle valide chaque instruction DDL : un script interrompu en cours de route laisse ses premières instructions
     en place, à défaire avant d'appliquer de nouveau le SQL rendu avec `--from` la dernière version de
     `OST_SCHEMA_HISTORY`.

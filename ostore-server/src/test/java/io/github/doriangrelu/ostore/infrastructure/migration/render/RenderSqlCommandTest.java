@@ -130,7 +130,7 @@ class RenderSqlCommandTest {
     }
 
     @Test
-    void should_stop_oracle_at_the_first_error_and_commit_at_the_end() {
+    void should_stop_oracle_at_the_first_error_and_commit_then_exit_at_the_end() {
         var rendered = render("--vendor", "oracle");
 
         var lines = rendered.out().lines().filter(line -> !line.isBlank()).toList();
@@ -140,8 +140,7 @@ class RenderSqlCommandTest {
                         "WHENEVER SQLERROR EXIT FAILURE ROLLBACK",
                         "SET DEFINE OFF",
                         "CREATE TABLE \"OST_SCHEMA_HISTORY\" (")
-                .last()
-                .isEqualTo("COMMIT;");
+                .endsWith("COMMIT;", "EXIT");
         assertThat(rendered.out()).contains("NLS_LANG");
     }
 
@@ -152,6 +151,7 @@ class RenderSqlCommandTest {
         assertThat(rendered.out())
                 .contains("psql -v ON_ERROR_STOP=1 --single-transaction -f ")
                 .doesNotContain("COMMIT;")
+                .doesNotContain("EXIT")
                 .doesNotContain("WHENEVER");
     }
 
