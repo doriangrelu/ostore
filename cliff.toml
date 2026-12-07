@@ -1,0 +1,54 @@
+# Configuration de git-cliff : CHANGELOG.md et notes de release depuis les Conventional Commits
+# (docs/conventions/workflow.md). Le workflow de release génère les notes d'une version avec
+#   git cliff --tag v<version> --unreleased --strip all
+# Régénérer CHANGELOG.md en local (sans binaire git-cliff, image officielle épinglée par digest) :
+#   docker run --rm -v "$PWD":/app -w /app \
+#     ghcr.io/orhun/git-cliff/git-cliff@sha256:1e696a381a1b0366bb6ccbb6bd4e50e73473fda88eab3a757b95e0d0d66c9531 \
+#     --tag v<version> --unreleased -o CHANGELOG.md
+
+[changelog]
+header = """
+# Journal des modifications
+
+Modifications notables d'OStore, par version, générées depuis l'historique Git
+([Conventional Commits](https://www.conventionalcommits.org/fr/v1.0.0/)) par [git-cliff](https://git-cliff.org).
+
+"""
+# Une version : titre, puis un groupe par type ; portée en gras, lien vers le commit.
+# Le préfixe « <!-- n --> » des groupes fixe leur ordre et disparaît au rendu (striptags).
+body = """
+{% if version -%}
+## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else -%}
+## Non publié
+{% endif -%}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}** : {% endif %}{% if commit.breaking %}[**rupture**] {% endif %}\
+{{ commit.message | upper_first }} \
+([{{ commit.id | truncate(length=7, end="") }}](https://github.com/doriangrelu/ostore/commit/{{ commit.id }}))\
+{% endfor %}
+{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+protect_breaking_commits = false
+# Seuls les commits reconnus ci-dessous entrent dans le journal ; chore, test et style en sont omis.
+filter_commits = true
+commit_parsers = [
+    { message = "^feat", group = "<!-- 0 -->Fonctionnalités" },
+    { message = "^fix", group = "<!-- 1 -->Corrections" },
+    { message = "^perf", group = "<!-- 2 -->Performances" },
+    { message = "^refactor", group = "<!-- 3 -->Remaniements" },
+    { message = "^docs", group = "<!-- 4 -->Documentation" },
+    { message = "^(build|ci)", group = "<!-- 5 -->Build et CI" },
+    { message = "^(chore|test|style)", skip = true },
+]
+tag_pattern = "v[0-9]+\\.[0-9]+\\.[0-9]+.*"
+sort_commits = "oldest"

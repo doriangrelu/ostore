@@ -1,0 +1,210 @@
+# Release d'OStore depuis un tag vX.Y.Z : vérification complète, fichiers, notes, image et release GitHub
+# (docs/guide/releases.md). Rien n'est publié si une étape échoue ; le workflow ne commite rien.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  # Essai : même chemin qu'un tag, version = celle du pom sans « -SNAPSHOT » ; image construite sans être poussée,
+  # fichiers et notes conservés comme artefacts du run, pas de release GitHub.
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Essai (rien n'est publié)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Groupe distinct de celui de docker.yml (« docker-… »), que le job « image » appelle.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false   # ne jamais interrompre une publication en cours
+
+jobs:
+  prepare:
+    name: Check the version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      dry-run: ${{ steps.check.outputs.dry-run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0     # toutes les branches : le commit publié doit être atteignable depuis origin/main
+          persist-credentials: false
+
+      # Tag <-> pom, commit sur main, release seulement depuis un tag (hors essai). Sur un push de tag, `inputs`
+      # est vide : ce n'est jamais un essai.
+      - name: Check the tag, the pom version and main
+        id: check
+        run: |
+          .github/scripts/check-release-version.sh
+          echo "dry-run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          RELEASE_SHA: ${{ github.sha }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run == true }}
+
+  build:
+    name: Verify and build the release files
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('ostore-console/src/main/frontend/package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
+
+      # Version de la release fixée pour ce build seulement (aucun commit).
+      - name: Set the release version
+        run: ./mvnw -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      # Même vérification que la CI, TI Oracle comprises : rien n'est publié si elle échoue.
+      - name: Build and verify
+        run: ./mvnw -B -ntp verify
+
+      # Les cinq fichiers de la release ; le SQL est rendu par le jar construit, sans base (ni tablespace ni grants).
+      - name: Build the release files
+        run: |
+          jar="ostore-server-$VERSION.jar"
+          mkdir dist
+          cp "ostore-server/target/$jar" dist/
+          (cd dist && sha256sum "$jar" > "$jar.sha256")
+          java -jar "dist/$jar" render-sql --vendor postgresql --output "dist/ostore-schema-postgresql-$VERSION.sql"
+          java -jar "dist/$jar" render-sql --vendor oracle --output "dist/ostore-schema-oracle-$VERSION.sql"
+          cp ostore-console/src/main/frontend/openapi/ostore.json "dist/ostore-openapi-$VERSION.json"
+          ls -l dist
+          cat "dist/$jar.sha256"
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+
+      # Le jar seul, à la racine de l'artefact : docker.yml le copie tel quel dans l'image.
+      - name: Upload the jar for the image
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-jar
+          path: dist/ostore-server-${{ env.VERSION }}.jar
+          if-no-files-found: error
+
+  notes:
+    name: Release notes
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0     # historique et tags complets pour git-cliff
+          persist-credentials: false
+
+      # Sur un tag, ses commits seraient « publiés » et absents de --unreleased : le tag est retiré de ce clone
+      # seulement (rien n'est poussé), pour que tag et essai produisent les mêmes notes.
+      - name: Treat the version as unreleased
+        if: github.ref_type == 'tag'
+        run: git tag -d "v$VERSION"
+
+      - name: Generate the changes of the version
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          version: v2.14.2
+          config: cliff.toml
+          args: --tag v${{ env.VERSION }} --unreleased --strip all
+        env:
+          OUTPUT: changes.md
+
+      # Introduction rédigée de la version (docs/releases/v<version>.md), si elle existe, puis les modifications.
+      - name: Assemble the notes
+        run: |
+          intro="docs/releases/v$VERSION.md"
+          {
+            if [ -f "$intro" ]; then
+              cat "$intro"
+              echo
+            fi
+            cat changes.md
+          } > notes.md
+          cat notes.md
+
+      - name: Upload the notes
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-notes
+          path: notes.md
+          if-no-files-found: error
+
+  # Image construite depuis le jar même de la release ; poussée seulement hors essai.
+  image:
+    name: Image
+    needs: [prepare, build, notes]
+    permissions:
+      contents: read
+      packages: write        # exigé par docker.yml : un workflow appelé n'a pas plus de droits que son appelant
+    uses: ./.github/workflows/docker.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      jar-artifact: release-jar
+      push: ${{ needs.prepare.outputs.dry-run == 'false' }}
+
+  release:
+    name: GitHub release
+    needs: [prepare, build, notes, image]
+    if: needs.prepare.outputs.dry-run == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # création de la release
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: .
+
+      # --verify-tag : la release porte le tag poussé, jamais un tag créé ici. Une 0.x ou une préversion est une
+      # « prerelease ».
+      - name: Create the GitHub release
+        run: |
+          prerelease=()
+          if [[ "$VERSION" == 0.* || "$VERSION" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "v$VERSION" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "OStore $VERSION" \
+            --notes-file notes.md \
+            "${prerelease[@]}"
+        env:
+          GH_TOKEN: ${{ github.token }}
