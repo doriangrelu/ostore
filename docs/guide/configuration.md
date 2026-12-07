@@ -50,7 +50,7 @@ selon la base et le nombre d'instances d'OStore.
 | `ostore.database.table-tablespace` | Tablespace des tables (vide : celui du schéma) |
 | `ostore.database.index-tablespace` | Tablespace des index (vide : celui du schéma) |
 | `ostore.database.oracle.grants` | `true` : le propriétaire donne au compte applicatif la lecture et l'écriture des tables, la lecture de l'historique (`false` par défaut) |
-| `ostore.database.oracle.synonyms` | `true` : le propriétaire crée un synonyme de chaque table pour le compte applicatif (`false` par défaut) |
+| `ostore.database.oracle.synonyms` | `true` : le propriétaire crée un synonyme de chaque table pour le compte applicatif (`false` par défaut) ; sans `grants: true`, le DBA donne les droits lui-même |
 | `ostore.database.oracle.synonym-type` | `PRIVATE` (défaut, dans le schéma du compte applicatif) ou `PUBLIC` |
 | `ostore.database.oracle.schema-owner` | Propriétaire du schéma, exigé par `grants` ou `synonyms` ; schéma de Flyway par défaut |
 | `ostore.database.oracle.app-user` | Compte applicatif, exigé par `grants` ou `synonyms` |

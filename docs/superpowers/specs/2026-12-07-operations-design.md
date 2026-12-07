@@ -143,6 +143,19 @@ guide `deploiement.md` (sections Base de données, Oracle à deux comptes, sonde
 - **`HEALTHCHECK`** : si l'image `eclipse-temurin:25-jre` n'a ni `curl` ni `wget`, le réalisateur choisit un moyen
   sans alourdir l'image (le dire au plan).
 
+### Précisions de réalisation (2026-12-07)
+
+Constatées à la réalisation du jalon ; elles complètent les décisions ci-dessus sans les réécrire.
+
+- **Historique de Flyway sur Oracle** : le compte applicatif lit l'historique par le grant posé dans le schéma du
+  propriétaire. Le schéma par défaut de Flyway est le propriétaire (`schema-owner`), sauf si
+  `spring.flyway.default-schema` est réglé : Flyway ne suit pas les synonymes publics.
+- **Pas d'option `--history-table`** : l'application utilise toujours `OST_SCHEMA_HISTORY` (casse native) ; un autre nom
+  donnerait un schéma qu'elle refuserait.
+- **Schéma plus récent que le jar** : toléré avec `migrate=false` (motifs d'ignorance par défaut de Flyway) ; une
+  migration en attente ou divergente est refusée.
+- **`${ostore_synonym_type}`** vaut `PUBLIC` ou rien : Oracle n'a pas de `CREATE PRIVATE SYNONYM`.
+
 ## Laissé au réalisateur
 
 Noms exacts des classes et options secondaires de la commande, forme exacte de l'aide, découpage en tâches, manière de

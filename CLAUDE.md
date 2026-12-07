@@ -114,6 +114,7 @@ Sous Windows, utiliser `mvnw.cmd` (PowerShell) ; le Git Bash local n'a ni `sed` 
 | Un module et ses dépendances | `./mvnw -B verify -pl ostore-server -am` (toujours `-am`, sinon un jar obsolète du contrat est utilisé) |
 | Formater + en-têtes de licence | `./mvnw -B spotless:apply` |
 | Lancer l'application | `./mvnw -B spring-boot:run -pl ostore-server` |
+| Rendre les migrations en SQL (hors ligne, sans base) | `java -jar ostore-server/target/ostore-server-*.jar render-sql --vendor postgresql\|oracle [--from <version>] [--output <fichier>]` ; `--help` liste les options |
 | Régénérer la spécification OpenAPI de la console (après un changement du contrat) | `OSTORE_OPENAPI_UPDATE=true ./mvnw -B verify -pl ostore-server -am -Dit.test=OpenApiIT -Dfailsafe.failIfNoSpecifiedTests=false -Dskip.installnodenpm -Dskip.npm` ; en PowerShell, `$env:OSTORE_OPENAPI_UPDATE='true'; .\mvnw.cmd …; Remove-Item Env:OSTORE_OPENAPI_UPDATE` (variable laissée définie : le test réécrit la copie au lieu de la comparer) |
 | Construire sans le front de la console | ajouter `-Dskip.installnodenpm -Dskip.npm` |
 | Console : typage et tests unitaires seuls | dans `ostore-console/src/main/frontend` : `npm run check` (svelte-check) et `npm run test` (Vitest) |
@@ -138,7 +139,8 @@ Dépôt : `git@github.com:doriangrelu/ostore.git`.
 - **Contenu servi** toujours en `attachment`, avec `nosniff` et CSP `sandbox` : jamais affiché par le
   navigateur sur l'origine de l'API et de la console (ADR-0015 §3).
 - Transactions prolongeables (`/extend`) dans la limite de `max-ttl` (ADR-0006).
-- Migrations exécutables par l'application **ou** rendues en SQL pour être appliquées à part (ADR-0005).
+- Migrations exécutables par l'application **ou** rendues en SQL (`render-sql`) pour être appliquées à part ; dans ce cas
+  l'application démarre avec `ostore.database.migrate=false`, qui valide le schéma sans le modifier (ADR-0005).
 - La base est la source de vérité ; le stockage physique est nettoyé de façon asynchrone et idempotente.
 - Tout job doit être sûr en cluster : `FOR UPDATE SKIP LOCKED` ou réservation par mise à jour conditionnelle,
   sans I/O de stockage sous transaction SQL ; un blob neuf est couvert par une intention de purge (ADR-0006).

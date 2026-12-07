@@ -130,10 +130,12 @@ curl -i http://127.0.0.1:8080/api/v1/drivers -H "Authorization: Bearer $TOKEN"
 ## Base de données
 
 - PostgreSQL ou Oracle : voir [Configuration](configuration.md#base-de-données).
-- Au démarrage, Flyway crée ou migre le schéma ; le compte qui migre (`spring.flyway.user`, sinon celui de la source
-  de données) doit donc pouvoir créer des objets de schéma.
-- Les migrations peuvent aussi être **rendues en SQL** pour être appliquées à part par le DBA, au lieu d'être
-  exécutées par l'application : voir [Appliquer le schéma à part](#appliquer-le-schéma-à-part).
+- Deux chemins. Par défaut, Flyway crée ou migre le schéma au démarrage ; le compte qui migre (`spring.flyway.user`,
+  sinon celui de la source de données) doit donc pouvoir créer des objets de schéma.
+- Chemin recommandé quand l'application ne doit pas modifier son schéma : **rendre** les migrations en SQL
+  (`render-sql`), les **appliquer** avec le compte propriétaire, **démarrer** l'application avec
+  `ostore.database.migrate=false` sous le compte applicatif, puis **vérifier les [sondes](#sondes)** : voir
+  [Appliquer le schéma à part](#appliquer-le-schéma-à-part).
 - Sauvegarder **la base et les contenus ensemble** : la base décrit ce que les contenus représentent.
 
 ### Appliquer le schéma à part
@@ -172,6 +174,8 @@ docker run --rm ghcr.io/doriangrelu/ostore render-sql --vendor postgresql > osto
 - Démarrer ensuite l'application avec `ostore.database.migrate=false` et **les mêmes options** de déploiement
   (tablespaces, `ostore.database.oracle.*`) : Flyway valide les sommes de contrôle, y compris celles des répétables,
   qui dépendent des valeurs de leurs placeholders.
+- La readiness (`/actuator/health/readiness`, voir [Sondes](#sondes)) passe à `200` une fois l'application démarrée :
+  un schéma en retard ou divergent l'en empêche dès le démarrage.
 
 ### Oracle à deux comptes
 
@@ -212,6 +216,8 @@ Privilèges à donner par le DBA :
   propriétaire (`schema-owner`) ; si les droits et synonymes sont posés par le DBA sans les propriétés
   `ostore.database.oracle.*`, régler `spring.flyway.default-schema=OSTORE_OWNER`, faute de quoi Flyway, qui ne suit pas
   les synonymes publics, conclurait à un schéma vide.
+- **Changer de type de synonyme** (`synonym-type`) laisse en place les synonymes précédents : les supprimer à la main.
+- **`synonyms: true` sans `grants: true`** suppose que le DBA donne les droits lui-même : l'application ne les pose pas.
 - Droits ou synonymes activés mais leurs scripts non appliqués : l'application refuse de démarrer en validation,
   en nommant `R__ostore_grants.sql` ou `R__ostore_synonyms.sql`.
 

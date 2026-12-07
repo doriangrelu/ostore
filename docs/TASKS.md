@@ -112,9 +112,19 @@ du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 | T6.4 | Preuve de charge légère et documentation : guide « Envoi en plusieurs parties », configuration, ADR-0010 révisé, PLAN | ✅ | `MultipartPostgresIT.should_upload_hundreds_of_megabytes_in_parallel_parts_with_bounded_memory` : 600 Mio en 38 parties de 16 Mio, 8 fils, `-Xmx512m` (`maxMemory` < 600 Mio vérifié), SHA-256 identique et `Range` d'1 Mio à cheval sur deux parties ; commit `docs(multipart): document uploads in parts` |
 | T6.5 | Console : envoi en parties au-delà d'un seuil (parallèle, progression, reprise) | ✅ | `multipart.test.ts` (15 tests : découpage 16/16/8 Mio, 4 parties au plus en vol, nouvelles tentatives, erreur reprenable, reprise des parties manquantes, repli sur le flux simple, annulation) ; `npm run check` et `npm run test` verts ; vérification dans le navigateur par le contrôleur |
 
-## M7 — Exploitation · M8 — Release
+## M7 — Exploitation (ADR-0005, ADR-0020)
 
-_Détaillés à l'ouverture de chaque jalon (voir [PLAN.md](PLAN.md) §5)._
+| ID | Tâche | Statut | Critères de validation |
+|---|---|---|---|
+| T7.1 | Sondes de santé : liveness et readiness (base de données) publiques, `HEALTHCHECK` de l'image et de la composition (ADR-0020) | ✅ | Commit `fc9d43f` : `HealthPostgresIT` (probes `200`, sans détail ni composant, autres chemins `/actuator/**` en `404`, jamais de redirection) ; démonstration Docker `healthy` |
+| T7.2 | Démarrage sur un schéma appliqué à part : `ostore.database.migrate=false` valide le schéma sans le modifier et refuse s'il est en retard ou divergent | ✅ | Commits `91fb4f1` et `f741aa6` : `SchemaValidationPostgresIT` (base à jour, en retard, vide, divergente refusées avec versions et scripts, schéma plus récent toléré, configuration de Flyway identique à celle des TI) |
+| T7.3 | Oracle à deux comptes : tablespaces des tables et index, droits et synonymes (privés ou publics) par scripts répétables, ou schéma courant | ✅ | Commits `8bab044` et `e2281b0` : `DeploymentOracleIT` (tablespaces, synonymes privés, synonymes publics, `CURRENT_SCHEMA`, répétables non appliqués refusés ; chaque cas migré par le propriétaire puis utilisé par le compte applicatif en `migrate=false`) ; `DatabasePropertiesTest` |
+| T7.4 | Commande `render-sql` : migrations rendues en SQL exécutable à part, lignes d'historique de Flyway comprises (`--from`, `--to`, Oracle à deux comptes) | ✅ | Commits `7245fa2` et `9ae9733` : `RenderedSqlPostgresIT`, `RenderedSqlOracleIT` (SQL appliqué, historique et schéma identiques à ceux de Flyway, démarrage en `migrate=false`, aucune migration rejouée) ; `RenderSqlCommandTest` (sommes de contrôle comparées au résolveur de Flyway) |
+| T7.5 | Documentation du jalon : guide de déploiement (un seul chemin : rendre, appliquer, démarrer en `migrate=false`, sondes), PLAN, TASKS, CLAUDE.md, précisions de conception | ✅ | Commit `docs(ops): document the M7 operations milestone` |
+
+## M8 — Release
+
+_Détaillé à l'ouverture du jalon (voir [PLAN.md](PLAN.md) §5)._
 
 ## Skills projet à créer (T0.6)
 
