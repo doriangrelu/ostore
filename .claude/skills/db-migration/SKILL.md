@@ -33,7 +33,12 @@ Omettre une étape vide plutôt que créer un fichier vide.
 - Types : `RAW(16)` (UUID), `VARCHAR2(n CHAR)`, `NUMBER(19)`, `TIMESTAMP WITH TIME ZONE`.
 - Unicité conditionnelle : index unique fonctionnel `CASE WHEN … THEN … END`.
 - Synonymes et grants : uniquement dans `db/optional/oracle/{synonyms,grants}/R__*.sql`,
-  paramétrés par `${ostore_schema_owner}`, `${ostore_app_user}`, `${ostore_synonym_type}`.
+  paramétrés par `${ostore_schema_owner}`, `${ostore_app_user}`, `${ostore_synonym_type}`,
+  `${ostore_synonym_prefix}`.
+- **Nouvelle table : l'ajouter aux deux scripts répétables**, `R__ostore_grants.sql`
+  (`GRANT SELECT, INSERT, UPDATE, DELETE ON OST_X TO ${ostore_app_user};`) et `R__ostore_synonyms.sql`
+  (`CREATE OR REPLACE ${ostore_synonym_type} SYNONYM ${ostore_synonym_prefix}OST_X FOR ${ostore_schema_owner}.OST_X;`),
+  et le compte des tables de `OracleDeploymentIT`. Sans quoi le compte applicatif ne la voit pas.
 
 ## Spécificités PostgreSQL
 - Types : `UUID`, `VARCHAR(n)`, `BIGINT`, `TIMESTAMP WITH TIME ZONE`.

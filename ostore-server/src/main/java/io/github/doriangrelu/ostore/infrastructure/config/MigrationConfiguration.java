@@ -17,11 +17,17 @@ package io.github.doriangrelu.ostore.infrastructure.config;
 
 import io.github.doriangrelu.ostore.infrastructure.properties.DatabaseProperties;
 import java.sql.DatabaseMetaData;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.Location;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
@@ -39,6 +45,11 @@ import org.springframework.jdbc.support.JdbcUtils;
  *   <li>Table d'historique préfixée comme les autres ({@code OST_SCHEMA_HISTORY}). Flyway met ce nom entre
  *       guillemets : il est donc écrit dans la casse native du SGBD (majuscules pour Oracle, minuscules
  *       pour PostgreSQL), afin que les DBA puissent l'interroger sans guillemets.
+ *   <li>Déploiement Oracle à deux comptes ({@code ostore.database.oracle.*}) : les scripts répétables des droits et
+ *       des synonymes du compte applicatif ({@code db/optional/oracle/grants}, {@code db/optional/oracle/synonyms})
+ *       s'ajoutent aux locations, avec leurs placeholders ({@link DatabaseProperties#flywayPlaceholders()}) ; demandés
+ *       sur un autre SGBD, l'application refuse de démarrer. Flyway travaille alors dans le schéma du propriétaire, sauf
+ *       {@code spring.flyway.default-schema} explicite.
  *   <li>Schéma appliqué à part ({@code ostore.database.migrate=false}) : validé au démarrage, jamais migré
  *       ({@link SchemaValidationStrategy}).
  * </ul>
@@ -52,12 +63,40 @@ class MigrationConfiguration {
     @Bean
     FlywayConfigurationCustomizer ostoreFlywayConventions(DatabaseProperties database) {
         return flyway -> {
+            boolean oracle = isOracle(flyway.getDataSource());
             Map<String, String> placeholders = new HashMap<>(flyway.getPlaceholders());
-            placeholders.put("ostore_table_tablespace_clause", database.tableTablespaceClause());
-            placeholders.put("ostore_index_tablespace_clause", database.indexTablespaceClause());
+            placeholders.putAll(database.flywayPlaceholders());
             flyway.placeholders(placeholders);
-            flyway.table(isOracle(flyway.getDataSource()) ? HISTORY_TABLE : HISTORY_TABLE.toLowerCase(Locale.ROOT));
+            flyway.locations(locations(flyway, database, oracle));
+            flyway.table(oracle ? HISTORY_TABLE : HISTORY_TABLE.toLowerCase(Locale.ROOT));
+            ownerSchema(flyway, database, oracle).ifPresent(flyway::defaultSchema);
         };
+    }
+
+    /**
+     * Schéma de Flyway quand le propriétaire est connu et que {@code spring.flyway.default-schema} ne le fixe pas : celui
+     * du propriétaire, qui porte la table d'historique. Sinon Flyway la cherche dans le schéma courant de son compte ;
+     * avec le compte applicatif et des synonymes publics, il ne la trouverait pas (il ne suit que les synonymes
+     * privés), et la validation au démarrage conclurait à un schéma vide.
+     */
+    private static Optional<String> ownerSchema(
+            FluentConfiguration flyway, DatabaseProperties database, boolean oracle) {
+        if (!oracle || flyway.getDefaultSchema() != null) {
+            return Optional.empty();
+        }
+        // Identifiant validé, sans guillemets : Oracle le range en majuscules, Flyway le cite tel quel
+        return Optional.ofNullable(database.oracle().schemaOwner()).map(owner -> owner.toUpperCase(Locale.ROOT));
+    }
+
+    /** Locations configurées, plus celles des droits et des synonymes demandés (Oracle seulement). */
+    private static String[] locations(FluentConfiguration flyway, DatabaseProperties database, boolean oracle) {
+        List<String> optional = database.optionalOracleLocations();
+        if (!optional.isEmpty() && !oracle) {
+            throw new IllegalStateException(
+                    "ostore.database.oracle.grants and ostore.database.oracle.synonyms apply to Oracle only");
+        }
+        return Stream.concat(Arrays.stream(flyway.getLocations()).map(Location::getDescriptor), optional.stream())
+                .toArray(String[]::new);
     }
 
     /**

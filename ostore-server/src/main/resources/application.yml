@@ -137,3 +137,13 @@ ostore:
     # Oracle uniquement : tablespaces dédiés (vides = tablespace par défaut du schéma).
     table-tablespace:
     index-tablespace:
+    oracle:
+      # Oracle à deux comptes (ADR-0005) : le propriétaire (spring.flyway.user) migre et donne au compte applicatif
+      # (spring.datasource.username) les droits (grants) et des synonymes (synonyms) sur ses tables. L'un ou l'autre
+      # exige schema-owner et app-user ; Flyway travaille alors dans le schéma du propriétaire.
+      grants: false
+      synonyms: false
+      # PRIVATE : synonymes dans le schéma du compte applicatif ; PUBLIC : synonymes publics.
+      synonym-type: PRIVATE
+      schema-owner:
+      app-user:

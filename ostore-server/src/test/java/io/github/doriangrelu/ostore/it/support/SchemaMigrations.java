@@ -18,15 +18,17 @@ package io.github.doriangrelu.ostore.it.support;
 import io.github.doriangrelu.ostore.infrastructure.properties.DatabaseProperties;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 
 /**
  * Flyway seul, configuré comme l'application le configure (ADR-0005), pour préparer une base hors de l'application :
- * même location {@code db/migration/{vendor}}, mêmes placeholders de tablespace, même table d'historique dans la casse
+ * même location {@code db/migration/{vendor}} (plus, pour Oracle, les locations des droits et des synonymes demandés),
+ * mêmes placeholders ({@link DatabaseProperties#flywayPlaceholders()}), même table d'historique dans la casse
  * native du SGBD ({@code OST_SCHEMA_HISTORY} pour Oracle, {@code ost_schema_history} pour PostgreSQL).
  *
  * <p>Sert aux TI qui démarrent l'application sur un schéma appliqué à part ({@code ostore.database.migrate=false}) :
@@ -51,11 +53,11 @@ public final class SchemaMigrations {
      * @return la configuration, à compléter puis à charger ({@code load()})
      */
     public static FluentConfiguration configure(DataSource dataSource) {
-        return configure(dataSource, new DatabaseProperties(null, null, true));
+        return configure(dataSource, new DatabaseProperties(null, null, true, null));
     }
 
     /**
-     * Configuration de l'application avec les tablespaces donnés (Oracle).
+     * Configuration de l'application avec les options de déploiement données (tablespaces, droits et synonymes Oracle).
      *
      * @param dataSource base à préparer (PostgreSQL ou Oracle)
      * @param database options de déploiement du schéma, dont les tablespaces
@@ -63,13 +65,18 @@ public final class SchemaMigrations {
      */
     public static FluentConfiguration configure(DataSource dataSource, DatabaseProperties database) {
         boolean oracle = isOracle(dataSource);
-        return Flyway.configure()
+        List<String> locations = new ArrayList<>();
+        locations.add("classpath:db/migration/" + (oracle ? "oracle" : "postgresql"));
+        if (oracle) {
+            locations.addAll(database.optionalOracleLocations());
+        }
+        FluentConfiguration configuration = Flyway.configure()
                 .dataSource(dataSource)
-                .locations("classpath:db/migration/" + (oracle ? "oracle" : "postgresql"))
-                .placeholders(Map.of(
-                        "ostore_table_tablespace_clause", database.tableTablespaceClause(),
-                        "ostore_index_tablespace_clause", database.indexTablespaceClause()))
+                .locations(locations.toArray(String[]::new))
+                .placeholders(database.flywayPlaceholders())
                 .table(historyTable(dataSource));
+        String owner = database.oracle().schemaOwner();
+        return oracle && owner != null ? configuration.defaultSchema(owner.toUpperCase(Locale.ROOT)) : configuration;
     }
 
     /**

@@ -33,7 +33,7 @@ migré par Flyway au démarrage ; un schéma appliqué à part (par le DBA) est 
 | Propriété | Exemple |
 |---|---|
 | `spring.datasource.url` | `jdbc:postgresql://db:5432/ostore` ou `jdbc:oracle:thin:@//db:1521/FREEPDB1` |
-| `spring.datasource.username` / `password` | Compte propriétaire du schéma |
+| `spring.datasource.username` / `password` | Compte de l'application : propriétaire du schéma, ou compte applicatif (Oracle à deux comptes) |
 | `spring.datasource.hikari.maximum-pool-size` | `10` par défaut |
 | `spring.datasource.hikari.connection-timeout` | `30000` (millisecondes) |
 | `ostore.database.migrate` | `true` (défaut) : migration au démarrage ; `false` : schéma appliqué à part, validé au démarrage, refus de démarrer s'il est en retard ou divergent (un schéma plus récent est toléré) |
@@ -43,12 +43,21 @@ migré par Flyway au démarrage ; un schéma appliqué à part (par le DBA) est 
 requête attend une connexion puis échoue. Un dépôt ne tient aucune connexion pendant l'envoi du contenu. À régler
 selon la base et le nombre d'instances d'OStore.
 
-### Oracle : tablespaces
+### Oracle : tablespaces, droits et synonymes
 
 | Propriété | Rôle |
 |---|---|
 | `ostore.database.table-tablespace` | Tablespace des tables (vide : celui du schéma) |
 | `ostore.database.index-tablespace` | Tablespace des index (vide : celui du schéma) |
+| `ostore.database.oracle.grants` | `true` : le propriétaire donne au compte applicatif la lecture et l'écriture des tables, la lecture de l'historique (`false` par défaut) |
+| `ostore.database.oracle.synonyms` | `true` : le propriétaire crée un synonyme de chaque table pour le compte applicatif (`false` par défaut) |
+| `ostore.database.oracle.synonym-type` | `PRIVATE` (défaut, dans le schéma du compte applicatif) ou `PUBLIC` |
+| `ostore.database.oracle.schema-owner` | Propriétaire du schéma, exigé par `grants` ou `synonyms` ; schéma de Flyway par défaut |
+| `ostore.database.oracle.app-user` | Compte applicatif, exigé par `grants` ou `synonyms` |
+
+Les noms (tablespaces, propriétaire, compte applicatif) sont des identifiants SQL simples, sans guillemets : un autre
+nom refuse le démarrage. Droits et synonymes ne s'appliquent qu'à Oracle. Mise en œuvre : guide de
+[déploiement](deploiement.md#oracle-à-deux-comptes).
 
 Voir les [conventions de base de données](../conventions/database.md).
 

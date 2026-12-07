@@ -103,7 +103,23 @@ class SchemaValidationPostgresIT {
             assertThat(descriptors(helper.getLocations())).isEqualTo(descriptors(application.getLocations()));
             assertThat(helper.getPlaceholders()).isEqualTo(application.getPlaceholders());
             assertThat(helper.getTable()).isEqualTo(application.getTable());
+            assertThat(helper.getDefaultSchema()).isEqualTo(application.getDefaultSchema());
         }
+    }
+
+    @Test
+    void should_refuse_oracle_grants_and_synonyms_on_postgresql() {
+        // Then : droits et synonymes Oracle demandés sur PostgreSQL, l'application refuse de démarrer
+        assertThatThrownBy(() -> ApplicationLauncher.start(
+                                jdbcUrl,
+                                POSTGRES.getUsername(),
+                                POSTGRES.getPassword(),
+                                "ostore.database.oracle.grants=true",
+                                "ostore.database.oracle.schema-owner=OSTORE_OWNER",
+                                "ostore.database.oracle.app-user=OSTORE_APP")
+                        .close())
+                .rootCause()
+                .hasMessageContaining("apply to Oracle only");
     }
 
     @Test

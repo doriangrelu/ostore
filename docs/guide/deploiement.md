@@ -130,10 +130,53 @@ curl -i http://127.0.0.1:8080/api/v1/drivers -H "Authorization: Bearer $TOKEN"
 ## Base de données
 
 - PostgreSQL ou Oracle : voir [Configuration](configuration.md#base-de-données).
-- Au démarrage, Flyway crée ou migre le schéma ; le compte JDBC doit donc pouvoir créer des objets de schéma.
+- Au démarrage, Flyway crée ou migre le schéma ; le compte qui migre (`spring.flyway.user`, sinon celui de la source
+  de données) doit donc pouvoir créer des objets de schéma.
 - Les migrations peuvent aussi être **rendues en SQL** pour être appliquées à part, au lieu d'être exécutées par l'application
   ([ADR-0005](../adr/0005-database-migrations.md), jalon M7).
 - Sauvegarder **la base et les contenus ensemble** : la base décrit ce que les contenus représentent.
+
+### Oracle à deux comptes
+
+Un compte **propriétaire** porte le schéma et le migre ; un compte **applicatif**, celui de la source de données, ne
+fait que lire et écrire les tables ([ADR-0005](../adr/0005-database-migrations.md)). Le propriétaire donne les droits
+et crée les synonymes par deux scripts répétables, ajoutés aux migrations par configuration :
+
+```yaml
+spring:
+  datasource:
+    username: OSTORE_APP          # compte applicatif
+  flyway:
+    user: OSTORE_OWNER            # compte propriétaire, qui migre
+ostore:
+  database:
+    table-tablespace: OSTORE_DATA
+    index-tablespace: OSTORE_IDX
+    oracle:
+      grants: true                # R__ostore_grants.sql
+      synonyms: true              # R__ostore_synonyms.sql
+      synonym-type: PRIVATE       # ou PUBLIC
+      schema-owner: OSTORE_OWNER
+      app-user: OSTORE_APP
+```
+
+Privilèges à donner par le DBA :
+
+| Compte | Privilèges |
+|---|---|
+| Propriétaire | `CREATE SESSION`, `CREATE TABLE`, `CREATE SEQUENCE` (colonnes d'identité), quota sur les tablespaces des tables, des index et sur son tablespace par défaut (table d'historique de Flyway) ; `CREATE ANY SYNONYM` pour des synonymes privés, `CREATE PUBLIC SYNONYM` et `DROP PUBLIC SYNONYM` pour des synonymes publics |
+| Applicatif | `CREATE SESSION` seulement : le reste vient des grants du propriétaire (lecture et écriture des tables `OST_*`, lecture de `OST_SCHEMA_HISTORY`) |
+
+- **Sans synonyme** : `grants: true`, `synonyms: false`, et le compte applicatif désigne le schéma du propriétaire à
+  chaque connexion :
+  `spring.datasource.hikari.connection-init-sql: ALTER SESSION SET CURRENT_SCHEMA=OSTORE_OWNER`.
+- **Schéma appliqué à part** (`ostore.database.migrate=false`, sans `spring.flyway.user`) : l'application valide le
+  schéma avec le compte applicatif, qui lit l'historique par son grant. Flyway travaille dans le schéma du
+  propriétaire (`schema-owner`) ; si les droits et synonymes sont posés par le DBA sans les propriétés
+  `ostore.database.oracle.*`, régler `spring.flyway.default-schema=OSTORE_OWNER`, faute de quoi Flyway, qui ne suit pas
+  les synonymes publics, conclurait à un schéma vide.
+- Droits ou synonymes activés mais leurs scripts non appliqués : l'application refuse de démarrer en validation,
+  en nommant `R__ostore_grants.sql` ou `R__ostore_synonyms.sql`.
 
 ## Plusieurs instances
 
