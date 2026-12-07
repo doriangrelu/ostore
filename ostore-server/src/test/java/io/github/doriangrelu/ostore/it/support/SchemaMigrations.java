@@ -27,7 +27,7 @@ import org.flywaydb.core.api.configuration.FluentConfiguration;
 
 /**
  * Flyway seul, configuré comme l'application le configure (ADR-0005), pour préparer une base hors de l'application :
- * même location {@code db/migration/{vendor}} (plus, pour Oracle, les locations des droits et des synonymes demandés),
+ * même location ({@link DatabaseProperties#MIGRATION_LOCATION}) (plus, pour Oracle, les locations des droits et des synonymes demandés),
  * mêmes placeholders ({@link DatabaseProperties#flywayPlaceholders()}), même table d'historique dans la casse
  * native du SGBD ({@code OST_SCHEMA_HISTORY} pour Oracle, {@code ost_schema_history} pour PostgreSQL).
  *
@@ -63,7 +63,7 @@ public final class SchemaMigrations {
     public static FluentConfiguration configure(DataSource dataSource, DatabaseProperties database) {
         boolean oracle = isOracle(dataSource);
         List<String> locations = new ArrayList<>();
-        locations.add("classpath:db/migration/" + (oracle ? "oracle" : "postgresql"));
+        locations.add(DatabaseProperties.migrationLocation(oracle ? "oracle" : "postgresql"));
         if (oracle) {
             locations.addAll(database.optionalOracleLocations());
         }

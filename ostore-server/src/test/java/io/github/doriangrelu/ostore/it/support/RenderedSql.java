@@ -29,9 +29,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * SQL rendu par la commande {@code render-sql}, puis appliqué comme le ferait un DBA : instruction par instruction,
- * découpé sur les {@code ;} de fin de ligne, sans les lignes de commentaire.
+ * découpé sur les {@code ;} de fin de ligne, sans les lignes de commentaire ni les directives de SQL*Plus du rendu
+ * Oracle ({@code WHENEVER SQLERROR}, {@code SET DEFINE OFF}), que JDBC ne connaît pas : il s'arrête de lui-même à la
+ * première erreur.
  */
 public final class RenderedSql {
+
+    private static final Pattern SQLPLUS_DIRECTIVE = Pattern.compile("(WHENEVER SQLERROR|SET DEFINE) .*");
 
     private static final Pattern END_OF_STATEMENT = Pattern.compile(";[ \\t]*\\r?$", Pattern.MULTILINE);
 
@@ -66,8 +70,10 @@ public final class RenderedSql {
     }
 
     private static List<String> statements(String sql) {
-        String withoutComments =
-                sql.lines().filter(line -> !line.strip().startsWith("--")).collect(Collectors.joining("\n"));
+        String withoutComments = sql.lines()
+                .filter(line -> !line.strip().startsWith("--"))
+                .filter(line -> !SQLPLUS_DIRECTIVE.matcher(line.strip()).matches())
+                .collect(Collectors.joining("\n"));
         return Arrays.stream(END_OF_STATEMENT.split(withoutComments))
                 .map(String::strip)
                 .filter(statement -> !statement.isEmpty())

@@ -51,7 +51,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class RenderSqlCommandTest {
 
-    private static final Pattern SCRIPT_HEADER = Pattern.compile("(?m)^-- ([VR]\\w*__\\w+\\.sql)$");
+    private static final Pattern SCRIPT_HEADER = Pattern.compile("(?m)^-- .+ ([VR]\\w*__\\w+\\.sql)$");
 
     private static final Pattern HISTORY_ROW = Pattern.compile("'([VR]\\w*__\\w+\\.sql)', (-?\\d+),");
 
@@ -114,8 +114,54 @@ class RenderSqlCommandTest {
                 .endsWith("V1_8_0_006__upload_comments.sql")
                 .isSorted();
         assertThat(historyRows(rendered.out()).keySet()).containsExactlyElementsOf(scripts);
-        assertThat(rendered.out().indexOf("-- V1_0_0_002__bucket_indexes.sql"))
+        assertThat(rendered.out().indexOf("-- 1.0.0.002 V1_0_0_002__bucket_indexes.sql"))
                 .isGreaterThan(rendered.out().indexOf("'V1_0_0_001__bucket_tables.sql'"));
+    }
+
+    @Test
+    void should_name_each_script_by_its_version_or_its_description() {
+        var rendered =
+                render("--vendor", "oracle", "--grants", "--schema-owner", "OSTORE_OWNER", "--app-user", "OSTORE_APP");
+
+        assertThat(rendered.out())
+                .contains("\n-- 1.0.0.001 V1_0_0_001__bucket_tables.sql\n")
+                .contains("\n-- 1.8.0.006 V1_8_0_006__upload_comments.sql\n")
+                .contains("\n-- ostore grants R__ostore_grants.sql\n");
+    }
+
+    @Test
+    void should_stop_oracle_at_the_first_error_and_commit_at_the_end() {
+        var rendered = render("--vendor", "oracle");
+
+        var lines = rendered.out().lines().filter(line -> !line.isBlank()).toList();
+        assertThat(firstStatement(rendered.out())).isEqualTo("WHENEVER SQLERROR EXIT FAILURE ROLLBACK");
+        assertThat(lines)
+                .containsSubsequence(
+                        "WHENEVER SQLERROR EXIT FAILURE ROLLBACK",
+                        "SET DEFINE OFF",
+                        "CREATE TABLE \"OST_SCHEMA_HISTORY\" (")
+                .last()
+                .isEqualTo("COMMIT;");
+        assertThat(rendered.out()).contains("NLS_LANG");
+    }
+
+    @Test
+    void should_tell_how_to_run_postgresql_in_one_transaction() {
+        var rendered = render("--vendor", "postgresql");
+
+        assertThat(rendered.out())
+                .contains("psql -v ON_ERROR_STOP=1 --single-transaction -f ")
+                .doesNotContain("COMMIT;")
+                .doesNotContain("WHENEVER");
+    }
+
+    @Test
+    void should_refuse_from_after_to() {
+        var rendered = render("--vendor", "postgresql", "--from", "1.8.0", "--to", "1.7.0.006");
+
+        assertThat(rendered.exitCode()).isEqualTo(2);
+        assertThat(rendered.err()).contains("--from 1.8.0 is after --to 1.7.0.006");
+        assertThat(rendered.out()).isEmpty();
     }
 
     @Test
@@ -269,7 +315,7 @@ class RenderSqlCommandTest {
      * placeholders de l'application : classes internes de Flyway, utilisées ici comme oracle de test.
      */
     private static Map<String, Integer> flywayChecksums(String vendor, DatabaseProperties database) {
-        List<String> locations = new ArrayList<>(List.of("classpath:db/migration/" + vendor));
+        List<String> locations = new ArrayList<>(List.of(DatabaseProperties.migrationLocation(vendor)));
         locations.addAll(database.optionalOracleLocations());
         FluentConfiguration configuration = Flyway.configure()
                 .locations(locations.toArray(String[]::new))

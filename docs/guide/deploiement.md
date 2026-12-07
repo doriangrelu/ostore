@@ -162,10 +162,27 @@ docker run --rm ghcr.io/doriangrelu/ostore render-sql --vendor postgresql > osto
   un argument invalide (aide sur la sortie d'erreur), `1` si le rendu échoue.
 - **Versions** : `--from` est la dernière version déjà appliquée, celle de la dernière ligne versionnée de
   `OST_SCHEMA_HISTORY` dans l'ordre de `installed_rank` ; seules les versions strictement postérieures sont rendues,
-  jusqu'à `--to` inclus s'il est donné. Les versions se comparent comme dans Flyway (`1.8.0` précède `1.8.0.001`). Sans `--from`, le SQL commence par la création de la table d'historique.
-- **Contenu** : pour chaque script, un commentaire qui le nomme, son SQL, puis la ligne d'historique que Flyway
-  écrirait (même version, description, script et somme de contrôle ; rang suivant, utilisateur de la session, durée
-  nulle). Instructions terminées par `;`, sans bloc PL/SQL : exécutable tel quel par `psql`, SQL\*Plus ou SQLcl.
+  jusqu'à `--to` inclus s'il est donné (`--from` postérieur à `--to` : argument invalide). Les versions se comparent
+  comme dans Flyway (`1.8.0` précède `1.8.0.001`). Sans `--from`, le SQL commence par la création de la table
+  d'historique.
+- **Contenu** : pour chaque script, un commentaire qui donne sa version (sa description pour un répétable) et son
+  fichier (`-- 1.8.0.001 V1_8_0_001__upload_tables.sql`), son SQL, puis la ligne d'historique que Flyway écrirait (même
+  version, description, script et somme de contrôle ; rang suivant, utilisateur de la session, durée nulle).
+  Instructions terminées par `;`, sans bloc PL/SQL : exécutable tel quel par `psql`, SQL\*Plus ou SQLcl. L'en-tête du
+  fichier rappelle comment l'exécuter.
+- **Arrêt à la première erreur** : indispensable, sinon un script en échec serait suivi de sa ligne d'historique, et
+  l'application validerait au démarrage un schéma incomplet.
+  - PostgreSQL : `psql -v ON_ERROR_STOP=1 --single-transaction -f ostore.sql`. Le DDL de PostgreSQL étant
+    transactionnel, une erreur n'applique rien.
+  - Oracle : le fichier commence par les directives SQL\*Plus `WHENEVER SQLERROR EXIT FAILURE ROLLBACK` (arrêt à la
+    première erreur) et `SET DEFINE OFF` (`&` non interprété), et finit par `COMMIT;`. Les exécuter avec SQL\*Plus
+    ou SQLcl (`sqlplus OSTORE_OWNER@ORCL @ostore.sql`) ; un autre outil doit s'arrêter de même à la première erreur.
+    Oracle valide chaque instruction DDL : un script interrompu en cours de route laisse ses premières instructions
+    en place, à défaire avant d'appliquer de nouveau le SQL rendu avec `--from` la dernière version de
+    `OST_SCHEMA_HISTORY`.
+- **Encodage** : le fichier est en UTF-8 (commentaires des tables accentués). Client SQL\*Plus en UTF-8
+  (`NLS_LANG=.AL32UTF8`, par exemple `NLS_LANG=FRENCH_FRANCE.AL32UTF8`) ; pour `psql` sur un poste qui n'est pas en
+  UTF-8, `PGCLIENTENCODING=UTF8`.
 - **Compte** : le SQL s'exécute avec le compte **propriétaire** du schéma ; les noms ne sont pas qualifiés.
 - **Oracle à deux comptes** : `--grants`, `--synonyms`, `--schema-owner`, `--app-user` et `--synonym-type`
   ajoutent, en fin de fichier, les scripts répétables des droits et des synonymes. Leur ligne d'historique remplace

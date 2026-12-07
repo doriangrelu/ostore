@@ -23,6 +23,8 @@ import io.github.doriangrelu.ostore.infrastructure.properties.DatabaseProperties
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
+import org.springframework.core.io.ClassPathResource;
 
 /**
  * Noms injectés dans le DDL Oracle (tablespaces, propriétaire, compte applicatif) refusés au démarrage s'ils ne sont
@@ -101,5 +103,19 @@ class DatabasePropertiesTest {
         assertThat(owner.oracleFlywaySchema()).contains("OSTORE_OWNER");
         assertThat(new DatabaseProperties(null, null, true, null).oracleFlywaySchema())
                 .isEmpty();
+    }
+
+    @Test
+    void should_locate_the_migrations_of_a_vendor() {
+        assertThat(DatabaseProperties.migrationLocation("oracle")).isEqualTo("classpath:db/migration/oracle");
+        assertThat(DatabaseProperties.migrationLocation("postgresql")).isEqualTo("classpath:db/migration/postgresql");
+    }
+
+    @Test
+    void should_configure_flyway_with_the_same_migration_location() {
+        var yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application.yml"));
+
+        assertThat(yaml.getObject()).containsEntry("spring.flyway.locations", DatabaseProperties.MIGRATION_LOCATION);
     }
 }

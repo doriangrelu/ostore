@@ -19,7 +19,11 @@ import io.github.doriangrelu.ostore.infrastructure.properties.DatabaseProperties
 import org.jspecify.annotations.Nullable;
 
 /**
- * Table d'historique de Flyway pour un SGBD : sa création, dans la forme que Flyway lui donne, et ses lignes.
+ * Particularités d'un SGBD dans le SQL rendu : la table d'historique de Flyway (sa création, dans la forme que Flyway
+ * lui donne, et ses lignes), et l'exécution du fichier par l'outil du DBA (consigne, directives de tête et de fin).
+ *
+ * <p>Le fichier doit s'arrêter à la première erreur : sinon, un script en échec serait suivi de sa ligne d'historique,
+ * et l'application validerait un schéma incomplet.
  *
  * <p>La table s'appelle {@code OST_SCHEMA_HISTORY}, dans la casse native du SGBD, comme l'application la configure
  * (ADR-0005). Elle n'est jamais qualifiée par un schéma : le SQL rendu s'exécute avec le compte propriétaire, comme
@@ -50,6 +54,18 @@ sealed interface HistoryDialect permits PostgresqlHistoryDialect, OracleHistoryD
 
     /** Création de la table d'historique, sa clé primaire et son index, comme Flyway les crée. */
     String createTable();
+
+    /**
+     * Consigne d'exécution, en lignes de commentaire SQL terminées par {@code \n} : commande qui s'arrête à la première
+     * erreur, encodage du client (les commentaires des tables sont accentués).
+     */
+    String runInstructions();
+
+    /** Directives de l'outil du DBA en tête du SQL, avant toute instruction, ou chaîne vide. */
+    String prelude();
+
+    /** Fin du SQL, après la dernière instruction, ou chaîne vide. */
+    String epilogue();
 
     /** Expression SQL de l'utilisateur de la session ({@code installed_by}). */
     String currentUser();

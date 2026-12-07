@@ -16,8 +16,10 @@
 package io.github.doriangrelu.ostore.infrastructure.migration.render;
 
 /**
- * Table d'historique de Flyway sur Oracle ({@code OST_SCHEMA_HISTORY}), créée comme le fait Flyway 12, dans le
- * tablespace par défaut du propriétaire (l'application ne fixe pas {@code spring.flyway.tablespace}).
+ * Oracle : table d'historique de Flyway ({@code OST_SCHEMA_HISTORY}), créée comme le fait Flyway 12, dans le
+ * tablespace par défaut du propriétaire (l'application ne fixe pas {@code spring.flyway.tablespace}) ; le fichier
+ * s'applique par SQL*Plus ou SQLcl, que ses directives de tête arrêtent à la première erreur. Oracle valide chaque
+ * instruction DDL : le {@code COMMIT} final valide les dernières lignes d'historique.
  */
 record OracleHistoryDialect() implements HistoryDialect {
 
@@ -50,6 +52,31 @@ record OracleHistoryDialect() implements HistoryDialect {
                 );
                 CREATE INDEX "%2$s_s_idx" ON %1$s ("success");
                 """.formatted(table, table.replace("\"", ""));
+    }
+
+    @Override
+    public String runInstructions() {
+        return """
+                -- Apply it with SQL*Plus or SQLcl (sqlplus <owner>@<database> @<file>), with a UTF-8 client for the
+                -- accented table comments (NLS_LANG=.AL32UTF8 for SQL*Plus).
+                -- WHENEVER SQLERROR stops at the first error, so that a failed script is never followed by its history
+                -- row; SET DEFINE OFF leaves & uninterpreted. Oracle commits each DDL statement: a script interrupted
+                -- midway leaves its earlier statements in place, to drop before applying the rendered SQL again
+                -- --from the last version recorded in OST_SCHEMA_HISTORY.
+                """;
+    }
+
+    @Override
+    public String prelude() {
+        return """
+                WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+                SET DEFINE OFF
+                """;
+    }
+
+    @Override
+    public String epilogue() {
+        return "COMMIT;\n";
     }
 
     @Override

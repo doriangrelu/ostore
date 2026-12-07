@@ -120,15 +120,26 @@ final class MigrationScripts {
                 new MigrationScript(MigrationVersion.fromVersion(version), description, path, content(resource)));
     }
 
-    /** Chemin relatif à la location, comme Flyway le range dans la colonne {@code script}. */
     private static String relativePath(String location, Resource resource) {
         try {
-            String url = resource.getURL().toString();
-            String marker = location + "/";
-            return url.substring(url.lastIndexOf(marker) + marker.length());
+            return relativePath(location, resource.getURL().toString());
         } catch (IOException e) {
             throw new UncheckedIOException("Unable to locate the migration " + resource, e);
         }
+    }
+
+    /**
+     * Chemin relatif à la location, comme Flyway le range dans la colonne {@code script} : ce qui suit la dernière
+     * occurrence de la location dans l'URL, qu'elle désigne un fichier ou une entrée du jar exécutable
+     * ({@code jar:nested:/app/ostore.jar/!BOOT-INF/classes/!/db/migration/oracle/V1__x.sql}).
+     *
+     * @param location location du classpath, sans préfixe ({@code db/migration/oracle})
+     * @param url URL de la ressource
+     * @return le chemin relatif ({@code V1__x.sql}, ou {@code sous/V1__x.sql} dans un sous-répertoire)
+     */
+    static String relativePath(String location, String url) {
+        String marker = location + "/";
+        return url.substring(url.lastIndexOf(marker) + marker.length());
     }
 
     private static String content(Resource resource) {

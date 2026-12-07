@@ -52,6 +52,15 @@ public record DatabaseProperties(
         @DefaultValue("true") boolean migrate,
         @DefaultValue Oracle oracle) {
 
+    /**
+     * Location Flyway des migrations de l'application, un répertoire par SGBD ; Spring Boot remplace {@code {vendor}}
+     * ({@code postgresql} ou {@code oracle}). Seule source de cette location : {@code spring.flyway.locations}
+     * ({@code application.yml}) la reprend telle quelle, ce que vérifie un test.
+     */
+    public static final String MIGRATION_LOCATION = "classpath:db/migration/{vendor}";
+
+    private static final String VENDOR = "{vendor}";
+
     private static final Pattern SQL_IDENTIFIER = Pattern.compile("[A-Za-z][A-Za-z0-9_$#]{0,127}");
 
     private static final String OPTIONAL_ORACLE_LOCATION = "classpath:db/optional/oracle/";
@@ -114,6 +123,16 @@ public record DatabaseProperties(
             locations.add(OPTIONAL_ORACLE_LOCATION + "synonyms");
         }
         return List.copyOf(locations);
+    }
+
+    /**
+     * Location des migrations d'un SGBD, pour qui lit les scripts sans Spring Boot (rendu du SQL, tests).
+     *
+     * @param vendor {@code postgresql} ou {@code oracle}
+     * @return {@link #MIGRATION_LOCATION} avec ce SGBD ({@code classpath:db/migration/oracle})
+     */
+    public static String migrationLocation(String vendor) {
+        return MIGRATION_LOCATION.replace(VENDOR, vendor);
     }
 
     /**

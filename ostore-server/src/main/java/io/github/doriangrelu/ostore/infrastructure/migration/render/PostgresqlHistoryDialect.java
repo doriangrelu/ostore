@@ -15,7 +15,11 @@
  */
 package io.github.doriangrelu.ostore.infrastructure.migration.render;
 
-/** Table d'historique de Flyway sur PostgreSQL ({@code ost_schema_history}), créée comme le fait Flyway 12. */
+/**
+ * PostgreSQL : table d'historique de Flyway ({@code ost_schema_history}), créée comme le fait Flyway 12 ; le fichier
+ * s'applique par {@code psql} en une transaction qui s'arrête à la première erreur (le DDL de PostgreSQL est
+ * transactionnel : tout ou rien).
+ */
 record PostgresqlHistoryDialect() implements HistoryDialect {
 
     @Override
@@ -47,6 +51,26 @@ record PostgresqlHistoryDialect() implements HistoryDialect {
                 ALTER TABLE %1$s ADD CONSTRAINT "%2$s_pk" PRIMARY KEY ("installed_rank");
                 CREATE INDEX "%2$s_s_idx" ON %1$s ("success");
                 """.formatted(table, table.replace("\"", ""));
+    }
+
+    @Override
+    public String runInstructions() {
+        return """
+                -- Apply it in a single transaction that stops at the first error, so that a failed script is never
+                -- followed by its history row (nothing is applied on error):
+                --   psql -v ON_ERROR_STOP=1 --single-transaction -f <file>
+                -- The file is in UTF-8 (accented table comments): with a non-UTF-8 client, set PGCLIENTENCODING=UTF8.
+                """;
+    }
+
+    @Override
+    public String prelude() {
+        return "";
+    }
+
+    @Override
+    public String epilogue() {
+        return "";
     }
 
     @Override

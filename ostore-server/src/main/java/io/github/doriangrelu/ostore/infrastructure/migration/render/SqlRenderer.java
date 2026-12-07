@@ -29,8 +29,10 @@ import org.flywaydb.core.internal.parser.ParsingContext;
 import org.flywaydb.core.internal.resolver.ChecksumCalculator;
 
 /**
- * SQL rendu : la table d'historique (rendu complet), puis chaque script, placeholders résolus, suivi de sa ligne
- * d'historique.
+ * SQL rendu : la consigne d'exécution et les directives de l'outil du DBA ({@link HistoryDialect#prelude()}), la table
+ * d'historique (rendu complet), puis chaque script, sous un en-tête qui donne sa version (sa description pour un
+ * répétable) et son fichier, placeholders résolus, suivi de sa ligne d'historique ; enfin
+ * {@link HistoryDialect#epilogue()}. Rien de tout cela quand il n'y a rien à appliquer.
  *
  * <p>La résolution des placeholders et la somme de contrôle sont celles de Flyway, pour ne pas diverger :
  *
@@ -70,12 +72,18 @@ final class SqlRenderer {
         List<MigrationScript> scripts =
                 MigrationScripts.between(MigrationScripts.load(options.locations()), options.from(), options.to());
         var sql = new StringBuilder(header());
-        if (options.from() == null) {
+        boolean createsHistory = options.from() == null;
+        if (!createsHistory && scripts.isEmpty()) {
+            return sql.append("\n-- Nothing to apply: no migration in this range.\n")
+                    .toString();
+        }
+        sql.append(dialect.runInstructions()).append(dialect.prelude());
+        if (createsHistory) {
             sql.append("\n-- Flyway schema history table\n").append(dialect.createTable());
         }
         for (MigrationScript script : scripts) {
             String resolved = resolve(script);
-            sql.append("\n-- ").append(script.script()).append('\n');
+            sql.append("\n-- ").append(scriptHeader(script)).append('\n');
             sql.append(resolved);
             if (!resolved.endsWith("\n")) {
                 sql.append('\n');
@@ -92,7 +100,17 @@ final class SqlRenderer {
         if (scripts.isEmpty()) {
             sql.append("\n-- Nothing to apply: no migration in this range.\n");
         }
+        String epilogue = dialect.epilogue();
+        if (!epilogue.isEmpty()) {
+            sql.append('\n').append(epilogue);
+        }
         return sql.toString();
+    }
+
+    /** En-tête d'un script : sa version, ou sa description pour un répétable, puis son fichier. */
+    private static String scriptHeader(MigrationScript script) {
+        String version = script.versioned() ? String.valueOf(script.version()) : script.description();
+        return version + " " + script.script();
     }
 
     private String header() {

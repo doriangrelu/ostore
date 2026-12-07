@@ -92,11 +92,11 @@ record RenderOptions(
     /** Locations du classpath à lire, sans préfixe : les scripts du SGBD, puis les répétables Oracle demandés. */
     List<String> locations() {
         List<String> locations = new ArrayList<>();
-        locations.add("db/migration/" + dialect.vendor());
-        database.optionalOracleLocations().stream()
+        locations.add(DatabaseProperties.migrationLocation(dialect.vendor()));
+        locations.addAll(database.optionalOracleLocations());
+        return locations.stream()
                 .map(location -> location.substring(CLASSPATH.length()))
-                .forEach(locations::add);
-        return List.copyOf(locations);
+                .toList();
     }
 
     private static RenderOptions of(Map<String, String> values, Set<String> flags) {
@@ -117,12 +117,12 @@ record RenderOptions(
         var database = new DatabaseProperties(
                 values.get("--table-tablespace"), values.get("--index-tablespace"), false, oracle);
         String output = values.get("--output");
-        return new RenderOptions(
-                dialect,
-                version("--from", values.get("--from")),
-                version("--to", values.get("--to")),
-                database,
-                output == null ? null : Path.of(output));
+        var from = version("--from", values.get("--from"));
+        var to = version("--to", values.get("--to"));
+        if (from != null && to != null && from.isNewerThan(to)) {
+            throw new IllegalArgumentException("--from %s is after --to %s".formatted(from, to));
+        }
+        return new RenderOptions(dialect, from, to, database, output == null ? null : Path.of(output));
     }
 
     private static @Nullable SynonymType synonymType(@Nullable String value) {

@@ -54,7 +54,9 @@ public final class RenderSqlCommand {
 
             Renders the OStore schema migrations as SQL, placeholders resolved, followed by the Flyway history rows,
             to apply separately with the schema owner account. OStore then starts on it with
-            ostore.database.migrate=false. No database connection is opened.
+            ostore.database.migrate=false. No database connection is opened. Apply it so that it stops at the first
+            error (psql -v ON_ERROR_STOP=1 --single-transaction; SQL*Plus or SQLcl for Oracle): the header of the
+            rendered SQL tells how.
 
             Options:
               --vendor oracle|postgresql     database vendor (required)
