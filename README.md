@@ -101,6 +101,10 @@ docker compose -f deploy/docker-compose.yml up -d     # OStore + PostgreSQL + Ke
 Console : <http://localhost:8080/console/> (utilisateur `admin`, mot de passe `admin`, valeurs de démonstration).
 Appels de l'API avec un jeton : [Keycloak d'exemple](docs/guide/deploiement.md#keycloak-dexemple).
 
+Schéma appliqué à part par un DBA : `java -jar ostore-server.jar render-sql --vendor oracle|postgresql` rend le SQL
+des migrations (complet, ou incrémental avec `--from <version>`), puis l'application démarre avec
+`ostore.database.migrate=false` ([déploiement](docs/guide/deploiement.md#appliquer-le-schéma-à-part)).
+
 L'image est publiée dans le registre GitHub : `ghcr.io/doriangrelu/ostore`
 ([tags et déploiement](docs/guide/deploiement.md)). Suite : [démarrage rapide](docs/guide/demarrage.md).
 

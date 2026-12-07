@@ -132,9 +132,45 @@ curl -i http://127.0.0.1:8080/api/v1/drivers -H "Authorization: Bearer $TOKEN"
 - PostgreSQL ou Oracle : voir [Configuration](configuration.md#base-de-données).
 - Au démarrage, Flyway crée ou migre le schéma ; le compte qui migre (`spring.flyway.user`, sinon celui de la source
   de données) doit donc pouvoir créer des objets de schéma.
-- Les migrations peuvent aussi être **rendues en SQL** pour être appliquées à part, au lieu d'être exécutées par l'application
-  ([ADR-0005](../adr/0005-database-migrations.md), jalon M7).
+- Les migrations peuvent aussi être **rendues en SQL** pour être appliquées à part par le DBA, au lieu d'être
+  exécutées par l'application : voir [Appliquer le schéma à part](#appliquer-le-schéma-à-part).
 - Sauvegarder **la base et les contenus ensemble** : la base décrit ce que les contenus représentent.
+
+### Appliquer le schéma à part
+
+Quand l'application ne doit pas modifier son schéma, le DBA applique lui-même le SQL rendu par le jar, puis
+l'application démarre en **validation** (`ostore.database.migrate=false`) : elle vérifie que le schéma est à jour et
+refuse de démarrer sinon ([ADR-0005](../adr/0005-database-migrations.md)).
+
+```bash
+# Installation : tout le schéma, table d'historique de Flyway comprise
+java -jar ostore-server.jar render-sql --vendor oracle \n    --table-tablespace OSTORE_DATA --index-tablespace OSTORE_IDX --output ostore-1.8.0.sql
+
+# Montée de version : seulement les migrations postérieures à la version installée
+java -jar ostore-server.jar render-sql --vendor postgresql --from 1.7.0.006 --output ostore-upgrade.sql
+
+# Même commande depuis l'image
+docker run --rm ghcr.io/doriangrelu/ostore render-sql --vendor postgresql > ostore.sql
+```
+
+- **Hors ligne** : la commande n'ouvre aucune connexion et ne démarre pas l'application. Elle lit les scripts embarqués
+  dans le jar, dans l'ordre de Flyway, et résout leurs placeholders comme l'application (mêmes options, mêmes
+  validations que `ostore.database.*`). `--help` liste les options ; code de sortie `0` si le SQL est rendu, `2` sur
+  un argument invalide (aide sur la sortie d'erreur), `1` si le rendu échoue.
+- **Versions** : `--from` est la dernière version déjà appliquée, celle de la dernière ligne versionnée de
+  `OST_SCHEMA_HISTORY` dans l'ordre de `installed_rank` ; seules les versions strictement postérieures sont rendues,
+  jusqu'à `--to` inclus s'il est donné. Les versions se comparent comme dans Flyway (`1.8.0` précède `1.8.0.001`). Sans `--from`, le SQL commence par la création de la table d'historique.
+- **Contenu** : pour chaque script, un commentaire qui le nomme, son SQL, puis la ligne d'historique que Flyway
+  écrirait (même version, description, script et somme de contrôle ; rang suivant, utilisateur de la session, durée
+  nulle). Instructions terminées par `;`, sans bloc PL/SQL : exécutable tel quel par `psql`, SQL\*Plus ou SQLcl.
+- **Compte** : le SQL s'exécute avec le compte **propriétaire** du schéma ; les noms ne sont pas qualifiés.
+- **Oracle à deux comptes** : `--grants`, `--synonyms`, `--schema-owner`, `--app-user` et `--synonym-type`
+  ajoutent, en fin de fichier, les scripts répétables des droits et des synonymes. Leur ligne d'historique remplace
+  celle du même script : pour changer de forme de synonymes, rendre de nouveau avec `--from` la dernière version
+  installée (seuls les répétables sont alors rendus) et l'appliquer.
+- Démarrer ensuite l'application avec `ostore.database.migrate=false` et **les mêmes options** de déploiement
+  (tablespaces, `ostore.database.oracle.*`) : Flyway valide les sommes de contrôle, y compris celles des répétables,
+  qui dépendent des valeurs de leurs placeholders.
 
 ### Oracle à deux comptes
 

@@ -15,6 +15,8 @@
  */
 package io.github.doriangrelu.ostore;
 
+import io.github.doriangrelu.ostore.infrastructure.migration.render.RenderSqlCommand;
+import java.util.Arrays;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -27,7 +29,16 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class OStoreApplication {
 
+    /**
+     * Démarre l'application, ou exécute la commande {@code render-sql} si elle est le premier argument : celle-ci ne
+     * démarre ni contexte ni serveur, et termine le processus avec son code de sortie.
+     *
+     * @param args arguments de la ligne de commande
+     */
     public static void main(String[] args) {
+        if (args.length > 0 && RenderSqlCommand.NAME.equals(args[0])) {
+            System.exit(RenderSqlCommand.runFromCommandLine(Arrays.copyOfRange(args, 1, args.length)));
+        }
         SpringApplication.run(OStoreApplication.class, args);
     }
 }

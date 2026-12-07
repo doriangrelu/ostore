@@ -28,6 +28,18 @@
   synonyme avec `spring.datasource.hikari.connection-init-sql=ALTER SESSION SET CURRENT_SCHEMA=<propriétaire>`.
 - **Exécution** : soit par l'application au démarrage (`ostore.database.migrate=true`, défaut), soit appliquées à
   part via l'outil de rendu SQL, Flyway OSS n'offrant pas de *dry-run*.
+  - **Rendu hors ligne** : commande du jar `render-sql` (`java -jar ostore-server.jar render-sql --vendor
+    oracle|postgresql [--from <version>] [--to <version>] …`), détectée dans `main` avant Spring : ni contexte, ni
+    serveur, ni connexion. Elle lit les scripts embarqués (et les répétables des droits et synonymes demandés), dans
+    l'ordre de Flyway, versions strictement postérieures à `--from` et jusqu'à `--to` ; résout les placeholders par le
+    lecteur de Flyway avec ceux de `DatabaseProperties` (mêmes validations que l'application). Sans `--from`, la table
+    d'historique en tête, dans la forme que Flyway lui donne. Après chaque script, sa **ligne d'historique** : version,
+    description, type `SQL`, script et **somme de contrôle de Flyway** (classe interne `ChecksumCalculator`, faute
+    d'API publique hors base : CRC32 du texte brut pour un versionné, du texte aux placeholders résolus pour un
+    répétable, comme Flyway 12), rang `MAX + 1`, utilisateur de la session, durée nulle ; pour un répétable, la ligne
+    remplace celle du même script. Preuve de non-divergence : TI `RenderedSqlPostgresIT` et `RenderedSqlOracleIT`
+    (même schéma et même historique qu'une base migrée par Flyway, en complet et en incrémental, puis démarrage en
+    validation et aucune migration rejouée), et test unitaire qui compare les sommes au résolveur de Flyway.
   - `ostore.database.migrate=false` : l'application ne migre jamais ; Flyway **valide** le schéma au démarrage,
     migrations en attente comprises, sans rien créer (pas même la table d'historique sur une base vide). Schéma en
     retard, vide ou divergent (somme de contrôle) : l'application refuse de démarrer, en donnant la version attendue

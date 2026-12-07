@@ -64,7 +64,11 @@ Une instruction DDL = un objet. Ordre des fichiers d'une migration :
 - Schéma appliqué à part : `ostore.database.migrate=false` ; l'application valide le schéma (migrations en attente
   comprises) et refuse de démarrer s'il est en retard ou divergent, sans jamais migrer ; un schéma plus récent est
   toléré. Compte de migration distinct :
-  `spring.flyway.user` / `spring.flyway.password`.
+  `spring.flyway.user` / `spring.flyway.password`. Le SQL à appliquer se rend hors ligne par
+  `java -jar ostore-server.jar render-sql` ([déploiement](../guide/deploiement.md#appliquer-le-schéma-à-part)) : un
+  script doit donc rester exécutable tel quel par un DBA (instructions terminées par `;` en fin de ligne, sans
+  PL/SQL), et ses placeholders n'utilisent que ceux d'OStore (ceux de Flyway, `${flyway:user}`…, n'ont pas de valeur
+  hors ligne).
 - Versions : `V<majeure>_<mineure>_<patch>_<étape>__<sujet>_<nature>.sql`, ex.
   `V1_0_0_002__bucket_indexes.sql`.
 
