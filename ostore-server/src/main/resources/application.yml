@@ -35,7 +35,8 @@ spring:
       # Erreurs de l'API REST au format RFC 9457 (ProblemDetail).
       enabled: true
   flyway:
-    # Un répertoire de scripts par SGBD ({vendor} = postgresql | oracle), ADR-0005.
+    # Un répertoire de scripts par SGBD ({vendor} = postgresql | oracle), ADR-0005. Même valeur que
+    # DatabaseProperties.MIGRATION_LOCATION, que reprend render-sql (vérifié par DatabasePropertiesTest).
     locations: classpath:db/migration/{vendor}
 
 management:
@@ -140,7 +141,8 @@ ostore:
     oracle:
       # Oracle à deux comptes (ADR-0005) : le propriétaire (spring.flyway.user) migre et donne au compte applicatif
       # (spring.datasource.username) les droits (grants) et des synonymes (synonyms) sur ses tables. L'un ou l'autre
-      # exige schema-owner et app-user ; Flyway travaille alors dans le schéma du propriétaire.
+      # exige schema-owner et app-user. Dès que schema-owner est renseigné, avec ou sans grants et synonyms, Flyway
+      # travaille dans le schéma du propriétaire (sauf spring.flyway.default-schema explicite).
       grants: false
       synonyms: false
       # PRIVATE : synonymes dans le schéma du compte applicatif ; PUBLIC : synonymes publics.

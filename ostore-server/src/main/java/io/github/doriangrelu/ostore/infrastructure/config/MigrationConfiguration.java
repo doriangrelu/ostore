@@ -48,7 +48,8 @@ import org.springframework.jdbc.support.JdbcUtils;
  *   <li>Déploiement Oracle à deux comptes ({@code ostore.database.oracle.*}) : les scripts répétables des droits et
  *       des synonymes du compte applicatif ({@code db/optional/oracle/grants}, {@code db/optional/oracle/synonyms})
  *       s'ajoutent aux locations, avec leurs placeholders ({@link DatabaseProperties#flywayPlaceholders()}) ; demandés
- *       sur un autre SGBD, l'application refuse de démarrer. Flyway travaille alors dans le schéma du propriétaire, sauf
+ *       sur un autre SGBD, l'application refuse de démarrer. Dès que {@code ostore.database.oracle.schema-owner} est
+ *       renseigné, avec ou sans droits et synonymes, Flyway travaille dans le schéma du propriétaire, sauf
  *       {@code spring.flyway.default-schema} explicite.
  *   <li>Schéma appliqué à part ({@code ostore.database.migrate=false}) : validé au démarrage, jamais migré
  *       ({@link SchemaValidationStrategy}).

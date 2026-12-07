@@ -51,12 +51,12 @@ public class SchemaNotUpToDateException extends RuntimeException {
             @Nullable String foundVersion,
             List<String> pendingOrDivergentScripts,
             @Nullable String diagnosis) {
-        super(("Database schema is not up to date: expected version %s, found %s; pending or divergent: %s."
+        super(("Database schema is not up to date: expected version %s, found %s%s."
                         + " Apply the SQL rendered by \"render-sql\" or set ostore.database.migrate=true.%s")
                 .formatted(
                         expectedVersion,
                         foundVersion == null ? "none" : foundVersion,
-                        String.join(", ", pendingOrDivergentScripts),
+                        scripts(pendingOrDivergentScripts),
                         diagnosis == null ? "" : " Flyway: " + diagnosis));
         this.expectedVersion = expectedVersion;
         this.foundVersion = foundVersion;
@@ -76,5 +76,15 @@ public class SchemaNotUpToDateException extends RuntimeException {
     /** Scripts en attente ou dont l'historique diverge. */
     public List<String> pendingOrDivergentScripts() {
         return pendingOrDivergentScripts;
+    }
+
+    /**
+     * Liste des scripts pour le message, omise sans script : une erreur générale de la validation (droit manquant sur
+     * la table d'historique…) n'en nomme aucun, le diagnostic de Flyway l'explique.
+     */
+    private static String scripts(List<String> pendingOrDivergentScripts) {
+        return pendingOrDivergentScripts.isEmpty()
+                ? ""
+                : "; pending or divergent: " + String.join(", ", pendingOrDivergentScripts);
     }
 }
