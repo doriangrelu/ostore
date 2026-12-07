@@ -25,7 +25,7 @@ ghcr.io/doriangrelu/ostore
 |---|---|---|
 | `edge` | Dernier état de `main` | Chaque push sur `main` |
 | `sha-<commit>` | Un commit précis | Chaque publication |
-| `1.2.3`, `1.2`, `1`, `latest` | Une release | Un tag Git `v1.2.3` (le tag majeur n'est pas publié pour `v0.x`) |
+| `1.2.3`, `1.2`, `1`, `latest` | Une release | Le workflow de release (tag Git `v1.2.3`), avec le jar attaché à la release. Pour une `0.x`, seuls `0.1.0` et `0.1` sont publiés : ni tag majeur ni `latest` |
 
 Plateformes : `linux/amd64` et `linux/arm64`. Épingler une version précise (ou un `sha-…`) en production ;
 `edge` et `latest` bougent.

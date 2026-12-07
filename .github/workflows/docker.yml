@@ -4,8 +4,23 @@ name: Docker
 on:
   push:
     branches: [main]      # image « edge » : dernier état de main
-    tags: ['v*.*.*']      # image de release : 1.2.3, 1.2, 1 et latest
   workflow_dispatch:
+  # Image de release : appelé par release.yml avec le jar déjà construit et attaché à la release
+  # (l'image contient exactement ce jar).
+  workflow_call:
+    inputs:
+      version:
+        description: Version de la release sans le « v » (0.1.0) ; vide pour l'image « edge »
+        type: string
+        default: ''
+      jar-artifact:
+        description: Nom de l'artefact du workflow appelant qui contient le jar ; vide pour construire le jar ici
+        type: string
+        default: ''
+      push:
+        description: Publier l'image ; false construit les deux plateformes sans se connecter ni publier
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -30,12 +45,14 @@ jobs:
           persist-credentials: false
 
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        if: inputs.jar-artifact == ''
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.jar-artifact == ''
         with:
           path: ~/.npm
           key: npm-${{ runner.os }}-${{ hashFiles('ostore-console/src/main/frontend/package-lock.json') }}
@@ -44,13 +61,41 @@ jobs:
       # Le jar embarque la console : le front est construit. Les tests et les contrôles de qualité sont ceux du
       # workflow CI, exigé vert sur main avant une release.
       - name: Package
+        if: inputs.jar-artifact == ''
         run: ./mvnw -B -ntp -DskipTests -Dspotless.check.skip=true package
+
+      # Jar d'une release : celui du workflow appelant, copié tel quel dans l'image (dist/ est dans le contexte de build).
+      - name: Download the release jar
+        if: inputs.jar-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.jar-artifact }}
+          path: dist
+
+      # Jar qui entre dans l'image : sa somme SHA-256 est comparée à celle du jar attaché à la release.
+      - name: Select the jar
+        id: jar
+        run: |
+          if [ -n "$JAR_ARTIFACT" ]; then
+            jars=(dist/ostore-server-*.jar)
+          else
+            jars=(ostore-server/target/ostore-server-*.jar)
+          fi
+          if [ "${#jars[@]}" -ne 1 ] || [ ! -f "${jars[0]}" ]; then
+            echo "::error::Exactement un jar attendu, trouvé : ${jars[*]}"
+            exit 1
+          fi
+          sha256sum "${jars[0]}"
+          echo "path=${jars[0]}" >> "$GITHUB_OUTPUT"
+        env:
+          JAR_ARTIFACT: ${{ inputs.jar-artifact }}
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to ghcr.io
+        if: inputs.push
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -62,12 +107,15 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
+          # « latest » explicite : jamais pour une 0.x ni une préversion ; sans version (main), « edge » et « sha- ».
+          flavor: latest=false
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
-            type=edge,branch=main
-            type=sha,prefix=sha-
+            type=semver,pattern={{version}},value=v${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=semver,pattern={{major}},value=v${{ inputs.version }},enable=${{ inputs.version != '' && !startsWith(inputs.version, '0.') }}
+            type=raw,value=latest,enable=${{ inputs.version != '' && !startsWith(inputs.version, '0.') && !contains(inputs.version, '-') }}
+            type=edge,branch=main,enable=${{ inputs.version == '' }}
+            type=sha,prefix=sha-,enable=${{ inputs.version == '' }}
           labels: |
             org.opencontainers.image.title=OStore
             org.opencontainers.image.description=Stockage d'objets à API JSON et transactions
@@ -78,7 +126,8 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
+          build-args: JAR=${{ steps.jar.outputs.path }}
+          push: ${{ inputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

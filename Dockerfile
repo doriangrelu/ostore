@@ -14,7 +14,9 @@ RUN useradd --system --uid 10001 --no-create-home ostore \
 
 WORKDIR /app
 
-COPY --chown=ostore:ostore ostore-server/target/ostore-server-*.jar /app/ostore.jar
+# Jar copié : celui de ./mvnw package par défaut, ou celui d'une release (--build-arg JAR=dist/ostore-server-0.1.0.jar).
+ARG JAR=ostore-server/target/ostore-server-*.jar
+COPY --chown=ostore:ostore ${JAR} /app/ostore.jar
 
 USER ostore
 

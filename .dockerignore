@@ -1,3 +1,4 @@
-# Le contexte de build ne contient que le jar d'OStore et le Dockerfile.
+# Le contexte de build ne contient que le Dockerfile et le jar d'OStore (construit ici ou téléchargé dans dist/).
 *
 !ostore-server/target/ostore-server-*.jar
+!dist/ostore-server-*.jar
