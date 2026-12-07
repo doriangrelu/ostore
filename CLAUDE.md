@@ -116,6 +116,8 @@ Sous Windows, utiliser `mvnw.cmd` (PowerShell) ; le Git Bash local n'a ni `sed` 
 | Lancer l'application | `./mvnw -B spring-boot:run -pl ostore-server` |
 | Rendre les migrations en SQL (hors ligne, sans base) | `java -jar ostore-server/target/ostore-server-*.jar render-sql --vendor postgresql\|oracle [--from <version>] [--output <fichier>]` ; `--help` liste les options |
 | Régénérer la spécification OpenAPI de la console (après un changement du contrat) | `OSTORE_OPENAPI_UPDATE=true ./mvnw -B verify -pl ostore-server -am -Dit.test=OpenApiIT -Dfailsafe.failIfNoSpecifiedTests=false -Dskip.installnodenpm -Dskip.npm` ; en PowerShell, `$env:OSTORE_OPENAPI_UPDATE='true'; .\mvnw.cmd …; Remove-Item Env:OSTORE_OPENAPI_UPDATE` (variable laissée définie : le test réécrit la copie au lieu de la comparer) |
+| Journal des modifications (git-cliff, sans l'installer) | `docker run --rm -v "$PWD":/app -w /app ghcr.io/orhun/git-cliff/git-cliff@sha256:1e696a381a1b0366bb6ccbb6bd4e50e73473fda88eab3a757b95e0d0d66c9531 --tag v<version> --unreleased --prepend CHANGELOG.md` (image épinglée, aussi dans `cliff.toml`) |
+| Publier une release | tag `vX.Y.Z` sur `main` poussé à la main ; essai : Actions → Release → Run workflow. Procédure : [docs/guide/releases.md](docs/guide/releases.md) |
 | Construire sans le front de la console | ajouter `-Dskip.installnodenpm -Dskip.npm` |
 | Console : typage et tests unitaires seuls | dans `ostore-console/src/main/frontend` : `npm run check` (svelte-check) et `npm run test` (Vitest) |
 | Console : ajouter un composant shadcn-svelte | dans le même dossier : `npx shadcn-svelte@latest add <composant> --yes --no-deps-install`, puis `npm install` ; vérifier que `package-lock.json` ne cite que `registry.npmjs.org` |

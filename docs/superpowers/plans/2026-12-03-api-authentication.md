@@ -119,7 +119,7 @@ static files stay public, its API calls get 401 until T5.4.
 - [ ] **Step 5: Demo and docs touched by this step**: `run-demo.sh` gets `--ostore.security.enabled=false`; README /
   guide lines that say "not authenticated before M5" become "switch: `ostore.security.enabled`" (full guide in T5.5).
 - [ ] **Step 6: Commit** `feat(security): authenticate API calls with OAuth2 tokens` (`Refs: T5.2`), push origin +
-  adsn, CI green, mark T5.2 ✅ with its evidence.
+  the mirror, CI green, mark T5.2 ✅ with its evidence.
 
 ### Task 2: Global rights, route rules, `GET /api/v1/me` (T5.3)
 

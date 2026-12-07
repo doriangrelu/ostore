@@ -43,6 +43,11 @@ verte, fonctionnalité inachevée derrière un feature flag, branches de moins d
 3. `./mvnw -B verify` vert avant de proposer le changement.
 4. Mettre à jour la documentation touchée (guide, ADR, conventions, README).
 
+## Release
+
+Le mainteneur publie une version en poussant un tag `vX.Y.Z` ; le workflow vérifie, construit et publie le jar, le SQL, le
+contrat et l'image Docker. Procédure : [publier une release](docs/guide/releases.md).
+
 ## Commits
 
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), en anglais :

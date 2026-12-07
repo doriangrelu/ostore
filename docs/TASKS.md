@@ -122,9 +122,15 @@ du fichier téléchargé ; somme `distributionSha256Sum` du wrapper Maven (CI).
 | T7.4 | Commande `render-sql` : migrations rendues en SQL exécutable à part, lignes d'historique de Flyway comprises (`--from`, `--to`, Oracle à deux comptes) | ✅ | Commits `7245fa2` et `9ae9733` : `RenderedSqlPostgresIT`, `RenderedSqlOracleIT` (SQL appliqué, historique et schéma identiques à ceux de Flyway, démarrage en `migrate=false`, aucune migration rejouée) ; `RenderSqlCommandTest` (sommes de contrôle comparées au résolveur de Flyway) |
 | T7.5 | Documentation du jalon : guide de déploiement (un seul chemin : rendre, appliquer, démarrer en `migrate=false`, sondes), PLAN, TASKS, CLAUDE.md, précisions de conception | ✅ | Commit `docs(ops): document the M7 operations milestone` |
 
-## M8 — Release
+## M8 — Release (v0.1.0, sans publication Maven)
 
-_Détaillé à l'ouverture du jalon (voir [PLAN.md](PLAN.md) §5)._
+| ID | Tâche | Statut | Critères de validation |
+|---|---|---|---|
+| T8.1 | Correctif préalable : le SQL Oracle rendu se termine par `EXIT` | ✅ | Commit `1c358df` : `RenderedSqlOracleIT` |
+| T8.2 | `docker.yml` réutilisable (version, jar de la release, `push`), `edge` sur `main` inchangé | ✅ | Commits `d2c317e` et `65a0ea8` : actionlint sans erreur, `edge` publiée sur les push de `main` |
+| T8.3 | Workflow `release.yml` (tag, essai, vérification, fichiers, notes, image, release GitHub), `cliff.toml`, `CHANGELOG.md` et introduction de v0.1.0 | ✅ | Commits `8ea93f7` et `782d29a` : actionlint sans erreur, contrôle tag et pom, cinq fichiers produits et somme vérifiée sur un jar 0.1.0, notes sans `chore`/`test`/`style` |
+| T8.4 | Documentation de la release : guide [publier une release](guide/releases.md), CONTRIBUTING, README, conventions CI, CLAUDE.md, PLAN, TASKS | ✅ | Commit `docs(release): document how to release OStore` ; `spotless:check` vert, liens relatifs résolus |
+| T8.5 🔒 | Publier v0.1.0 : essai du workflow, tag `v0.1.0` sur accord de l'utilisateur, release et image vérifiées, `pom.xml` en `0.2.0-SNAPSHOT` | ⬜ | Essai vert (fichiers et notes relus) ; release GitHub `v0.1.0` avec ses cinq fichiers et notes ; `docker pull ghcr.io/doriangrelu/ostore:0.1.0` ; `main` en `0.2.0-SNAPSHOT` |
 
 ## Skills projet à créer (T0.6)
 

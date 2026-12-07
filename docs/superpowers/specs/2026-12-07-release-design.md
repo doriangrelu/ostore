@@ -19,7 +19,7 @@ Décisions de l'utilisateur (2026-12-07, formulaires) :
   `ghcr.io/doriangrelu/ostore:0.1.0` ; rien n'est publié si la vérification complète (Oracle compris) échoue ;
   `CONTRIBUTING.md` et un guide « Releases » disent comment faire.
 - **Non-objectifs :** artefacts Maven ; SBOM et attestations ; signature des fichiers ; publication automatique sur le
-  dépôt adsn (le tag y est poussé à la main, comme les commits) ; politique de support des versions.
+  dépôt miroir (le tag y est poussé à la main, comme les commits) ; politique de support des versions.
 - **Anti-objectifs :** une release publiée depuis un code non vérifié ; une image `0.1.0` différente du jar `0.1.0` ;
   une version de tag qui ne correspond pas au pom ; des commits de version automatiques sur `main`.
 
@@ -78,7 +78,7 @@ jar** ; `docker.yml` garde seul l'image `edge` de `main`.
 ### Doc
 
 - `docs/guide/releases.md` (nouveau) : préparer (CHANGELOG, vérifier `main` vert), taguer, pousser le tag sur
-  `origin` **et** `adsn`, ce que fait le workflow, passer à la version suivante, que faire d'une release ratée.
+  `origin` **et** le miroir, ce que fait le workflow, passer à la version suivante, que faire d'une release ratée.
 - `CONTRIBUTING.md` (section « Release »), `README.md` (installation depuis la release et l'image), PLAN (M8 révisé :
   sans Maven), TASKS (M8), ADR-0012 si le flux trunk-based change (sinon rien), `docs/conventions/ci.md`.
 

@@ -13,6 +13,7 @@ Documentation pour **utiliser et exploiter** OStore. Pour comprendre ou faire é
 | Régler OStore : base, drivers, limites, purge | [Configuration](configuration.md) |
 | Déployer : image Docker, Compose, base de données, sécurité | [Déploiement](deploiement.md) |
 | Administrer par une interface web | [Console d'administration](../console.md) |
+| Publier une release (mainteneur) | [Publier une release](releases.md) |
 
 ## En deux phrases
 

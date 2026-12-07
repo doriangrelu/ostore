@@ -108,6 +108,11 @@ des migrations (complet, ou incrémental avec `--from <version>`), puis l'applic
 L'image est publiée dans le registre GitHub : `ghcr.io/doriangrelu/ostore`
 ([tags et déploiement](docs/guide/deploiement.md)). Suite : [démarrage rapide](docs/guide/demarrage.md).
 
+Depuis la première release : `docker run ghcr.io/doriangrelu/ostore:<version>`, ou le jar exécutable (`java -jar
+ostore-server-<version>.jar`), le SQL du schéma pour PostgreSQL et Oracle et le contrat OpenAPI, joints à chaque
+[release GitHub](https://github.com/doriangrelu/ostore/releases) ([publication](docs/guide/releases.md)). Pas d'artefact Maven
+pour l'instant.
+
 ## Avancement
 
 | Jalon | État |
@@ -119,7 +124,7 @@ L'image est publiée dans le registre GitHub : `ghcr.io/doriangrelu/ostore`
 | Authentification de l'API et de la console | Fait |
 | Multipart à l'initiative du client | API et console faites (M6) |
 | Exploitation : sondes, schéma appliqué à part (SQL rendu), Oracle à deux comptes et tablespaces | Fait (M7) |
-| Première release publique | À venir (M8) |
+| Première release publique | v0.1.0 en préparation (M8) |
 
 Détail : [plan directeur](docs/PLAN.md) et [backlog](docs/TASKS.md).
 

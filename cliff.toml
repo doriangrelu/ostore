@@ -4,7 +4,8 @@
 # Régénérer CHANGELOG.md en local (sans binaire git-cliff, image officielle épinglée par digest) :
 #   docker run --rm -v "$PWD":/app -w /app \
 #     ghcr.io/orhun/git-cliff/git-cliff@sha256:1e696a381a1b0366bb6ccbb6bd4e50e73473fda88eab3a757b95e0d0d66c9531 \
-#     --tag v<version> --unreleased -o CHANGELOG.md
+#     --tag v<version> --unreleased --prepend CHANGELOG.md
+# (v0.1.0 : voir docs/guide/releases.md, l'introduction rédigée est conservée)
 
 [changelog]
 header = """

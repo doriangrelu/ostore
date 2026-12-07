@@ -8,6 +8,7 @@
 | [ci.yml](../../.github/workflows/ci.yml) — job `dependency-review` | PR | Refuse les dépendances ajoutées avec vulnérabilité ≥ *high* ou licence incompatible Apache 2.0 (GPL/AGPL) |
 | [codeql.yml](../../.github/workflows/codeql.yml) | push `main`, PR, hebdomadaire | Analyse de sécurité statique CodeQL (`security-and-quality`) |
 | [docker.yml](../../.github/workflows/docker.yml) | push `main`, manuel, appelé par la release | Construit le jar (ou reprend celui de la release, dont il affiche la somme SHA-256), puis publie l'image multi-architecture (amd64, arm64) dans `ghcr.io/<propriétaire>/ostore` : `edge` et `sha-…` pour `main`, `x.y.z` et `x.y` pour une release (`x`, `latest` à partir de la 1.0 ; `push: false` valide sans publier). Aucun secret à créer : `GITHUB_TOKEN` avec `packages: write`. Voir [déploiement](../guide/deploiement.md) |
+| [release.yml](../../.github/workflows/release.yml) | tag `vX.Y.Z`, manuel (essai) | Vérifie le tag (version du pom, commit sur `main`), construit et vérifie tout (`./mvnw verify`), produit jar, somme SHA-256, SQL PostgreSQL et Oracle et contrat OpenAPI, génère les notes (git-cliff), appelle `docker.yml` pour l'image, crée la release GitHub (`prerelease` en 0.x). L'essai construit tout sans rien publier. Voir [publier une release](../guide/releases.md) |
 | [dependabot.yml](../../.github/dependabot.yml) | hebdomadaire | PR de mise à jour Maven, npm (console) et Actions, groupées, préfixes Conventional Commits |
 
 ## Bonnes pratiques appliquées

@@ -165,7 +165,7 @@ reste derrière un feature flag.
 | **M5 — Sécurité** | Authentification de l'API **et** de la console (ADR-0008) | Appels non authentifiés refusés ; console accessible après connexion |
 | **M6 — Multipart** | Endpoints multipart JSON (flag, ADR-0010 révisé : parties assemblées en un seul blob à la finalisation, remplacement par envoi) ; console | Upload multipart parallèle et repris → lecture complète et par `Range` ; 600 Mio en parties parallèles à mémoire bornée (`MultipartPostgresIT`) |
 | **M7 — Exploitation** | Sondes de santé, démarrage en validation (`migrate=false`), Oracle à deux comptes (tablespaces, droits, synonymes), rendu SQL des migrations (`render-sql`) | Oracle à deux comptes (`DeploymentOracleIT`) ; SQL rendu appliqué puis démarrage en validation (`RenderedSqlPostgresIT`, `RenderedSqlOracleIT`) ; schéma en retard refusé (`SchemaValidationPostgresIT`) ; sondes (`HealthPostgresIT`) |
-| **M8 — Release OSS** | CONTRIBUTING, image Docker, publication du contrat et des drivers | Tag `v0.1.0` |
+| **M8 — Release OSS** | CONTRIBUTING, image Docker, workflow de release depuis un tag `vX.Y.Z` (jar, SHA-256, SQL PostgreSQL et Oracle, contrat OpenAPI, notes git-cliff, image `ghcr.io`, release GitHub), `CHANGELOG.md`, guide de publication ; **sans publication Maven** (décision du 2026-12-07) | Essai du workflow (`workflow_dispatch`, sans rien publier) puis release `v0.1.0` : fichiers et image vérifiés (à renseigner à la clôture de T8.5) |
 
 Le détail des tâches est dans [TASKS.md](TASKS.md).
 
