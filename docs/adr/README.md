@@ -24,3 +24,4 @@ supprimé : une décision remplacée passe en « Remplacé par ADR-XXXX ».
 | [0017](0017-admin-console.md) | Console d'administration Svelte, cliente de l'API publique, désactivable | Accepté |
 | [0018](0018-object-size-and-native-storage-operations.md) | Taille maximale des objets, multipart S3 natif et copie native | Accepté |
 | [0019](0019-bucket-storage-settings.md) | Réglages de stockage par bucket, drivers décrits et migration des blobs | Accepté |
+| [0020](0020-health-probes.md) | Sondes de santé (liveness et readiness) | Accepté |

@@ -38,6 +38,27 @@ spring:
     # Un répertoire de scripts par SGBD ({vendor} = postgresql | oracle), ADR-0005.
     locations: classpath:db/migration/{vendor}
 
+management:
+  endpoints:
+    web:
+      # Pas de page de découverte (/actuator) : elle répondrait 200 là où les autres endpoints répondent 404.
+      discovery:
+        enabled: false
+      exposure:
+        # Seules les sondes de santé sont exposées (ADR-0020) ; tout autre endpoint d'Actuator répond 404.
+        include: health
+  endpoint:
+    health:
+      # Liveness (/actuator/health/liveness) et readiness (/actuator/health/readiness), sans détail.
+      probes:
+        enabled: true
+      show-details: never
+      show-components: never
+      group:
+        # Prêt = la base répond (ADR-0020) ; le stockage n'est pas sondé.
+        readiness:
+          include: readinessState,db
+
 springdoc:
   # Seule l'API REST est décrite (pas les endpoints techniques).
   paths-to-match: /api/**

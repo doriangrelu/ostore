@@ -147,6 +147,20 @@ mémoire, dans l'instance qui l'a connecté : avec la console activée et plusie
 renvoyer chaque navigateur vers la même instance (affinité de session, sur le cookie `JSESSIONID`). Sans affinité, la
 connexion aboutit mais la session est aussitôt perdue ; la console l'indique au lieu de relancer la connexion.
 
+## Sondes
+
+Deux sondes, publiques (sans jeton ni connexion) et sans détail, sur le port de l'API
+([ADR-0020](../adr/0020-health-probes.md)) :
+
+| Sonde | Chemin | Répond `200` quand |
+|---|---|---|
+| Liveness | `/actuator/health/liveness` | le processus tourne |
+| Readiness | `/actuator/health/readiness` | la base de données répond (le stockage des contenus n'est pas sondé) |
+
+`/actuator/health` donne l'état global. La réponse est `{"status":"UP"}` (`503` et `DOWN` sinon) ; aucun autre
+endpoint d'Actuator n'est exposé. L'image Docker déclare un `HEALTHCHECK` sur la readiness, et la composition
+d'exemple en fait de même ; avec Kubernetes, pointer `livenessProbe` et `readinessProbe` sur ces chemins.
+
 ## Exploitation
 
 | Sujet | À savoir |

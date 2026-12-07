@@ -27,4 +27,9 @@ ENV SERVER_ADDRESS=0.0.0.0
 EXPOSE 8080
 VOLUME ["/app/data"]
 
+# Sonde de disponibilité (ADR-0020). L'image n'a ni curl ni wget : requête HTTP écrite à la main avec bash (/dev/tcp),
+# sans paquet de plus. Le conteneur est « healthy » quand la base répond. Le démarrage (migrations Flyway) peut durer.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
+    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200'"]
+
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/ostore.jar"]

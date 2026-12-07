@@ -48,8 +48,8 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  * par le jeton CSRF ({@link ConsoleLogin}, §4). Un appel porteur d'un jeton ne passe jamais par elle : ni session, ni
  * CSRF, ni droits de session. Sécurité coupée ({@code ostore.security.enabled=false}) : tout est ouvert, comme avant M5.
  *
- * <p>Restent publics : la description OpenAPI (le contrat n'est pas un secret) et les fichiers de la console, qui ne
- * contiennent aucune donnée. Les refus ({@code 401}, {@code 403}) sont écrits par les composants de l'adaptateur REST,
+ * <p>Restent publics : la description OpenAPI (le contrat n'est pas un secret), les fichiers de la console, qui ne
+ * contiennent aucune donnée, et les sondes de santé d'Actuator, sans détail (ADR-0020). Les refus ({@code 401}, {@code 403}) sont écrits par les composants de l'adaptateur REST,
  * reçus par leur seul type Spring Security.
  */
 @Configuration(proxyBeanMethods = false)
@@ -136,6 +136,10 @@ public class SecurityConfiguration {
                     requests.dispatcherTypeMatchers(DispatcherType.ERROR)
                             .permitAll()
                             .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/console", "/console/**")
+                            .permitAll()
+                            // Sondes de santé (ADR-0020). Seul « health » est exposé par Actuator : le reste de
+                            // /actuator, ouvert ici pour ne pas finir en 401 ou en redirection, tombe en 404.
+                            .requestMatchers("/actuator", "/actuator/**")
                             .permitAll();
                     routes.accept(requests);
                     requests.anyRequest().authenticated();

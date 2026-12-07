@@ -20,6 +20,7 @@ points et tirets remplacés par des `_`). Les valeurs par défaut sont dans
 | `spring.security.oauth2.client.registration.ostore-console.*` | — | Client de la console (`client-id`, `client-secret`, `scope=openid,profile`, `provider`), exigé si la console et la sécurité sont actives ([ADR-0008](../adr/0008-api-authentication.md) §4) |
 | `spring.security.oauth2.client.provider.ostore-console.issuer-uri` | — | Fournisseur d'identité de la console, en général l'émetteur des jetons de l'API |
 | `server.servlet.session.timeout` | `30m` | Durée d'inactivité d'une session de la console ; les droits sont fixés à la connexion |
+| `management.endpoints.web.exposure.include` | `health` | Endpoints d'Actuator exposés : seules les sondes de santé, publiques et sans détail (`/actuator/health/liveness`, `/actuator/health/readiness`, [ADR-0020](../adr/0020-health-probes.md)) ; autre valeur déconseillée, ces chemins étant ouverts sans authentification |
 
 Les requêtes et tâches planifiées s'exécutent sur des **virtual threads**.
 
