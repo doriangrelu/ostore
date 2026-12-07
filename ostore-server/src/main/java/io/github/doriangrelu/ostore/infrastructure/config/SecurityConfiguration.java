@@ -26,6 +26,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -49,7 +51,8 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  * CSRF, ni droits de session. Sécurité coupée ({@code ostore.security.enabled=false}) : tout est ouvert, comme avant M5.
  *
  * <p>Restent publics : la description OpenAPI (le contrat n'est pas un secret), les fichiers de la console, qui ne
- * contiennent aucune donnée, et les sondes de santé d'Actuator, sans détail (ADR-0020). Les refus ({@code 401}, {@code 403}) sont écrits par les composants de l'adaptateur REST,
+ * contiennent aucune donnée, et les sondes de santé d'Actuator, sans détail (ADR-0020) ; tout autre endpoint
+ * d'Actuator qu'on exposerait est refusé à tous, même authentifié. Les refus ({@code 401}, {@code 403}) sont écrits par les composants de l'adaptateur REST,
  * reçus par leur seul type Spring Security.
  */
 @Configuration(proxyBeanMethods = false)
@@ -137,6 +140,12 @@ public class SecurityConfiguration {
                             .permitAll()
                             .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/console", "/console/**")
                             .permitAll()
+                            // Défense en profondeur : un endpoint d'Actuator exposé autre que la santé (ajout à
+                            // management.endpoints.web.exposure.include) est refusé à tous, jamais public.
+                            .requestMatchers(EndpointRequest.toAnyEndpoint()
+                                    .excluding(HealthEndpoint.class)
+                                    .excludingLinks())
+                            .denyAll()
                             // Sondes de santé (ADR-0020). Seul « health » est exposé par Actuator : le reste de
                             // /actuator, ouvert ici pour ne pas finir en 401 ou en redirection, tombe en 404.
                             .requestMatchers("/actuator", "/actuator/**")

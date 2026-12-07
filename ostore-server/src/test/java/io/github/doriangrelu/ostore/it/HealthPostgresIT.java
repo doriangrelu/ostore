@@ -35,7 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Sondes de santé (ADR-0020), sécurité et console actives : liveness et readiness répondent sans jeton ni connexion,
- * sans détail ; aucun autre endpoint d'Actuator n'est exposé.
+ * sans détail ; aucun autre endpoint d'Actuator n'est exposé. Défense en profondeur : {@code info}, exposé ici comme
+ * le serait un endpoint ajouté par erreur à {@code management.endpoints.web.exposure.include}, reste refusé à tous.
  */
 class HealthPostgresIT extends SecuredPostgresIntegrationTest {
 
@@ -57,6 +58,7 @@ class HealthPostgresIT extends SecuredPostgresIntegrationTest {
     static void enableTheConsoleLogin(DynamicPropertyRegistry registry) {
         registry.add("ostore.security.token-type", () -> "jwt");
         registry.add("ostore.console.enabled", () -> "true");
+        registry.add("management.endpoints.web.exposure.include", () -> "health,info");
         var registration = "spring.security.oauth2.client.registration.ostore-console.";
         registry.add(registration + "client-id", () -> "ostore-console");
         registry.add(registration + "client-secret", () -> "ostore-console");
@@ -99,13 +101,26 @@ class HealthPostgresIT extends SecuredPostgresIntegrationTest {
     void should_hide_every_other_actuator_endpoint() throws Exception {
         var admin = token("ostore-admin");
 
-        for (var path : List.of("/actuator", "/actuator/env", "/actuator/info", "/actuator/metrics")) {
+        for (var path : List.of("/actuator", "/actuator/env", "/actuator/metrics")) {
             // Then : introuvable sans jeton comme avec un jeton d'administration
             assertThat(get(path, null, null).statusCode()).as(path).isEqualTo(404);
             assertThat(get(path, admin, null).statusCode())
                     .as(path + " (admin)")
                     .isEqualTo(404);
         }
+    }
+
+    @Test
+    void should_deny_an_exposed_endpoint_other_than_health() throws Exception {
+        // Given : un endpoint exposé autre que la santé, une session de console et un jeton d'administration
+        var browser = new ConsoleBrowser("http://localhost:" + port);
+        browser.login("console-admin", "console-admin");
+        var admin = token("ostore-admin");
+
+        // Then : refusé sans jeton, avec le jeton (chaîne de l'API) comme avec la session (chaîne de la console)
+        assertThat(get("/actuator/info", null, null).statusCode()).isEqualTo(401);
+        assertThat(get("/actuator/info", admin, null).statusCode()).isEqualTo(403);
+        assertThat(browser.get("/actuator/info").statusCode()).isEqualTo(403);
     }
 
     /** L'état seul : ni composant ni détail (les noms des groupes de sondes, sur la racine, ne révèlent rien). */
