@@ -41,9 +41,6 @@ import org.flywaydb.core.api.configuration.FluentConfiguration;
  */
 public final class SchemaMigrations {
 
-    /** Nom de la table d'historique, avant mise dans la casse native du SGBD. */
-    private static final String HISTORY_TABLE = "OST_SCHEMA_HISTORY";
-
     private SchemaMigrations() {}
 
     /**
@@ -107,7 +104,7 @@ public final class SchemaMigrations {
      * @return {@code OST_SCHEMA_HISTORY} pour Oracle, {@code ost_schema_history} sinon
      */
     public static String historyTable(DataSource dataSource) {
-        return isOracle(dataSource) ? HISTORY_TABLE : HISTORY_TABLE.toLowerCase(Locale.ROOT);
+        return DatabaseProperties.flywayHistoryTable(isOracle(dataSource));
     }
 
     private static boolean isOracle(DataSource dataSource) {

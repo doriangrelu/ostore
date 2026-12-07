@@ -88,6 +88,12 @@ class DatabasePropertiesTest {
     }
 
     @Test
+    void should_name_the_history_table_in_the_native_case() {
+        assertThat(DatabaseProperties.flywayHistoryTable(true)).isEqualTo("OST_SCHEMA_HISTORY");
+        assertThat(DatabaseProperties.flywayHistoryTable(false)).isEqualTo("ost_schema_history");
+    }
+
+    @Test
     void should_give_the_owner_schema_to_flyway_on_oracle() {
         var owner = new DatabaseProperties(
                 null, null, true, new Oracle(true, false, "ostore_owner", "OSTORE_APP", SynonymType.PRIVATE));

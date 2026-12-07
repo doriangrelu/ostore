@@ -58,8 +58,6 @@ import org.springframework.jdbc.support.JdbcUtils;
 @EnableConfigurationProperties(DatabaseProperties.class)
 class MigrationConfiguration {
 
-    private static final String HISTORY_TABLE = "OST_SCHEMA_HISTORY";
-
     @Bean
     FlywayConfigurationCustomizer ostoreFlywayConventions(DatabaseProperties database) {
         return flyway -> {
@@ -68,7 +66,7 @@ class MigrationConfiguration {
             placeholders.putAll(database.flywayPlaceholders());
             flyway.placeholders(placeholders);
             flyway.locations(locations(flyway, database, oracle));
-            flyway.table(oracle ? HISTORY_TABLE : HISTORY_TABLE.toLowerCase(Locale.ROOT));
+            flyway.table(DatabaseProperties.flywayHistoryTable(oracle));
             ownerSchema(flyway, database, oracle).ifPresent(flyway::defaultSchema);
         };
     }

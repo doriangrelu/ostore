@@ -15,7 +15,7 @@
  */
 package io.github.doriangrelu.ostore.infrastructure.migration.render;
 
-import java.util.Locale;
+import io.github.doriangrelu.ostore.infrastructure.properties.DatabaseProperties;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -26,9 +26,6 @@ import org.jspecify.annotations.Nullable;
  * les scripts eux-mêmes.
  */
 sealed interface HistoryDialect permits PostgresqlHistoryDialect, OracleHistoryDialect {
-
-    /** Nom de la table d'historique, avant mise dans la casse native. */
-    String HISTORY_TABLE = "OST_SCHEMA_HISTORY";
 
     /**
      * Dialecte d'un SGBD.
@@ -87,9 +84,12 @@ sealed interface HistoryDialect permits PostgresqlHistoryDialect, OracleHistoryD
                 + insert(row);
     }
 
-    /** Nom de la table d'historique dans la casse native, entre guillemets comme Flyway le cite. */
-    static String quoted(boolean upperCase) {
-        return "\"" + (upperCase ? HISTORY_TABLE : HISTORY_TABLE.toLowerCase(Locale.ROOT)) + "\"";
+    /**
+     * Nom de la table d'historique de l'application ({@link DatabaseProperties#flywayHistoryTable(boolean)}), entre
+     * guillemets comme Flyway le cite.
+     */
+    static String quoted(boolean oracle) {
+        return "\"" + DatabaseProperties.flywayHistoryTable(oracle) + "\"";
     }
 
     private static String literal(@Nullable String value) {

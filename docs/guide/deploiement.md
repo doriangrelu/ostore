@@ -144,7 +144,8 @@ refuse de démarrer sinon ([ADR-0005](../adr/0005-database-migrations.md)).
 
 ```bash
 # Installation : tout le schéma, table d'historique de Flyway comprise
-java -jar ostore-server.jar render-sql --vendor oracle \n    --table-tablespace OSTORE_DATA --index-tablespace OSTORE_IDX --output ostore-1.8.0.sql
+java -jar ostore-server.jar render-sql --vendor oracle \
+    --table-tablespace OSTORE_DATA --index-tablespace OSTORE_IDX --output ostore-1.8.0.sql
 
 # Montée de version : seulement les migrations postérieures à la version installée
 java -jar ostore-server.jar render-sql --vendor postgresql --from 1.7.0.006 --output ostore-upgrade.sql

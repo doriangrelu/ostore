@@ -56,6 +56,8 @@ public record DatabaseProperties(
 
     private static final String OPTIONAL_ORACLE_LOCATION = "classpath:db/optional/oracle/";
 
+    private static final String HISTORY_TABLE = "OST_SCHEMA_HISTORY";
+
     public DatabaseProperties {
         tableTablespace = validate("table-tablespace", tableTablespace);
         indexTablespace = validate("index-tablespace", indexTablespace);
@@ -112,6 +114,17 @@ public record DatabaseProperties(
             locations.add(OPTIONAL_ORACLE_LOCATION + "synonyms");
         }
         return List.copyOf(locations);
+    }
+
+    /**
+     * Table d'historique de Flyway, préfixée comme les autres tables : Flyway met son nom entre guillemets, il est donc
+     * écrit dans la casse native du SGBD pour que les DBA l'interrogent sans guillemets (ADR-0005).
+     *
+     * @param oracle {@code true} pour Oracle, {@code false} pour PostgreSQL
+     * @return {@code OST_SCHEMA_HISTORY} pour Oracle, {@code ost_schema_history} pour PostgreSQL
+     */
+    public static String flywayHistoryTable(boolean oracle) {
+        return oracle ? HISTORY_TABLE : HISTORY_TABLE.toLowerCase(Locale.ROOT);
     }
 
     /**
