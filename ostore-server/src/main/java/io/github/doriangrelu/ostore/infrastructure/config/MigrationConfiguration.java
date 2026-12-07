@@ -21,8 +21,10 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import javax.sql.DataSource;
+import org.flywaydb.core.Flyway;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.support.JdbcUtils;
@@ -37,6 +39,8 @@ import org.springframework.jdbc.support.JdbcUtils;
  *   <li>Table d'historique préfixée comme les autres ({@code OST_SCHEMA_HISTORY}). Flyway met ce nom entre
  *       guillemets : il est donc écrit dans la casse native du SGBD (majuscules pour Oracle, minuscules
  *       pour PostgreSQL), afin que les DBA puissent l'interroger sans guillemets.
+ *   <li>Schéma appliqué à part ({@code ostore.database.migrate=false}) : validé au démarrage, jamais migré
+ *       ({@link SchemaValidationStrategy}).
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
@@ -54,6 +58,15 @@ class MigrationConfiguration {
             flyway.placeholders(placeholders);
             flyway.table(isOracle(flyway.getDataSource()) ? HISTORY_TABLE : HISTORY_TABLE.toLowerCase(Locale.ROOT));
         };
+    }
+
+    /**
+     * Migration au démarrage par défaut ; validation seule quand le schéma est appliqué à part
+     * ({@code ostore.database.migrate=false}).
+     */
+    @Bean
+    FlywayMigrationStrategy ostoreMigrationStrategy(DatabaseProperties database) {
+        return database.migrate() ? Flyway::migrate : new SchemaValidationStrategy();
     }
 
     private static boolean isOracle(DataSource dataSource) {

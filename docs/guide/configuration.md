@@ -27,7 +27,8 @@ Les requêtes et tâches planifiées s'exécutent sur des **virtual threads**.
 ## Base de données
 
 Les métadonnées vivent en **PostgreSQL** ou **Oracle** ; le SGBD est détecté par l'URL JDBC. Le schéma est créé et
-migré par Flyway au démarrage ([ADR-0005](../adr/0005-database-migrations.md)).
+migré par Flyway au démarrage ; un schéma appliqué à part (par le DBA) est seulement validé
+([ADR-0005](../adr/0005-database-migrations.md)).
 
 | Propriété | Exemple |
 |---|---|
@@ -35,6 +36,8 @@ migré par Flyway au démarrage ([ADR-0005](../adr/0005-database-migrations.md))
 | `spring.datasource.username` / `password` | Compte propriétaire du schéma |
 | `spring.datasource.hikari.maximum-pool-size` | `10` par défaut |
 | `spring.datasource.hikari.connection-timeout` | `30000` (millisecondes) |
+| `ostore.database.migrate` | `true` (défaut) : migration au démarrage ; `false` : schéma appliqué à part, validé au démarrage, refus de démarrer s'il n'est pas à jour |
+| `spring.flyway.user` / `spring.flyway.password` | Compte de migration ou de validation, s'il diffère du compte de la source de données |
 
 **Dimensionner le pool** : avec les virtual threads, rien ne borne les requêtes simultanées ; au-delà du pool, une
 requête attend une connexion puis échoue. Un dépôt ne tient aucune connexion pendant l'envoi du contenu. À régler

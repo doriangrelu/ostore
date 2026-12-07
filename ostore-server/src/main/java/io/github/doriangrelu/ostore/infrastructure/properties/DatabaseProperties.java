@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * Options de déploiement du schéma, préfixe {@code ostore.database}.
@@ -28,10 +29,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param tableTablespace tablespace des tables (Oracle), absent pour celui par défaut du schéma
  * @param indexTablespace tablespace des index (Oracle), absent pour celui par défaut du schéma
+ * @param migrate {@code true} (défaut) : l'application migre le schéma au démarrage ; {@code false} : le schéma est
+ *     appliqué à part, l'application le valide seulement et refuse de démarrer s'il n'est pas à jour (ADR-0005)
  */
 @ConfigurationProperties("ostore.database")
 public record DatabaseProperties(
-        @Nullable String tableTablespace, @Nullable String indexTablespace) {
+        @Nullable String tableTablespace,
+        @Nullable String indexTablespace,
+        @DefaultValue("true") boolean migrate) {
 
     private static final Pattern SQL_IDENTIFIER = Pattern.compile("[A-Za-z][A-Za-z0-9_$#]{0,127}");
 

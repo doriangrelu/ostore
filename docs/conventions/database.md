@@ -58,6 +58,9 @@ Une instruction DDL = un objet. Ordre des fichiers d'une migration :
   casse native du SGBD pour être interrogeable sans guillemets.
 - Tablespaces Oracle : `ostore.database.table-tablespace` et `ostore.database.index-tablespace`
   (noms validés comme identifiants SQL).
+- Schéma appliqué à part : `ostore.database.migrate=false` ; l'application valide le schéma (migrations en attente
+  comprises) et refuse de démarrer s'il n'est pas à jour, sans jamais migrer. Compte de migration distinct :
+  `spring.flyway.user` / `spring.flyway.password`.
 - Versions : `V<majeure>_<mineure>_<patch>_<étape>__<sujet>_<nature>.sql`, ex.
   `V1_0_0_002__bucket_indexes.sql`.
 

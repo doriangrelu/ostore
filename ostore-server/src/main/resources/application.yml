@@ -130,6 +130,10 @@ ostore:
     # Réservation d'un blob par une instance : plus longue que la copie du plus gros blob.
     lease: PT15M
   database:
+    # true : Flyway migre le schéma au démarrage. false : le schéma est appliqué à part (DBA) ; l'application le valide
+    # seulement et refuse de démarrer s'il n'est pas à jour (ADR-0005). Compte de migration distinct :
+    # spring.flyway.user / spring.flyway.password.
+    migrate: true
     # Oracle uniquement : tablespaces dédiés (vides = tablespace par défaut du schéma).
     table-tablespace:
     index-tablespace:

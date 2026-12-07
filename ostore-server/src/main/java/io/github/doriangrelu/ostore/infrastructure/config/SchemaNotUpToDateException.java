@@ -1,0 +1,65 @@
+/*
+ * Copyright 2026 the OStore contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.doriangrelu.ostore.infrastructure.config;
+
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Le schéma appliqué à part n'est pas celui qu'attend l'application ({@code ostore.database.migrate=false},
+ * ADR-0005) : elle refuse de démarrer plutôt que de tourner sur un schéma en retard ou divergent.
+ */
+public class SchemaNotUpToDateException extends RuntimeException {
+
+    private final String expectedVersion;
+
+    private final @Nullable String foundVersion;
+
+    private final List<String> pendingOrDivergentScripts;
+
+    /**
+     * @param expectedVersion version de la dernière migration embarquée
+     * @param foundVersion version actuelle du schéma, absente si aucune migration n'est appliquée
+     * @param pendingOrDivergentScripts scripts en attente ou dont l'historique diverge
+     */
+    public SchemaNotUpToDateException(
+            String expectedVersion, @Nullable String foundVersion, List<String> pendingOrDivergentScripts) {
+        super(("Database schema is not up to date: expected version %s, found %s; pending or divergent: %s."
+                        + " Apply the SQL rendered by \"render-sql\" or set ostore.database.migrate=true.")
+                .formatted(
+                        expectedVersion,
+                        foundVersion == null ? "none" : foundVersion,
+                        String.join(", ", pendingOrDivergentScripts)));
+        this.expectedVersion = expectedVersion;
+        this.foundVersion = foundVersion;
+        this.pendingOrDivergentScripts = List.copyOf(pendingOrDivergentScripts);
+    }
+
+    /** Version de la dernière migration embarquée. */
+    public String expectedVersion() {
+        return expectedVersion;
+    }
+
+    /** Version actuelle du schéma, absente si aucune migration n'est appliquée. */
+    public @Nullable String foundVersion() {
+        return foundVersion;
+    }
+
+    /** Scripts en attente ou dont l'historique diverge. */
+    public List<String> pendingOrDivergentScripts() {
+        return pendingOrDivergentScripts;
+    }
+}
