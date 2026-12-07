@@ -101,16 +101,16 @@ reste vert, commiter `chore(release): start <suivante>` et pousser.
 
 ## Une release ratée
 
-La release GitHub n'est créée qu'en dernier : si un job échoue avant, rien n'est publié et on peut corriger sur `main`
-puis retaguer.
+La release GitHub est créée en dernier, mais le tag est déjà poussé quand le workflow démarre, et le job `image` pousse
+l'image `<version>` avant elle. Un job en échec laisse donc au pire un tag et une image sans release GitHub (rien
+n'est publié si l'échec a lieu avant `image`, par exemple en `prepare` ou en `build`).
 
-Si le job `release` échoue **après** le job `image`, l'image `<version>` est déjà poussée sans release GitHub :
-
-1. **Relancer d'abord les jobs en échec** du run (Actions → le run → **Re-run failed jobs**) : c'est le plus souvent un
-   incident passager, et le contenu publié reste celui du tag.
-2. Seulement si le **code doit changer** : supprimer la release GitHub (si elle existe) et le tag, **sur chaque
-   dépôt** où il a été poussé (`git push origin :refs/tags/v<version>`, idem sur le miroir, puis `git tag -d
-   v<version>`) ; corriger sur `main` ; retaguer. L'image de la même version est écrasée par l'exécution suivante.
+1. **Relancer d'abord les jobs en échec** du run (Actions → le run → **Re-run failed jobs**) quand l'échec est
+   passager (réseau, registre, test instable) : le contenu publié reste celui du tag.
+2. Si le **code doit changer** : supprimer la release GitHub (si elle existe) et le tag, **sur chaque dépôt** où il a
+   été poussé (`git push origin :refs/tags/v<version>`, idem sur le miroir, puis `git tag -d v<version>` en local) ;
+   corriger sur `main` ; retaguer. Le tag ne se déplace jamais : on le supprime puis on le recrée. L'image de la même
+   version, si elle avait été poussée, est écrasée par l'exécution suivante.
 
 Une version publiée et utilisée ne se réécrit pas : une correction après coup devient une version de correction
 (`<x.y.z+1>`).
