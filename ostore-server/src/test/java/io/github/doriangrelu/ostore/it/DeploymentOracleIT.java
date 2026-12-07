@@ -58,7 +58,7 @@ import org.testcontainers.oracle.OracleContainer;
  * migre le schéma au travers de l'application ({@code spring.flyway.user}) ; puis l'application redémarre avec le seul
  * compte applicatif, en validation ({@code ostore.database.migrate=false}), et sert l'API.
  */
-class OracleDeploymentIT {
+class DeploymentOracleIT {
 
     private static final OracleContainer ORACLE =
             new OracleContainer("gvenzl/oracle-free:23-slim-faststart").withStartupTimeout(Duration.ofMinutes(5));

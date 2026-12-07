@@ -52,7 +52,7 @@ Une instruction DDL = un objet. Ordre des fichiers d'une migration :
 - Synonymes et grants dans des locations optionnelles, activées par configuration (voir ADR-0005) :
   `db/optional/oracle/grants/R__ostore_grants.sql` et `db/optional/oracle/synonyms/R__ostore_synonyms.sql`. Chaque
   table `OST_*` y est listée explicitement (pas de PL/SQL) : **une nouvelle table s'ajoute aux deux scripts**.
-- Toute table, tout index et tout segment LOB porte sa clause de tablespace ; le TI `OracleDeploymentIT` le vérifie.
+- Toute table, tout index et tout segment LOB porte sa clause de tablespace ; le TI `DeploymentOracleIT` le vérifie.
 
 ## Exécution des migrations
 - Scripts dans `ostore-server/src/main/resources/db/migration/{postgresql,oracle}` ; Spring Boot choisit

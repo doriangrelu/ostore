@@ -86,4 +86,14 @@ class DatabasePropertiesTest {
                 .containsOnlyKeys("ostore_table_tablespace_clause", "ostore_index_tablespace_clause");
         assertThat(database.optionalOracleLocations()).isEmpty();
     }
+
+    @Test
+    void should_give_the_owner_schema_to_flyway_on_oracle() {
+        var owner = new DatabaseProperties(
+                null, null, true, new Oracle(true, false, "ostore_owner", "OSTORE_APP", SynonymType.PRIVATE));
+
+        assertThat(owner.oracleFlywaySchema()).contains("OSTORE_OWNER");
+        assertThat(new DatabaseProperties(null, null, true, null).oracleFlywaySchema())
+                .isEmpty();
+    }
 }

@@ -75,8 +75,10 @@ public final class SchemaMigrations {
                 .locations(locations.toArray(String[]::new))
                 .placeholders(database.flywayPlaceholders())
                 .table(historyTable(dataSource));
-        String owner = database.oracle().schemaOwner();
-        return oracle && owner != null ? configuration.defaultSchema(owner.toUpperCase(Locale.ROOT)) : configuration;
+        if (oracle) {
+            database.oracleFlywaySchema().ifPresent(configuration::defaultSchema);
+        }
+        return configuration;
     }
 
     /**

@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -111,6 +112,19 @@ public record DatabaseProperties(
             locations.add(OPTIONAL_ORACLE_LOCATION + "synonyms");
         }
         return List.copyOf(locations);
+    }
+
+    /**
+     * Schéma de Flyway sur Oracle, quand {@code spring.flyway.default-schema} ne le fixe pas : celui du propriétaire,
+     * qui porte la table d'historique. Sinon Flyway la cherche dans le schéma courant de son compte ; avec le compte
+     * applicatif et des synonymes publics, il ne la trouverait pas (il ne suit que les synonymes privés), et la
+     * validation au démarrage conclurait à un schéma vide.
+     *
+     * @return le propriétaire en majuscules (identifiant validé, sans guillemets : Oracle le range ainsi et Flyway le
+     *     cite tel quel), ou rien s'il n'est pas configuré
+     */
+    public Optional<String> oracleFlywaySchema() {
+        return Optional.ofNullable(oracle.schemaOwner()).map(owner -> owner.toUpperCase(Locale.ROOT));
     }
 
     private static String clause(@Nullable String tablespace) {

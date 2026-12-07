@@ -73,19 +73,13 @@ class MigrationConfiguration {
         };
     }
 
-    /**
-     * Schéma de Flyway quand le propriétaire est connu et que {@code spring.flyway.default-schema} ne le fixe pas : celui
-     * du propriétaire, qui porte la table d'historique. Sinon Flyway la cherche dans le schéma courant de son compte ;
-     * avec le compte applicatif et des synonymes publics, il ne la trouverait pas (il ne suit que les synonymes
-     * privés), et la validation au démarrage conclurait à un schéma vide.
-     */
+    /** Schéma du propriétaire sur Oracle ({@link DatabaseProperties#oracleFlywaySchema()}), sauf réglage explicite. */
     private static Optional<String> ownerSchema(
             FluentConfiguration flyway, DatabaseProperties database, boolean oracle) {
         if (!oracle || flyway.getDefaultSchema() != null) {
             return Optional.empty();
         }
-        // Identifiant validé, sans guillemets : Oracle le range en majuscules, Flyway le cite tel quel
-        return Optional.ofNullable(database.oracle().schemaOwner()).map(owner -> owner.toUpperCase(Locale.ROOT));
+        return database.oracleFlywaySchema();
     }
 
     /** Locations configurées, plus celles des droits et des synonymes demandés (Oracle seulement). */

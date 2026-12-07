@@ -1,4 +1,4 @@
--- Déploiement Oracle à deux comptes (TI OracleDeploymentIT, ADR-0005), à exécuter en compte privilégié (SYSTEM) dans
+-- Déploiement Oracle à deux comptes (TI DeploymentOracleIT, ADR-0005), à exécuter en compte privilégié (SYSTEM) dans
 -- la PDB. Les tablespaces sont créés une fois ; les comptes, supprimés avant par le TI, sont recréés à chaque scénario.
 
 -- Tablespaces dédiés : tables d'un côté, index de l'autre.

@@ -24,7 +24,7 @@
   synonyme privé) et `${ostore_synonym_prefix}` le schéma du synonyme privé (`<compte applicatif>.`, vide en public).
   Les grants donnent lecture et écriture de chaque table `OST_*` et la seule lecture de la table d'historique ; chaque
   table y est listée (pas de PL/SQL), et une nouvelle table s'ajoute aux deux scripts.
-  Cas couverts (TI `OracleDeploymentIT`) : propriétaire ≠ compte applicatif, synonymes privés, publics, ou aucun
+  Cas couverts (TI `DeploymentOracleIT`) : propriétaire ≠ compte applicatif, synonymes privés, publics, ou aucun
   synonyme avec `spring.datasource.hikari.connection-init-sql=ALTER SESSION SET CURRENT_SCHEMA=<propriétaire>`.
 - **Exécution** : soit par l'application au démarrage (`ostore.database.migrate=true`, défaut), soit appliquées à
   part via l'outil de rendu SQL, Flyway OSS n'offrant pas de *dry-run*.

@@ -38,7 +38,7 @@ Omettre une étape vide plutôt que créer un fichier vide.
 - **Nouvelle table : l'ajouter aux deux scripts répétables**, `R__ostore_grants.sql`
   (`GRANT SELECT, INSERT, UPDATE, DELETE ON OST_X TO ${ostore_app_user};`) et `R__ostore_synonyms.sql`
   (`CREATE OR REPLACE ${ostore_synonym_type} SYNONYM ${ostore_synonym_prefix}OST_X FOR ${ostore_schema_owner}.OST_X;`),
-  et le compte des tables de `OracleDeploymentIT`. Sans quoi le compte applicatif ne la voit pas.
+  et le compte des tables de `DeploymentOracleIT`. Sans quoi le compte applicatif ne la voit pas.
 
 ## Spécificités PostgreSQL
 - Types : `UUID`, `VARCHAR(n)`, `BIGINT`, `TIMESTAMP WITH TIME ZONE`.
